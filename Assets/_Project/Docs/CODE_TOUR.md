@@ -1,3 +1,5 @@
+> **Note:** this page describes the original Breakout whitelabel template. Number Cannon replaced its scripts, prefabs and scene - see `NUMBER_CANNON.md` for the current project.
+
 # Code Tour
 
 Eleven small scripts. None of them is clever — they are written to be read.

@@ -10,8 +10,7 @@ using UnityEngine;
 /// </summary>
 public static class PlayArea
 {
-    // How wide and how tall the play field is, measured in Unity units
-    // (1 unit is roughly the size of one brick).
+    // How wide and how tall the play field is, measured in Unity units.
     public const float Width = 16f;
     public const float Height = 9f;
 
@@ -23,15 +22,27 @@ public static class PlayArea
     // How thick the left, right and top walls are.
     public const float WallThickness = 0.5f;
 
-    // The height at which the paddle floats. A negative y means "lower half
-    // of the screen".
+    // The height of the middle of the cannon carriage. A negative y means
+    // "lower half of the screen".
     public const float PaddleY = -3.55f;
 
-    // The ball waits just above the paddle before it is launched.
-    public const float BallRestY = PaddleY + 0.5f;
+    // The top of the parapet the cannon rolls on (bottom of its wheels).
+    public const float FloorY = PaddleY - 0.5f;
 
-    // If the ball falls below this line it counts as lost. This is a little
-    // below the bottom edge of the camera view, so the ball disappears just
-    // off-screen before it is reset.
+    // If the ball falls below this line it counts as lost. This is behind
+    // the parapet, so the ball disappears before it is reset.
     public const float KillY = -5.4f;
+
+    // The cannonball.
+    public const float BallRadius = 0.26f;
+
+    // The task bricks. The Blender brick is 2.0 x 0.9 x 1.0; it is used a
+    // little smaller so seven of them fit next to each other.
+    public const float BrickScale = 0.95f;
+    public const float BrickWidth = 2.0f * BrickScale;
+    public const float BrickHeight = 0.9f * BrickScale;
+    public const float BrickGapX = 0.1f;
+    public const float BrickGapY = 0.1f;
+    public const float BrickTopY = 3.35f;
+    public const int MaxColumns = 7;
 }

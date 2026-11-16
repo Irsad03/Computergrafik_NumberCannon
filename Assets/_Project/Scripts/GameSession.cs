@@ -1,0 +1,144 @@
+using UnityEngine;
+
+/// <summary>
+/// Everything that must survive a scene change or a restart of the game:
+/// which world and wall is being played, the stars, the best scores and
+/// the settings. It is saved with PlayerPrefs (a small key/value store that
+/// Unity keeps on the computer).
+///
+/// "static" means there is exactly one of it and every script can reach it:
+///     GameSession.World, GameSession.GetStars(0, 2), ...
+/// </summary>
+public static class GameSession
+{
+    public const int WorldCount = 5;
+    public const int LevelsPerWorld = 5;
+    public const int StarsToUnlock = 10;    // of 15 per world
+
+    // ---- what is being played right now ---------------------------------
+    public static int World;
+    public static int Level;
+
+    /// <summary>Set before going back to the title so it opens the world map.</summary>
+    public static bool OpenWorldMap;
+
+    // ---- settings --------------------------------------------------------
+    /// <summary>0 = adaptive (fades as the child gets better), 1 = always on, 2 = off.</summary>
+    public static int AimHelpMode
+    {
+        get { return PlayerPrefs.GetInt("nc_aimMode", 0); }
+        set { PlayerPrefs.SetInt("nc_aimMode", value); }
+    }
+
+    /// <summary>The adaptive step: 0 = full trajectory, 1 = short line, 2 = none.</summary>
+    public static int AimHelpLevel
+    {
+        get { return PlayerPrefs.GetInt("nc_aimLevel", 0); }
+        set { PlayerPrefs.SetInt("nc_aimLevel", Mathf.Clamp(value, 0, 2)); }
+    }
+
+    /// <summary>The aim help that is actually used right now (0, 1 or 2).</summary>
+    public static int EffectiveAimHelp
+    {
+        get
+        {
+            if (AimHelpMode == 1) return 0;
+            if (AimHelpMode == 2) return 2;
+            return AimHelpLevel;
+        }
+    }
+
+    /// <summary>Master volume, 0 .. 1.</summary>
+    public static float Volume
+    {
+        get { return PlayerPrefs.GetFloat("nc_volume", 0.8f); }
+        set
+        {
+            PlayerPrefs.SetFloat("nc_volume", Mathf.Clamp01(value));
+            AudioListener.volume = Mathf.Clamp01(value);
+        }
+    }
+
+    /// <summary>Teacher option: every world can be played without collecting stars.</summary>
+    public static bool UnlockAll
+    {
+        get { return PlayerPrefs.GetInt("nc_unlockAll", 0) == 1; }
+        set { PlayerPrefs.SetInt("nc_unlockAll", value ? 1 : 0); }
+    }
+
+    // ---- progress --------------------------------------------------------
+    public static int GetStars(int world, int level)
+    {
+        return PlayerPrefs.GetInt("nc_stars_" + world + "_" + level, 0);
+    }
+
+    /// <summary>Stores the stars of a wall. Stars never go down again.</summary>
+    public static void SetStars(int world, int level, int stars)
+    {
+        if (stars > GetStars(world, level))
+            PlayerPrefs.SetInt("nc_stars_" + world + "_" + level, stars);
+    }
+
+    public static int WorldStars(int world)
+    {
+        int sum = 0;
+        for (int l = 0; l < LevelsPerWorld; l++)
+            sum += GetStars(world, l);
+        return sum;
+    }
+
+    public static bool IsUnlocked(int world)
+    {
+        if (world <= 0 || UnlockAll)
+            return true;
+
+        return WorldStars(world - 1) >= StarsToUnlock;
+    }
+
+    public static int GetBest(int world, int level)
+    {
+        return PlayerPrefs.GetInt("nc_best_" + world + "_" + level, 0);
+    }
+
+    /// <summary>Returns true when this is a new personal best.</summary>
+    public static bool SubmitScore(int world, int level, int score)
+    {
+        if (score <= GetBest(world, level))
+            return false;
+
+        PlayerPrefs.SetInt("nc_best_" + world + "_" + level, score);
+        return true;
+    }
+
+    /// <summary>The first wall of a world that has no star yet.</summary>
+    public static int NextOpenLevel(int world)
+    {
+        for (int l = 0; l < LevelsPerWorld; l++)
+            if (GetStars(world, l) == 0)
+                return l;
+
+        return 0;
+    }
+
+    public static void Save()
+    {
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>Deletes stars, best scores and the teacher log. Settings are kept.</summary>
+    public static void ResetProgress()
+    {
+        for (int w = 0; w < WorldCount; w++)
+        {
+            for (int l = 0; l < LevelsPerWorld; l++)
+            {
+                PlayerPrefs.DeleteKey("nc_stars_" + w + "_" + l);
+                PlayerPrefs.DeleteKey("nc_best_" + w + "_" + l);
+            }
+        }
+
+        PlayerPrefs.DeleteKey("nc_aimLevel");
+        TeacherLog.Clear();
+        PlayerPrefs.Save();
+    }
+}

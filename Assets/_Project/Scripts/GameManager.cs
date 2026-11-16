@@ -1,50 +1,129 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// The four situations the game can be in.
+/// The situations the game can be in.
 /// </summary>
 public enum GameState
 {
-    Ready,     // ball sits on the paddle, waiting for the player to launch
-    Playing,   // ball is flying
-    GameOver,  // no lives left
-    Victory    // all bricks destroyed
+    Ready,          // the ball sits in the cannon: read the tasks, aim, fire
+    Playing,        // the ball is flying: catch it with the cannon
+    LevelComplete,  // the wall is cleared: stars and reflection questions
+    GameOver        // no cannonballs left
 }
 
 /// <summary>
-/// The "brain" of the game: it keeps score, lives and knows whether the game
-/// is running, over, or won.
+/// The "brain" of Number Cannon. It keeps score, lives and the streak and
+/// runs the core loop:
+///
+///     LOAD   the next cannonball shows its number, e.g. 56
+///     AIM    find a brick whose task makes that number (7 × 8)
+///     FIRE   right brick -> it bursts.  Wrong brick -> the ball bounces off,
+///            the brick shows its real result. No life is lost.
+///     CATCH  catch the rebound with the cannon to reload. Missing the ball
+///            is the only way to lose a life.
+///
+/// On top of that it hands out the rewards, which are all tied to the math:
+/// streak multiplier, power-ups after three correct first shots in a row,
+/// stars at the end of the wall.
 ///
 /// Other scripts talk to it through the shared Instance, for example:
-///     GameManager.Instance.AddScore(10);
+///     GameManager.Instance.OnBrickHit(brick, ball);
 /// </summary>
 public class GameManager : MonoBehaviour
 {
-    /// <summary>
-    /// A static field belongs to the class itself, not to one object.
-    /// That makes it reachable from anywhere with GameManager.Instance.
-    /// </summary>
     public static GameManager Instance;
 
     [Header("Rules")]
-    [Tooltip("How many balls the player may lose before the game ends.")]
+    [Tooltip("How many cannonballs the player may lose before the wall has to be restarted.")]
     public int startingLives = 3;
 
-    [Header("Scene references")]
-    [Tooltip("The ball in the scene. Drag it into this slot.")]
-    public BallController ball;
+    [Tooltip("Points for a solved brick, multiplied by the streak (x1 .. x5).")]
+    public int pointsPerBrick = 10;
 
-    // These can be read from other scripts, but only this script may change
-    // them (that is what "private set" means).
+    [Tooltip("A power-up drops after this many correct first shots in a row.")]
+    public int powerUpEvery = 3;
+
+    [Header("Scene references")]
+    public BallController ball;
+    public CannonController cannon;
+    public LevelBuilder level;
+    public AimLine aimLine;
+
+    [Header("Prefabs")]
+    [Tooltip("Used for the two extra balls of the Scatter Shot.")]
+    public GameObject ballPrefab;
+    public GameObject powerUpPrefab;
+
+    // ---- state other scripts may read (only this script changes it) ------
     public GameState State { get; private set; }
+    public bool Paused { get; private set; }
+
+    public int WorldIndex { get; private set; }
+    public int LevelIndex { get; private set; }
+    public MathWorld World { get; private set; }
+
     public int Score { get; private set; }
     public int Lives { get; private set; }
+    public int Streak { get; private set; }
+    public int BestStreak { get; private set; }
+
+    /// <summary>The number on the loaded cannonball, and the one after it.</summary>
+    public int CurrentNumber { get; private set; }
+    public int NextNumber { get; private set; }
+
+    // ---- statistics of this wall -----------------------------------------
+    public int Shots { get; private set; }
+    public int ShotsWithContact { get; private set; }
+    public int FirstShotHits { get; private set; }
+    public int WrongHits { get; private set; }
+    public int TotalBricks { get; private set; }
+
+    // ---- result of this wall (valid after LevelComplete) ------------------
+    public int Stars { get; private set; }
+    public bool NewBest { get; private set; }
+    public bool UnlockedNextWorld { get; private set; }
+
+    // ---- power-up ----------------------------------------------------------
+    public bool HasPowerUp { get; private set; }
+    public PowerUpType ActivePowerUp { get; private set; }
+    public int PowerUpShots { get; private set; }
+
+    // ---- short message for the HUD ----------------------------------------
+    public string Banner { get; private set; }
+    public Color BannerColor { get; private set; }
+    public float BannerUntil { get; private set; }
+
+    /// <summary>Switched off by the demo mode, so a click does not fire.</summary>
+    [HideInInspector] public bool inputEnabled = true;
+
+    readonly List<BallController> extraBalls = new List<BallController>();
+    readonly Dictionary<string, int> bounces = new Dictionary<string, int>();
+    readonly List<string> wallTasks = new List<string>();
+    readonly Queue<bool> recentShots = new Queue<bool>();
+
+    float aimTime;
+    float totalAimTime;
+    float inputBlockedUntil;
+    bool firstContactDone;
+    bool powerUpArmed;
+    int livesLost;
+    int powerUpCounter;
 
     void Awake()
     {
         // Remember this object so the rest of the game can find it.
         Instance = this;
+        Time.timeScale = 1f;
+
+        // Cannonballs (layer 2) never bump into each other.
+        Physics.IgnoreLayerCollision(2, 2, true);
+
+        WorldIndex = Mathf.Clamp(GameSession.World, 0, MathWorld.All.Length - 1);
+        LevelIndex = Mathf.Clamp(GameSession.Level, 0, GameSession.LevelsPerWorld - 1);
+        World = MathWorld.All[WorldIndex];
 
         Score = 0;
         Lives = startingLives;
@@ -53,84 +132,634 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
-        // Put the ball on the paddle before the first frame is drawn.
-        if (ball != null)
-            ball.ResetToPaddle();
+        level.Build(World, LevelIndex);
+        TotalBricks = level.Remaining;
+
+        foreach (Brick brick in level.Bricks)
+            wallTasks.Add(brick.Task.text);
+
+        CurrentNumber = PickNumber(-1);
+        NextNumber = PickNumber(CurrentNumber);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayMusic("music_game", 0.3f);
+            if (LevelIndex == 0)
+                AudioManager.Instance.PlayVoice("voice_ready");
+        }
+
+        EnterReady();
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+
+        Time.timeScale = 1f;
+    }
+
+    // =====================================================================
+    //  LOAD + AIM
+    // =====================================================================
+
+    void EnterReady()
+    {
+        State = GameState.Ready;
+        aimTime = 0f;
+        firstContactDone = false;
+        inputBlockedUntil = Time.unscaledTime + 0.15f;
+
+        ball.speedFactor = SpeedFactor();
+        ball.SetNumber(CurrentNumber);
+        ball.SetHot(HasPowerUp && ActivePowerUp == PowerUpType.HotShot);
+        ball.ResetToCannon();
     }
 
     void Update()
     {
-        // All input goes through InputCompat, so the game works with either
-        // input backend. See InputCompat.cs.
-        bool pressed = InputCompat.PointerPressed();
+        // The ember rings of the cannon glow hotter with the streak.
+        if (cannon != null && cannon.rig != null)
+            cannon.rig.SetHeat(Streak / 5f);
 
-        if (State == GameState.Ready && (pressed || InputCompat.SpacePressed()))
+        if (State != GameState.Ready || Paused)
         {
-            State = GameState.Playing;
-            ball.Launch();
+            if (aimLine != null)
+                aimLine.Hide();
+            return;
         }
-        else if ((State == GameState.GameOver || State == GameState.Victory)
-                 && (pressed || InputCompat.RestartPressed()))
+
+        aimTime += Time.deltaTime;
+
+        // Aim help: the Aim Line power-up always shows the full trajectory.
+        int help = (HasPowerUp && ActivePowerUp == PowerUpType.AimLine) ? 0 : GameSession.EffectiveAimHelp;
+        if (aimLine != null)
+            aimLine.Show(cannon.BallRestPosition, cannon.AimDirection, help);
+
+        // All input goes through InputCompat. See InputCompat.cs.
+        bool fire = InputCompat.SpacePressed() || InputCompat.PointerPressed();
+        if (inputEnabled && fire && Time.unscaledTime >= inputBlockedUntil)
+            Fire();
+    }
+
+    // =====================================================================
+    //  FIRE
+    // =====================================================================
+
+    /// <summary>Fires the loaded cannonball in the direction of the barrel.</summary>
+    public void Fire()
+    {
+        if (State != GameState.Ready || Paused)
+            return;
+
+        Shots++;
+        totalAimTime += aimTime;
+
+        // Teacher log: which brick was aimed at first, and for how long.
+        if (aimLine != null && aimLine.Target != null)
+            TeacherLog.RecordAim(aimLine.Target.Task, WorldIndex, aimTime);
+
+        if (aimLine != null)
+            aimLine.Hide();
+
+        Vector3 direction = cannon.AimDirection;
+
+        State = GameState.Playing;
+        ball.Launch(direction);
+
+        // Recoil, muzzle flash and smoke come AFTER the decision.
+        cannon.PlayFire();
+        Shake(0.07f, 0.14f);
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.Play("cannon_fire", 0.9f);
+
+        if (HasPowerUp && ActivePowerUp == PowerUpType.ScatterShot)
         {
-            RestartGame();
+            SpawnExtraBall(Quaternion.Euler(0f, 0f, 16f) * direction);
+            SpawnExtraBall(Quaternion.Euler(0f, 0f, -16f) * direction);
         }
     }
 
-    /// <summary>Adds points to the player's score.</summary>
-    public void AddScore(int amount)
+    void SpawnExtraBall(Vector3 direction)
     {
-        Score += amount;
+        if (ballPrefab == null)
+            return;
+
+        GameObject go = Instantiate(ballPrefab, ball.transform.position, Quaternion.identity);
+        BallController extra = go.GetComponent<BallController>();
+        extra.isExtra = true;
+        extra.speedFactor = ball.speedFactor;
+        extra.SetNumber(CurrentNumber);
+        extra.SetHot(false);
+        extra.Launch(direction);
+        extraBalls.Add(extra);
     }
 
-    /// <summary>
-    /// Called when the ball falls out of the play field.
-    /// Costs one life, and either resets the ball or ends the game.
-    /// </summary>
-    public void LoseLife()
+    // =====================================================================
+    //  HIT
+    // =====================================================================
+
+    /// <summary>Called by a brick when a cannonball touches it.</summary>
+    public void OnBrickHit(Brick brick, BallController hitBall)
     {
+        if (State != GameState.Playing)
+            return;
+
+        // THE rule of the game: the task must make the number on the ball.
+        bool correct = brick.Task.result == hitBall.Number;
+
+        // "First shot": the first brick the main ball touches after firing.
+        bool first = !hitBall.isExtra && !firstContactDone;
+        if (!hitBall.isExtra)
+            firstContactDone = true;
+        if (first)
+            ShotsWithContact++;
+
+        TeacherLog.RecordHit(brick.Task, WorldIndex, correct, first);
+
+        if (correct)
+        {
+            if (first)
+            {
+                FirstShotHits++;
+                Streak++;
+                BestStreak = Mathf.Max(BestStreak, Streak);
+                RememberShot(true);
+            }
+
+            // Score = bricks x first-shot streak. Speed is never scored.
+            int multiplier = Mathf.Clamp(Streak, 1, 5);
+            Score += pointsPerBrick * multiplier;
+
+            // Streaks make the boom bigger.
+            float power = 1f + 0.16f * Mathf.Clamp(Streak, 0, 5) + (hitBall.isHot ? 0.5f : 0f);
+
+            Vector3 position = brick.transform.position;
+            level.Remove(brick);
+            brick.Burst(power);
+            Shake(0.05f * power, 0.14f);
+
+            if (hitBall.isHot)
+                hitBall.KeepFlyingStraight();
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.Play("brick_burst", 0.85f);
+
+                if (first && Streak >= 2)
+                    AudioManager.Instance.Play("streak_up", 0.5f, 0f);
+
+                if (first && Streak > 0 && Streak % powerUpEvery == 0)
+                    AudioManager.Instance.PlayVoice("voice_streak");
+                else if (first && Random.value < 0.35f)
+                    AudioManager.Instance.PlayVoiceRandom("voice_correct", 3);
+            }
+
+            // A power-up drops after three correct first shots in a row.
+            if (first && Streak > 0 && Streak % powerUpEvery == 0 && level.Remaining > 0)
+                SpawnPowerUp(position);
+
+            if (level.Remaining == 0)
+                StartCoroutine(WinLevel());
+        }
+        else
+        {
+            // Wrong: soft and informative, never a punishment.
+            brick.WrongHit();
+
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.Play("brick_wrong", 0.6f);
+
+            if (!hitBall.isExtra)
+            {
+                WrongHits++;
+                bounces.TryGetValue(brick.Task.text, out int n);
+                bounces[brick.Task.text] = n + 1;
+
+                if (first)
+                {
+                    Streak = 0;
+                    RememberShot(false);
+
+                    if (AudioManager.Instance != null && Random.value < 0.4f)
+                        AudioManager.Instance.PlayVoiceRandom("voice_wrong", 2);
+                }
+            }
+        }
+    }
+
+    // =====================================================================
+    //  CATCH  /  MISS
+    // =====================================================================
+
+    /// <summary>Called by a ball that touched the cannon.</summary>
+    public void OnBallCaught(BallController caught)
+    {
+        if (caught.isExtra)
+        {
+            RemoveExtra(caught);
+            return;
+        }
+
+        if (State != GameState.Playing)
+            return;
+
+        cannon.PlayCatch();
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.Play("ball_catch", 0.7f);
+
+        UsePowerUpShot();
+
+        // Reload: the number that was announced as NEXT becomes the ball.
+        Dictionary<int, int> counts = level.ResultCounts();
+        CurrentNumber = counts.ContainsKey(NextNumber) ? NextNumber : PickNumber(-1);
+        NextNumber = PickNumber(CurrentNumber);
+
+        EnterReady();
+    }
+
+    /// <summary>Called by a ball that fell behind the parapet.</summary>
+    public void OnBallLost(BallController lost)
+    {
+        if (lost.isExtra)
+        {
+            RemoveExtra(lost);
+            return;
+        }
+
         // Ignore if the ball falls while the game is not actually running.
         if (State != GameState.Playing)
             return;
 
         Lives--;
+        livesLost++;
+        Streak = 0;
+        UsePowerUpShot();
 
         if (AudioManager.Instance != null)
-            AudioManager.Instance.PlayLifeLost();
+            AudioManager.Instance.Play("ball_lost", 0.8f);
 
-        if (Camera.main != null)
-        {
-            CameraShake shake = Camera.main.GetComponent<CameraShake>();
-            if (shake != null)
-                shake.Shake(0.18f, 0.3f);
-        }
+        Shake(0.18f, 0.3f);
 
         if (Lives <= 0)
-        {
-            State = GameState.GameOver;
-        }
+            StartCoroutine(LoseLevel());
         else
-        {
-            State = GameState.Ready;
-        }
-
-        ball.ResetToPaddle();
+            EnterReady();   // same number again, a little slower
     }
 
-    /// <summary>Called by the level when its last brick is destroyed.</summary>
-    public void WinLevel()
+    void RemoveExtra(BallController extra)
     {
-        if (State != GameState.Playing)
+        extraBalls.Remove(extra);
+        if (extra != null)
+            Destroy(extra.gameObject);
+    }
+
+    void ClearExtras()
+    {
+        foreach (BallController extra in extraBalls)
+            if (extra != null)
+                Destroy(extra.gameObject);
+        extraBalls.Clear();
+
+        foreach (PowerUp crate in Object.FindObjectsByType<PowerUp>(FindObjectsSortMode.None))
+            Destroy(crate.gameObject);
+    }
+
+    // =====================================================================
+    //  NUMBERS
+    // =====================================================================
+
+    /// <summary>
+    /// Chooses the number for a cannonball. Only numbers that still fit a
+    /// brick are possible, and numbers that fit two or more bricks are much
+    /// more likely - so the child can usually choose its shot.
+    /// </summary>
+    int PickNumber(int exclude)
+    {
+        Dictionary<int, int> counts = level.ResultCounts();
+        if (counts.Count == 0)
+            return CurrentNumber;
+
+        float total = 0f;
+        foreach (KeyValuePair<int, int> pair in counts)
+            total += NumberWeight(pair, exclude, counts.Count);
+
+        float roll = Random.value * total;
+        int last = exclude;
+
+        foreach (KeyValuePair<int, int> pair in counts)
+        {
+            float weight = NumberWeight(pair, exclude, counts.Count);
+            if (weight <= 0f)
+                continue;
+
+            last = pair.Key;
+            roll -= weight;
+            if (roll <= 0f)
+                return pair.Key;
+        }
+
+        return last;
+    }
+
+    static float NumberWeight(KeyValuePair<int, int> pair, int exclude, int different)
+    {
+        // Do not announce the same number twice in a row, unless it is the
+        // only one left.
+        if (pair.Key == exclude && different > 1)
+            return 0f;
+
+        return pair.Value >= 2 ? 4f : 1f;
+    }
+
+    // =====================================================================
+    //  ADAPTING TO THE CHILD
+    // =====================================================================
+
+    /// <summary>Children who lost a ball on this wall get a slower rebound.</summary>
+    float SpeedFactor()
+    {
+        float factor = 1f - 0.1f * Mathf.Min(livesLost, 2);
+
+        if (HasPowerUp && ActivePowerUp == PowerUpType.SlowRebound)
+            factor *= 0.62f;
+
+        return factor;
+    }
+
+    /// <summary>
+    /// The aim help fades as the child gets better: after 5 of the last 6
+    /// first shots were right it is reduced by one step, after 2 or fewer it
+    /// comes back.
+    /// </summary>
+    void RememberShot(bool hit)
+    {
+        recentShots.Enqueue(hit);
+        if (recentShots.Count < 6)
             return;
 
-        State = GameState.Victory;
+        int hits = 0;
+        foreach (bool h in recentShots)
+            if (h) hits++;
 
-        if (ball != null)
-            ball.ResetToPaddle();
+        if (GameSession.AimHelpMode == 0)
+        {
+            if (hits >= 5 && GameSession.AimHelpLevel < 2)
+            {
+                GameSession.AimHelpLevel++;
+                ShowBanner(GameSession.AimHelpLevel == 2 ? "No aim help needed - sharp shooter!" : "Shorter aim line - you are getting good!", UIKit.Green);
+            }
+            else if (hits <= 2 && GameSession.AimHelpLevel > 0)
+            {
+                GameSession.AimHelpLevel--;
+                ShowBanner("Aim help is back to support you", UIKit.Blue);
+            }
+        }
+
+        recentShots.Clear();
+    }
+
+    // =====================================================================
+    //  POWER-UPS
+    // =====================================================================
+
+    void SpawnPowerUp(Vector3 position)
+    {
+        if (powerUpPrefab == null)
+            return;
+
+        // Go through the four types in turn, starting somewhere random.
+        if (powerUpCounter == 0)
+            powerUpCounter = Random.Range(0, 4) + 4;
+
+        PowerUpType type = (PowerUpType)(powerUpCounter++ % 4);
+
+        GameObject go = Instantiate(powerUpPrefab, position + Vector3.back * 0.7f, Quaternion.identity);
+        go.GetComponent<PowerUp>().Setup(type);
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.Play("powerup_drop", 0.7f);
+    }
+
+    /// <summary>Called by a crate that reached the cannon.</summary>
+    public void CollectPowerUp(PowerUp crate)
+    {
+        if (State != GameState.Ready && State != GameState.Playing)
+            return;
+
+        HasPowerUp = true;
+        ActivePowerUp = crate.type;
+        PowerUpShots = crate.type == PowerUpType.ScatterShot || crate.type == PowerUpType.HotShot ? 2 : 3;
+
+        // Caught while a ball is still flying: that flight does not count.
+        powerUpArmed = State == GameState.Ready;
+
+        ShowBanner(PowerUp.Title(crate.type) + "!", PowerUp.Tint(crate.type));
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.Play("powerup_collect", 0.8f);
+            AudioManager.Instance.PlayVoice(PowerUp.VoiceId(crate.type));
+        }
+
+        ball.speedFactor = SpeedFactor();
+        if (State == GameState.Ready)
+            ball.SetHot(ActivePowerUp == PowerUpType.HotShot);
+    }
+
+    void UsePowerUpShot()
+    {
+        if (!HasPowerUp)
+            return;
+
+        if (!powerUpArmed)
+        {
+            powerUpArmed = true;
+            return;
+        }
+
+        PowerUpShots--;
+        if (PowerUpShots <= 0)
+            HasPowerUp = false;
+    }
+
+    // =====================================================================
+    //  END OF THE WALL
+    // =====================================================================
+
+    public float FirstShotAccuracy
+    {
+        get { return ShotsWithContact > 0 ? (float)FirstShotHits / ShotsWithContact : 0f; }
+    }
+
+    IEnumerator WinLevel()
+    {
+        State = GameState.LevelComplete;
+        if (aimLine != null)
+            aimLine.Hide();
+
+        // Stars: mastery, not minutes.
+        //   1  the wall is cleared
+        //   2  at least 80 % first-shot hits
+        //   3  no ball bounced off a wrong brick
+        Stars = 1;
+        if (FirstShotAccuracy >= 0.8f) Stars = 2;
+        if (WrongHits == 0) Stars = 3;
+
+        bool nextWasLocked = WorldIndex + 1 < GameSession.WorldCount && !GameSession.IsUnlocked(WorldIndex + 1);
+
+        GameSession.SetStars(WorldIndex, LevelIndex, Stars);
+        NewBest = GameSession.SubmitScore(WorldIndex, LevelIndex, Score);
+        UnlockedNextWorld = nextWasLocked && GameSession.IsUnlocked(WorldIndex + 1);
+        GameSession.Save();
+
+        RecordRun(true);
+
+        // Let the last burst play before anything else happens.
+        yield return new WaitForSeconds(0.35f);
+        ClearExtras();
+        ball.ResetToCannon();
+        ball.gameObject.SetActive(false);
+
+        yield return new WaitForSeconds(1.1f);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.Play("level_complete", 0.8f, 0f);
+            AudioManager.Instance.PlayVoice(Stars == 3 ? "voice_three_stars" : "voice_level_complete");
+        }
+
+        if (ResultsScreen.Instance != null)
+            ResultsScreen.Instance.Show(true);
+    }
+
+    IEnumerator LoseLevel()
+    {
+        State = GameState.GameOver;
+        if (aimLine != null)
+            aimLine.Hide();
+
+        ClearExtras();
+        ball.ResetToCannon();
+        ball.gameObject.SetActive(false);
+        RecordRun(false);
+
+        yield return new WaitForSeconds(0.9f);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.Play("game_over", 0.8f, 0f);
+            AudioManager.Instance.PlayVoice("voice_game_over");
+        }
+
+        if (ResultsScreen.Instance != null)
+            ResultsScreen.Instance.Show(false);
+    }
+
+    void RecordRun(bool cleared)
+    {
+        TeacherLog.RecordRun(new TeacherLog.LevelRun
+        {
+            world = WorldIndex,
+            level = LevelIndex,
+            score = Score,
+            stars = cleared ? Stars : 0,
+            shots = Shots,
+            firstShotHits = FirstShotHits,
+            wrongHits = WrongHits,
+            averageAimTime = Shots > 0 ? totalAimTime / Shots : 0f,
+            cleared = cleared
+        });
+    }
+
+    /// <summary>
+    /// Up to three tasks for the question "Which task was hard?":
+    /// the ones balls bounced off most, filled up with others from the wall.
+    /// </summary>
+    public List<string> HardTaskCandidates()
+    {
+        List<string> list = new List<string>(bounces.Keys);
+        list.Sort((a, b) => bounces[b].CompareTo(bounces[a]));
+
+        List<string> others = new List<string>(wallTasks);
+        TaskGenerator.Shuffle(others);
+        foreach (string task in others)
+        {
+            if (list.Count >= 3)
+                break;
+            if (!list.Contains(task))
+                list.Add(task);
+        }
+
+        if (list.Count > 3)
+            list.RemoveRange(3, list.Count - 3);
+
+        return list;
+    }
+
+    // =====================================================================
+    //  SMALL HELPERS
+    // =====================================================================
+
+    public void ShowBanner(string text, Color color)
+    {
+        Banner = text;
+        BannerColor = color;
+        BannerUntil = Time.time + 2.4f;
+    }
+
+    void Shake(float strength, float duration)
+    {
+        if (Camera.main == null)
+            return;
+
+        CameraShake shake = Camera.main.GetComponent<CameraShake>();
+        if (shake != null)
+            shake.Shake(strength, duration);
+    }
+
+    public void SetPaused(bool paused)
+    {
+        Paused = paused;
+        Time.timeScale = paused ? 0f : 1f;
+        inputBlockedUntil = Time.unscaledTime + 0.2f;
     }
 
     /// <summary>Loads the scene again from scratch - the simplest restart.</summary>
     public void RestartGame()
     {
+        Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    /// <summary>Goes on to the next wall, or to the next world after wall 5.</summary>
+    public void NextLevel()
+    {
+        Time.timeScale = 1f;
+
+        if (LevelIndex + 1 < GameSession.LevelsPerWorld)
+        {
+            GameSession.Level = LevelIndex + 1;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            return;
+        }
+
+        if (WorldIndex + 1 < GameSession.WorldCount && GameSession.IsUnlocked(WorldIndex + 1))
+        {
+            GameSession.World = WorldIndex + 1;
+            GameSession.Level = 0;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            return;
+        }
+
+        ToWorldMap();
+    }
+
+    public void ToWorldMap()
+    {
+        Time.timeScale = 1f;
+        GameSession.OpenWorldMap = true;
+        SceneManager.LoadScene("Title");
     }
 }

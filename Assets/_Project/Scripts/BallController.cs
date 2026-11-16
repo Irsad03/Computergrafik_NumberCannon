@@ -1,65 +1,125 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// The ball: it waits on the paddle, launches when the player clicks, bounces
-/// around, and keeps a constant speed so the game stays fair.
+/// The cannonball. It carries a NUMBER - the answer is the ammunition.
 ///
-/// The bouncing itself is done by Unity's physics engine - the ball has a
-/// "bouncy" physics material, so it reflects off walls, bricks and the paddle
-/// automatically. This script only steers it.
+/// It waits in the muzzle of the cannon, is fired in the direction the
+/// barrel points, bounces around at a constant speed and has to be caught
+/// with the cannon again.
+///
+/// The bouncing itself is done by Unity's physics engine (bouncy physics
+/// material). This script steers the ball and plays the squash and stretch
+/// animation from Blender:
+///
+///     Launch   the ball stretches as it leaves the barrel
+///     Squash   on every impact it is squashed against the surface,
+///              overshoots and settles (Maintain Volume was baked in Blender)
+///
+/// The squash always happens along the direction of the impact. For that the
+/// child "Visual" is turned so its x axis points along the surface normal;
+/// a helper node turns the ball mesh and the number back upright.
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class BallController : MonoBehaviour
 {
     [Header("Feel")]
     [Tooltip("Constant speed of the ball, in units per second.")]
-    public float speed = 8f;
+    public float speed = 8.5f;
 
     [Tooltip("How much of the speed must point up/down. Stops the ball from bouncing forever sideways.")]
     [Range(0.05f, 0.9f)]
-    public float minVerticalShare = 0.3f;
+    public float minVerticalShare = 0.25f;
 
-    [Tooltip("Maximum angle (in degrees) the ball can leave the paddle at.")]
-    public float maxBounceAngle = 60f;
+    [Tooltip("How fast the Blender squash animation is played.")]
+    public float squashSpeed = 1.6f;
+
+    [Header("Parts of the model")]
+    public Transform visual;            // turned towards the impact
+    public Transform squashNode;        // animated scale (Ball_Squash)
+    public Transform unrotateNode;      // keeps mesh + number upright (Ball_Unrotate)
+    public Animation squashAnimation;
+    public Label3D numberLabel;
+    public Renderer ballRenderer;
+
+    /// <summary>The number this ball carries.</summary>
+    public int Number { get; private set; }
+
+    /// <summary>Extra balls of the Scatter Shot: they do not have to be caught.</summary>
+    [HideInInspector] public bool isExtra;
+
+    /// <summary>Hot Shot: flies straight through the bricks it solves.</summary>
+    [HideInInspector] public bool isHot;
+
+    /// <summary>1 = normal. Slow Rebound and the adaptive difficulty lower it.</summary>
+    [HideInInspector] public float speedFactor = 1f;
 
     Rigidbody rb;
-    PaddleController paddle;
+    Collider col;
+    CannonController cannon;
     TrailRenderer trail;
+    MaterialPropertyBlock block;
+    Quaternion unrotateRest;
+    Vector3 squashRestScale = Vector3.one;
+    float radius = 0.26f;
+    Vector3 velocityBeforeHit;
     bool launched;
+    float catchAllowedAt;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        col = GetComponent<Collider>();
 
-        // No gravity: this is a top-down-ish arcade game, not a real world.
+        SphereCollider sphere = col as SphereCollider;
+        if (sphere != null)
+            radius = sphere.radius;
+
+        // No gravity: this is an arcade game, not a real world.
         rb.useGravity = false;
 
         // Lock the ball into the 2D plane of the play field, and stop it from
-        // spinning (a spinning ball looks wrong in this game).
+        // spinning (the number must stay readable).
         rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
 
         // Fast, small objects can pass THROUGH thin walls in one physics step.
         // Continuous collision detection prevents that.
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.isKinematic = true;
 
-        paddle = Object.FindFirstObjectByType<PaddleController>();
+        cannon = Object.FindFirstObjectByType<CannonController>();
         trail = GetComponent<TrailRenderer>();
+        block = new MaterialPropertyBlock();
+
+        if (unrotateNode != null)
+            unrotateRest = Quaternion.Inverse(transform.rotation) * unrotateNode.rotation;
+
+        if (squashNode != null)
+            squashRestScale = squashNode.localScale;
+
+        if (squashAnimation != null)
+            squashAnimation.playAutomatically = false;
+    }
+
+    public bool Launched
+    {
+        get { return launched; }
     }
 
     void Update()
     {
         if (!launched)
         {
-            // While waiting, the ball slides along with the paddle.
-            if (paddle != null)
-                rb.position = new Vector3(paddle.transform.position.x, PlayArea.BallRestY, rb.position.z);
+            // While waiting, the main ball sits in the muzzle of the cannon.
+            if (!isExtra && cannon != null)
+                transform.position = cannon.BallRestPosition;
             return;
         }
 
-        // Fell off the bottom of the field? That costs a life.
+        // Fell behind the parapet? Tell the game.
         if (transform.position.y < PlayArea.KillY && GameManager.Instance != null)
-            GameManager.Instance.LoseLife();
+            GameManager.Instance.OnBallLost(this);
     }
 
     void FixedUpdate()
@@ -71,60 +131,127 @@ public class BallController : MonoBehaviour
         if (v.sqrMagnitude < 0.0001f)
             return;
 
+        float currentSpeed = speed * speedFactor;
+
         // If the ball is almost perfectly horizontal it can bounce left-right
         // forever and the game gets stuck. Nudge it up or down a little.
-        float minVertical = speed * minVerticalShare;
+        float minVertical = currentSpeed * minVerticalShare;
         if (Mathf.Abs(v.y) < minVertical)
             v.y = (v.y < 0f ? -1f : 1f) * minVertical;
 
         // Force the speed to stay exactly the same after every bounce.
-        rb.linearVelocity = v.normalized * speed;
+        rb.linearVelocity = v.normalized * currentSpeed;
+
+        // Remembered for the Hot Shot, which keeps flying through a brick.
+        velocityBeforeHit = rb.linearVelocity;
     }
 
-    /// <summary>Sends the ball off the paddle at a random upward angle.</summary>
-    public void Launch()
+    // After the animation: keep the mesh and the number upright, no matter
+    // which way "Visual" was turned for the squash.
+    void LateUpdate()
+    {
+        if (unrotateNode != null)
+            unrotateNode.rotation = transform.rotation * unrotateRest;
+    }
+
+    public void SetNumber(int number)
+    {
+        Number = number;
+        if (numberLabel != null)
+            numberLabel.Text = number.ToString();
+    }
+
+    /// <summary>Fires the ball along "direction".</summary>
+    public void Launch(Vector3 direction)
     {
         if (launched)
             return;
 
+        direction.z = 0f;
+        direction.Normalize();
+
         launched = true;
         rb.isKinematic = false;
+        rb.linearVelocity = direction * speed * speedFactor;
+        velocityBeforeHit = rb.linearVelocity;
 
-        float angle = Random.Range(-28f, 28f); // degrees away from straight up
-        float radians = angle * Mathf.Deg2Rad;
+        // The ball starts inside the barrel: do not let it collide with the
+        // cannon (or be caught again) in the first moment.
+        catchAllowedAt = Time.time + 0.3f;
+        if (cannon != null)
+            StartCoroutine(IgnoreCannonBriefly());
 
-        Vector3 direction = new Vector3(Mathf.Sin(radians), Mathf.Cos(radians), 0f);
-        rb.linearVelocity = direction * speed;
+        // Stretch along the flight direction as it leaves the barrel.
+        if (squashNode != null)
+            squashNode.localScale = squashRestScale;
+        AlignSquash(direction);
+        PlayClip("Launch", 1f);
+
+        if (trail != null)
+        {
+            trail.Clear();
+            trail.emitting = true;
+        }
     }
 
-    /// <summary>
-    /// Called by the paddle. "offset" is where the ball hit:
-    /// -1 = left edge, 0 = middle, +1 = right edge.
-    /// Hitting the edge sends the ball off at a steep angle, the middle sends
-    /// it almost straight up. This gives the player control.
-    /// </summary>
-    public void BounceFromPaddle(float offset)
+    IEnumerator IgnoreCannonBriefly()
     {
-        float angle = Mathf.Clamp(offset, -1f, 1f) * maxBounceAngle;
-        float radians = angle * Mathf.Deg2Rad;
+        foreach (Collider c in cannon.Colliders)
+            if (c != null)
+                Physics.IgnoreCollision(col, c, true);
 
-        Vector3 direction = new Vector3(Mathf.Sin(radians), Mathf.Cos(radians), 0f);
-        rb.linearVelocity = direction * speed;
+        yield return new WaitForSeconds(0.3f);
+
+        foreach (Collider c in cannon.Colliders)
+            if (c != null && col != null)
+                Physics.IgnoreCollision(col, c, false);
     }
 
-    /// <summary>Puts the ball back on the paddle, ready to launch again.</summary>
-    public void ResetToPaddle()
+    /// <summary>Puts the ball back into the muzzle, ready to be fired again.</summary>
+    public void ResetToCannon()
     {
         launched = false;
         rb.isKinematic = true;
 
-        if (paddle != null)
-            rb.position = new Vector3(paddle.transform.position.x, PlayArea.BallRestY, rb.position.z);
+        if (cannon != null)
+            transform.position = cannon.BallRestPosition;
+
+        if (squashAnimation != null)
+            squashAnimation.Stop();
+        if (squashNode != null)
+            squashNode.localScale = squashRestScale;
+        AlignSquash(Vector3.right);
 
         // Without this, the trail would draw a long line across the screen
-        // from wherever the ball died to the paddle.
+        // from wherever the ball was to the cannon.
         if (trail != null)
+        {
             trail.Clear();
+            trail.emitting = false;
+        }
+    }
+
+    /// <summary>Hot Shot: undo the bounce, so the ball flies on through the brick.</summary>
+    public void KeepFlyingStraight()
+    {
+        if (launched)
+            rb.linearVelocity = velocityBeforeHit;
+    }
+
+    /// <summary>Switches the glowing "Hot Shot" look on or off.</summary>
+    public void SetHot(bool hot)
+    {
+        isHot = hot;
+
+        if (ballRenderer != null)
+        {
+            ballRenderer.GetPropertyBlock(block);
+            block.SetColor("_EmissionColor", hot ? new Color(3.2f, 0.9f, 0.1f) : Color.black);
+            ballRenderer.SetPropertyBlock(block);
+        }
+
+        if (numberLabel != null)
+            numberLabel.SetGlow(hot ? 4.5f : 2.4f);
     }
 
     void OnCollisionEnter(Collision collision)
@@ -132,13 +259,58 @@ public class BallController : MonoBehaviour
         if (!launched)
             return;
 
-        // The paddle and the bricks play their own sounds, so only walls tick.
-        if (collision.collider.GetComponent<Brick>() != null)
+        // Squash against whatever was hit.
+        AlignSquash(collision.GetContact(0).normal);
+        PlayClip("Squash", squashSpeed);
+
+        // The cannon: catching the ball.
+        if (collision.collider.GetComponentInParent<CannonController>() != null)
+        {
+            if (Time.time >= catchAllowedAt && GameManager.Instance != null)
+                GameManager.Instance.OnBallCaught(this);
             return;
-        if (collision.collider.GetComponent<PaddleController>() != null)
+        }
+
+        // Bricks report the hit themselves (see Brick.cs).
+        if (collision.collider.GetComponentInParent<Brick>() != null)
             return;
 
+        // Everything else is a wall.
         if (AudioManager.Instance != null)
-            AudioManager.Instance.PlayWallHit();
+            AudioManager.Instance.Play("wall_bounce", 0.35f);
+    }
+
+    /// <summary>
+    /// Prepares the squash for an impact. "direction" points from the surface
+    /// towards the middle of the ball (the surface normal).
+    ///
+    /// In Blender the origin of the ball is the point that touches the wall,
+    /// so the ball is squashed AGAINST the wall. Here "Visual" is that point:
+    /// it is moved onto the contact point and turned so its x axis points
+    /// back to the middle of the ball.
+    /// </summary>
+    void AlignSquash(Vector3 direction)
+    {
+        if (visual == null)
+            return;
+
+        direction.z = 0f;
+        if (direction.sqrMagnitude < 0.0001f)
+            direction = Vector3.right;
+        direction.Normalize();
+
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        visual.localRotation = Quaternion.Euler(0f, 0f, angle);
+        visual.localPosition = -direction * radius;
+    }
+
+    void PlayClip(string clipName, float clipSpeed)
+    {
+        if (squashAnimation == null || squashAnimation.GetClip(clipName) == null)
+            return;
+
+        squashAnimation.Stop();
+        squashAnimation[clipName].speed = clipSpeed;
+        squashAnimation.Play(clipName);
     }
 }

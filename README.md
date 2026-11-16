@@ -1,32 +1,45 @@
-# Breakout Whitelabel — Unity 6.3 LTS
+# Number Cannon — Unity 6.3 LTS
 
-A complete, playable Breakout baseline for the group project. Students reskin it, extend it, and add their own Blender models and animations.
+Breakout, seriously enhanced for mental math. Instead of a paddle you control a cannon, every cannonball carries a number,
+and the bricks show tasks. **Load the answer. Find the task.**
+
+Team GraphiX — Esma Canbaz, Irsad Celik, Ali Kilci. Computer Graphics course, FH Vorarlberg.
+Built on the course's Breakout whitelabel project.
 
 ## Open it
 
-1. Unity Hub → **Add → Add project from disk**
-2. Select this folder (`Breakout Example`)
-3. Open with **Unity 6000.3.27f2**
-4. Open `Assets/_Project/Scenes/Breakout.unity` and press **Play**
+1. Unity Hub → **Add → Add project from disk**, select this folder
+2. Open with **Unity 6000.3.27f2**
+3. Open `Assets/_Project/Scenes/Title.unity` and press **Play**
+   (`Breakout.unity` starts directly in world 1, wall 1)
 
-## Documentation
-
-Everything is in `Assets/_Project/Docs/`:
-
-- **`README.md`** — Start here — quick start, controls, documentation map
-- **`PROJECT_MAP.md`** — What is what: every folder, object, script and setting
-- **`UNITY_BASICS.md`** — Getting around the Unity editor
-- **`BLENDER_TO_UNITY.md`** — Import models and animations, swap the `Visual` child
-- **`CUSTOMIZE.md`** — Colours, UI, sound, effects, levels, game feel
-- **`GAMEPLAY_IDEAS.md`** — Mechanics you can add, ranked by difficulty
-- **`CODE_TOUR.md`** — How the code works and where to extend it
-- **`TROUBLESHOOTING.md`** — Fixes for common problems
-
-## Rebuild / build
-
-- **Breakout → Rebuild Whitelabel Project** (regenerates scene + prefabs — destroys scene customisation)
-- **Breakout → Build Windows Player** (produces `Build/Windows/BreakoutWhitelabel.exe`)
+A Windows build is in `Build/Windows/NumberCannon.exe` after **Number Cannon → Build Windows Player**.
 
 ## Controls
 
-Mouse / touchpad / touch / arrow keys move the paddle. Click, tap or Space launches the ball. Click or R restarts.
+- **A / D** move the cannon
+- **Mouse** or **Left / Right** aim while the ball is loaded, move while it flies
+- **Space** or **click** fire
+- **Esc** pause
+- Menus: **Up / Down**, **Left / Right** to change a value, **Enter**
+
+## Documentation
+
+In `Assets/_Project/Docs/`:
+
+- **`NUMBER_CANNON.md`** — start here: the game, scenes, every script, the Blender assets and who made what
+- **`AUDIO_ELEVENLABS.md`** — prompts for sounds, voice and music, and where the files go
+- `BLENDER_TO_UNITY.md`, `UNITY_BASICS.md`, `TROUBLESHOOTING.md` — general help from the template
+- `PROJECT_MAP.md`, `CODE_TOUR.md`, `CUSTOMIZE.md`, `GAMEPLAY_IDEAS.md` — describe the original whitelabel template
+
+## Folders
+
+- `Assets/_Project/` — the game (scenes, scripts, prefabs, materials, art, sounds)
+- `BlenderSource/` — the `.blend` files and the export scripts
+- `Tools/` — batch helpers (Unity command line, placeholder sounds)
+
+## Rebuild
+
+- **Number Cannon → Rebuild Scenes and Prefabs** regenerates both scenes and all prefabs from the Blender exports
+  (overwrites changes made by hand in the scenes)
+- **Number Cannon → Build Windows Player**

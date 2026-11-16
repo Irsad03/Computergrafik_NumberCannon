@@ -1,0 +1,303 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// Demo / test mode. It plays the game by itself and saves screenshots.
+///
+/// It only runs when the game is started with a command line argument:
+///
+///     NumberCannon.exe -autotest C:\some\folder
+///
+/// In normal play this script does nothing at all. It is useful to check
+/// that everything still works after a change, and to get pictures for the
+/// presentation without having to play and press "print screen".
+///
+/// How it aims: it sweeps the barrel through all angles, asks the AimLine
+/// which brick would be hit first, and picks an angle that hits a brick with
+/// the right (or, for the "wrong shot" picture, the wrong) result.
+/// </summary>
+public class AutoTest : MonoBehaviour
+{
+    static string folder;
+    int counter;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i] != "-autotest")
+                continue;
+
+            folder = args[i + 1];
+            Directory.CreateDirectory(folder);
+
+            GameObject go = new GameObject("AutoTest");
+            DontDestroyOnLoad(go);
+            go.AddComponent<AutoTest>();
+            return;
+        }
+    }
+
+    void Start()
+    {
+        StartCoroutine(Run());
+    }
+
+    IEnumerator Shot(string name)
+    {
+        yield return new WaitForEndOfFrame();
+        counter++;
+        ScreenCapture.CaptureScreenshot(Path.Combine(folder, counter.ToString("00") + "_" + name + ".png"));
+        yield return null;
+        yield return null;
+    }
+
+    IEnumerator Run()
+    {
+        // A clean start, so the pictures are always comparable.
+        GameSession.ResetProgress();
+        GameSession.UnlockAll = false;
+        GameSession.AimHelpMode = 0;
+
+        // ---------------- title screen ----------------
+        yield return new WaitForSeconds(1.5f);
+        TitleMenu title = FindFirstObjectByType<TitleMenu>();
+        yield return Shot("title_play");
+
+        title.Select(1);
+        yield return new WaitForSeconds(0.7f);
+        yield return Shot("title_settings");
+
+        title.Select(2);
+        yield return new WaitForSeconds(0.7f);
+        yield return Shot("title_quit");
+
+        title.OpenSettings();
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("settings");
+
+        title.OpenWorldMap();
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("worldmap");
+
+        // ---------------- world 1, wall 1: a full round ----------------
+        title.StartLevel(0, 0);
+        yield return new WaitForSeconds(1.2f);
+        yield return PlayWall("w1", true);
+
+        // ---------------- one picture of every other world ----------------
+        GameSession.UnlockAll = true;
+        for (int w = 1; w < GameSession.WorldCount; w++)
+        {
+            GameSession.World = w;
+            GameSession.Level = w == 4 ? 4 : 2;
+            SceneManager.LoadScene("Breakout");
+            yield return new WaitForSeconds(1.2f);
+
+            Disable();
+            yield return Aim(true);
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("w" + (w + 1) + "_ready");
+
+            GameManager.Instance.Fire();
+            yield return WaitForContact(2.5f);
+            yield return new WaitForSeconds(0.45f);
+            yield return Shot("w" + (w + 1) + "_burst");
+        }
+
+        // ---------------- back on the title: world map and teacher report ----------------
+        GameSession.UnlockAll = false;
+        GameSession.OpenWorldMap = true;
+        SceneManager.LoadScene("Title");
+        yield return new WaitForSeconds(1.0f);
+        yield return Shot("worldmap_after");
+
+        title = FindFirstObjectByType<TitleMenu>();
+        title.OpenTeacher();
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("teacher_report");
+
+        Debug.Log("AUTOTEST DONE");
+        Application.Quit();
+    }
+
+    void Disable()
+    {
+        GameManager game = GameManager.Instance;
+        game.inputEnabled = false;
+        game.cannon.inputEnabled = false;
+    }
+
+    /// <summary>Plays one wall to the end and takes pictures on the way.</summary>
+    IEnumerator PlayWall(string tag, bool pictures)
+    {
+        GameManager game = GameManager.Instance;
+        Disable();
+
+        yield return Aim(true);
+        yield return new WaitForSeconds(0.5f);
+        if (pictures) yield return Shot(tag + "_aim");
+
+        // a correct shot
+        game.Fire();
+        yield return new WaitForSeconds(0.08f);
+        if (pictures) yield return Shot(tag + "_fire");
+        yield return WaitForContact(2.5f);
+        yield return new WaitForSeconds(0.33f);
+        if (pictures) yield return Shot(tag + "_burst");
+        yield return new WaitForSeconds(0.35f);
+        if (pictures) yield return Shot(tag + "_fact");
+        yield return Catch();
+
+        // a wrong shot
+        yield return Aim(false);
+        yield return new WaitForSeconds(0.3f);
+        game.Fire();
+        yield return WaitForContact(2.5f);
+        yield return new WaitForSeconds(0.2f);
+        if (pictures) yield return Shot(tag + "_wrong_wobble");
+        yield return new WaitForSeconds(0.45f);
+        if (pictures) yield return Shot(tag + "_wrong_result");
+        yield return Catch();
+
+        // the rest of the wall
+        int safety = 0;
+        bool crateShot = false;
+        while (game.State != GameState.LevelComplete && game.State != GameState.GameOver && safety++ < 60)
+        {
+            yield return Aim(true);
+            yield return new WaitForSeconds(0.25f);
+            game.Fire();
+
+            float t = 0f;
+            while (game.State == GameState.Playing && t < 12f)
+            {
+                t += Time.deltaTime;
+                Follow();
+
+                if (pictures && !crateShot && FindFirstObjectByType<PowerUp>() != null)
+                {
+                    crateShot = true;
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Shot(tag + "_powerup_crate");
+                }
+
+                yield return null;
+            }
+
+            if (pictures && crateShot && game.HasPowerUp && game.State == GameState.Ready)
+            {
+                crateShot = false;
+                pictures = true;
+                yield return Aim(true);
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(tag + "_powerup_active");
+            }
+        }
+
+        // results: stars, two questions, buttons
+        float wait = 0f;
+        while ((ResultsScreen.Instance == null || !ResultsScreen.Instance.IsOpen) && wait < 6f)
+        {
+            wait += Time.deltaTime;
+            yield return null;
+        }
+
+        yield return new WaitForSecondsRealtime(1.6f);
+        yield return Shot(tag + "_results_question1");
+        ResultsScreen.Instance.Menu.SubmitCurrent();
+        yield return new WaitForSecondsRealtime(0.3f);
+        yield return Shot(tag + "_results_question2");
+        ResultsScreen.Instance.Menu.SubmitCurrent();
+        yield return new WaitForSecondsRealtime(0.3f);
+        yield return Shot(tag + "_results_next");
+    }
+
+    /// <summary>Rolls the cannon under the ball until it is caught (or lost).</summary>
+    IEnumerator Catch()
+    {
+        GameManager game = GameManager.Instance;
+        float t = 0f;
+
+        while (game.State == GameState.Playing && t < 12f)
+        {
+            t += Time.deltaTime;
+            Follow();
+            yield return null;
+        }
+
+        yield return new WaitForSeconds(0.2f);
+    }
+
+    void Follow()
+    {
+        GameManager game = GameManager.Instance;
+        if (game != null && game.ball != null)
+            game.cannon.MoveTo(game.ball.transform.position.x);
+    }
+
+    IEnumerator WaitForContact(float timeout)
+    {
+        GameManager game = GameManager.Instance;
+        int before = game.ShotsWithContact;
+        float t = 0f;
+
+        while (game.ShotsWithContact == before && game.State == GameState.Playing && t < timeout)
+        {
+            t += Time.deltaTime;
+            yield return null;
+        }
+    }
+
+    /// <summary>Finds a barrel angle whose first brick is right (or wrong, if asked for).</summary>
+    IEnumerator Aim(bool correct)
+    {
+        GameManager game = GameManager.Instance;
+        if (game.State != GameState.Ready)
+            yield break;
+
+        CannonController cannon = game.cannon;
+        float best = 0f;
+        bool found = false;
+
+        // Try from several positions, starting where the cannon is.
+        float[] offsets = { 0f, -2f, 2f, -4f, 4f, -6f, 6f };
+        foreach (float offset in offsets)
+        {
+            if (offset != 0f)
+            {
+                cannon.MoveTo(Mathf.Clamp(offset, -6.5f, 6.5f));
+                yield return new WaitForSeconds(0.5f);
+            }
+
+            float bestAbs = 999f;
+            for (float a = -cannon.maxAimAngle; a <= cannon.maxAimAngle; a += 0.5f)
+            {
+                cannon.AimAngle = a;
+                game.aimLine.Show(cannon.BallRestPosition, cannon.AimDirection, 2);
+                Brick target = game.aimLine.Target;
+                if (target == null)
+                    continue;
+
+                bool match = target.Task.result == game.CurrentNumber;
+                if (match == correct && Mathf.Abs(a) < bestAbs)
+                {
+                    bestAbs = Mathf.Abs(a);
+                    best = a;
+                    found = true;
+                }
+            }
+
+            if (found)
+                break;
+        }
+
+        cannon.AimAngle = best;
+        yield return null;
+    }
+}

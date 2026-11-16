@@ -1,3 +1,5 @@
+> **Note:** this page describes the original Breakout whitelabel template. Number Cannon replaced its scripts, prefabs and scene - see `NUMBER_CANNON.md` for the current project.
+
 # What You Can Build
 
 The whitelabel is a working game, not a finished one. This page is a menu of things you can add, ordered by how much work they need. Pick a **small set** and do them well.

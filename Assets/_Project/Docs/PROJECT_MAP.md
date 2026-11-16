@@ -1,3 +1,5 @@
+> **Note:** this page describes the original Breakout whitelabel template. Number Cannon replaced its scripts, prefabs and scene - see `NUMBER_CANNON.md` for the current project.
+
 # Project Map — What Is What
 
 This is the reference page: every folder, every object, every script, every setting. Keep it open while you work.

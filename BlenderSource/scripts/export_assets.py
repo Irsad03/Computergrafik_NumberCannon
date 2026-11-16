@@ -96,6 +96,28 @@ def box_uv(obj, u_size, v_size):
             uv[li].uv = (u / u_size + 0.5, v / v_size + 0.5)
 
 
+def box_uv_in(obj, reference, u_size, v_size):
+    """Box mapping in the space of 'reference', so a brick and its fragments get the SAME picture."""
+    me = obj.data
+    if not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    uv = me.uv_layers.active.data
+    to_ref = reference.matrix_world.inverted() @ obj.matrix_world
+    rot = to_ref.to_3x3()
+    for poly in me.polygons:
+        n = rot @ poly.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for li in poly.loop_indices:
+            co = to_ref @ me.vertices[me.loops[li].vertex_index].co
+            if ax == 1:
+                u, v = co.x, co.z
+            elif ax == 0:
+                u, v = co.y, co.z
+            else:
+                u, v = co.x, co.y
+            uv[li].uv = (u / u_size + 0.5, v / v_size + 0.5)
+
+
 def export_fbx(scene, objects, filename, frame_end=None, anim=True):
     vl = activate(scene)
     for o in scene.objects:
@@ -212,11 +234,18 @@ if "ball" in STEPS:
     ball.animation_data_clear()
     for c in list(ball.constraints):
         ball.constraints.remove(c)
+    # The origin of the ball mesh is the point that touches the wall, so the
+    # squash happens against the wall. Keep that: Ball_Squash sits on the
+    # contact point, Ball_Unrotate sits in the middle of the ball.
+    from mathutils import Vector
+    centre = sum((Vector(c) for c in ball.bound_box), Vector()) / 8.0
+    unrot.location = centre
     ball.parent = unrot
     ball.matrix_parent_inverse = Matrix.Identity(4)
-    ball.location = (0, 0, 0)
+    ball.location = -centre
     ball.rotation_euler = (0, 0, 0)
     ball.scale = (1, 1, 1)
+    print("BALL centre relative to contact point:", [round(v, 3) for v in centre])
 
     export_fbx(sc, [squash, unrot, ball], "Ball.fbx", frame_end=60)
 
@@ -229,6 +258,11 @@ if "brick" in STEPS:
     root = sc.objects["B_Brick_Root"]
     brick = sc.objects["B_Brick"]
     plaque = sc.objects["B_Plaque"]
+    # The Blender material maps the texture with generated coordinates. A game
+    # engine needs real UVs: the front face shows the whole 2:1 texture.
+    sc.frame_set(1)
+    bpy.context.view_layer.update()
+    box_uv_in(brick, root, 2.0, 1.0)
     export_fbx(sc, [root, brick, plaque], "Brick.fbx", frame_end=75)
 
 # --------------------------------------------------------------------------
@@ -249,7 +283,14 @@ if "burst" in STEPS:
     give_animation(fact, fact_src)
 
     objs = [top, brick_root, shock, fact, sc.objects["A_Plaque"]]
-    objs += sorted([o for o in sc.objects if o.name.startswith("A_Fragment_")], key=lambda o: o.name)
+    fragments = sorted([o for o in sc.objects if o.name.startswith("A_Fragment_")], key=lambda o: o.name)
+    objs += fragments
+
+    # Same UVs as the intact brick, so the picture does not jump when it breaks.
+    sc.frame_set(1)
+    bpy.context.view_layer.update()
+    for f in fragments:
+        box_uv_in(f, brick_root, 2.0, 1.0)
     export_fbx(sc, objs, "BrickBurst.fbx", frame_end=75)
 
 # --------------------------------------------------------------------------

@@ -1,305 +1,146 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Builds the wall of bricks from a text grid plus a list of brick TYPES.
+/// Builds the fortress wall of one level.
 ///
-/// A brick type is a prefab. Every type can be a completely different model:
-/// a crate, a crystal, a book, your own Blender export. The grid only says
-/// WHICH type goes where, so you design the level by typing characters.
+/// Every round creates NEW tasks and a new layout, so children cannot
+/// memorise positions - they have to calculate. The tasks come from the
+/// TaskGenerator (which guarantees that every result is on at least two
+/// bricks), the look comes from the world (sandstone, wood, basalt ...).
 ///
-/// Read the grid like a picture:
+/// The five walls of a world grow from 8 to 18 bricks:
 ///
-///     "1111111111"   -> a row of brick type 1
-///     "2222..2222"   -> brick type 2, with a gap in the middle
-///     "3X3X3X3X3X"   -> 3 and X mixed ('X' is a shortcut for type 1)
-///
-/// Character rules:
-///     '.' or ' '  = empty gap
-///     'X'         = the FIRST brick type (index 1)
-///     '1' .. '9'  = brick type 1 .. 9, in the order of the Brick Types list
-///
-/// LIVE PREVIEW IN THE EDITOR:
-/// This script also runs while you are NOT playing, so you can see the level
-/// in the Scene view and change it without pressing Play. Those preview
-/// bricks are temporary: they are never saved into the scene, they disappear
-/// when you press Play, and the real bricks are built again at runtime.
-/// Right-click the component header to force a rebuild.
+///     wall 1:  2 rows x 4      wall 4:  3 rows x 5
+///     wall 2:  2 rows x 5      wall 5:  3 rows x 6
+///     wall 3:  3 rows x 4
 /// </summary>
-[ExecuteAlways]
 public class LevelBuilder : MonoBehaviour
 {
-    // Name of the temporary container that holds the edit-mode preview.
-    const string PreviewName = "__BrickPreview";
+    [Header("Bricks")]
+    [Tooltip("The brick prefab (Blender model with plaque).")]
+    public GameObject brickPrefab;
 
-    [Header("Brick types")]
-    [Tooltip("One entry per kind of brick. '1' in the grid = first entry, '2' = second, and so on.")]
-    public BrickType[] brickTypes;
+    [Tooltip("The six brick textures: Sandstone, Brick wall, Dock wood, Wood planks, Field stone, Basalt ember.")]
+    public Material[] brickMaterials;
 
     [Tooltip("Empty GameObject that keeps the spawned bricks tidy in the Hierarchy.")]
     public Transform brickParent;
 
-    [Header("Layout")]
-    [Tooltip("One string per row of bricks. See the character rules in the script header.")]
-    [TextArea(3, 10)]
-    public string[] rows =
+    [Header("Layout per wall")]
+    public int[] rows = { 2, 2, 3, 3, 3 };
+    public int[] columns = { 4, 5, 4, 5, 6 };
+
+    /// <summary>Every brick that is still standing.</summary>
+    public readonly List<Brick> Bricks = new List<Brick>();
+
+    public int Remaining
     {
-        "1111111111",
-        "2222..2222",
-        "3333333333",
-        "44.4444.44",
-        "5555555555"
-    };
-
-    [Header("Spacing")]
-    public float gapX = 0.1f;
-    public float gapY = 0.1f;
-    public float topY = 3.1f;
-
-    /// <summary>How many bricks are still standing. The game is won at zero.</summary>
-    public static int RemainingBricks;
-
-    bool rebuildQueued;
-
-    // =====================================================================
-    //  EDIT MODE - keep the Scene view in sync with the Inspector
-    // =====================================================================
-
-    void OnEnable()
-    {
-        if (!Application.isPlaying)
-            BuildPreview();
+        get { return Bricks.Count; }
     }
 
-    void OnDisable()
+    /// <summary>Creates the wall for a world and a wall number (0 - 4).</summary>
+    public void Build(MathWorld world, int level)
     {
-        if (!Application.isPlaying)
-            ClearPreview();
-    }
+        Clear();
 
-    void OnValidate()
-    {
-#if UNITY_EDITOR
-        if (Application.isPlaying || rebuildQueued)
-            return;
+        level = Mathf.Clamp(level, 0, rows.Length - 1);
+        int rowCount = rows[level];
+        int columnCount = Mathf.Min(columns[level], PlayArea.MaxColumns);
 
-        // Unity is still busy serializing while OnValidate runs, so we wait
-        // one editor tick before rebuilding.
-        rebuildQueued = true;
-        UnityEditor.EditorApplication.delayCall += DelayedRebuild;
-#endif
-    }
+        List<MathTask> tasks = TaskGenerator.BuildWall(world, rowCount * columnCount);
 
-#if UNITY_EDITOR
-    void DelayedRebuild()
-    {
-        rebuildQueued = false;
+        float pitchX = PlayArea.BrickWidth + PlayArea.BrickGapX;
+        float pitchY = PlayArea.BrickHeight + PlayArea.BrickGapY;
 
-        if (this == null || !isActiveAndEnabled || Application.isPlaying)
-            return;
+        // Every second row may be shifted by half a brick, like real masonry.
+        // The direction changes from round to round.
+        float stagger = 0f;
+        if (columnCount < PlayArea.MaxColumns)
+            stagger = Random.Range(-1, 2) * pitchX * 0.5f;   // -half, 0 or +half
 
-        // Skip while Unity is compiling or importing - the scene may be busy.
-        if (UnityEditor.EditorApplication.isCompiling || UnityEditor.EditorApplication.isUpdating)
-            return;
+        Transform parent = brickParent != null ? brickParent : transform;
+        int taskIndex = 0;
 
-        BuildPreview();
-        UnityEditor.SceneView.RepaintAll();
-    }
-#endif
-
-    /// <summary>
-    /// Rebuilds the temporary bricks you see in the Scene view.
-    /// Also available from the component's context menu.
-    /// </summary>
-    [ContextMenu("Rebuild Brick Preview")]
-    public void BuildPreview()
-    {
-        ClearPreview();
-
-        if (brickTypes == null || brickTypes.Length == 0)
-            return;
-
-        GameObject container = new GameObject(PreviewName);
-        SetPreviewFlags(container);
-        container.transform.SetParent(BrickParentOrSelf(), false);
-
-        SpawnBricks(container.transform, true);
-    }
-
-    void ClearPreview()
-    {
-        Transform parent = BrickParentOrSelf();
-
-        for (int i = parent.childCount - 1; i >= 0; i--)
+        for (int row = 0; row < rowCount; row++)
         {
-            Transform child = parent.GetChild(i);
-            if (child.name != PreviewName)
-                continue;
+            float rowShift = (row % 2 == 1) ? stagger : 0f;
 
-            // Preview objects are never part of the saved scene, so removing
-            // them immediately is safe.
-            DestroyImmediate(child.gameObject);
-        }
-    }
-
-    /// <summary>
-    /// Marks a preview object (and everything below it) so Unity never saves
-    /// it into the scene and never shows it in the Hierarchy.
-    /// </summary>
-    void SetPreviewFlags(GameObject go)
-    {
-        go.hideFlags = HideFlags.HideAndDontSave;
-
-        foreach (Transform child in go.transform)
-            SetPreviewFlags(child.gameObject);
-    }
-
-    // =====================================================================
-    //  PLAY MODE - build the real bricks
-    // =====================================================================
-
-    void Start()
-    {
-        // ExecuteAlways also runs this component in the editor; only build
-        // real bricks when the game is actually running.
-        if (!Application.isPlaying)
-            return;
-
-        // Remove the editor preview, so the real bricks are the only ones.
-        ClearPreview();
-
-        RemainingBricks = 0;
-        SpawnBricks(BrickParentOrSelf(), false);
-    }
-
-    // =====================================================================
-    //  SHARED BUILD LOGIC
-    // =====================================================================
-
-    void SpawnBricks(Transform parent, bool preview)
-    {
-        if (brickTypes == null || brickTypes.Length == 0)
-        {
-            if (!preview)
-                Debug.LogWarning("LevelBuilder: no brick types assigned, so no bricks were created.");
-            return;
-        }
-
-        // The widest row decides how wide the wall is, so every row can be
-        // centred around x = 0.
-        int columnCount = 0;
-        foreach (string row in rows)
-            columnCount = Mathf.Max(columnCount, row.Length);
-
-        if (columnCount == 0)
-            return;
-
-        // Measure the BIGGEST brick prefab, so differently sized student
-        // models still fit next to each other without overlapping.
-        float brickWidth = 0f;
-        float brickHeight = 0f;
-
-        foreach (BrickType type in brickTypes)
-        {
-            if (type == null || type.prefab == null)
-                continue;
-
-            BoxCollider collider = type.prefab.GetComponent<BoxCollider>();
-            if (collider == null)
-                continue;
-
-            brickWidth = Mathf.Max(brickWidth, collider.size.x);
-            brickHeight = Mathf.Max(brickHeight, collider.size.y);
-        }
-
-        if (brickWidth <= 0f) brickWidth = 1.4f;
-        if (brickHeight <= 0f) brickHeight = 0.45f;
-
-        float pitchX = brickWidth + gapX;
-        float pitchY = brickHeight + gapY;
-
-        for (int rowIndex = 0; rowIndex < rows.Length; rowIndex++)
-        {
-            string row = rows[rowIndex];
-
-            for (int column = 0; column < row.Length; column++)
+            for (int column = 0; column < columnCount; column++)
             {
-                int typeIndex = TypeIndexFor(row[column]);
+                if (taskIndex >= tasks.Count)
+                    break;
 
-                // -1 means "nothing here".
-                if (typeIndex < 0)
-                    continue;
+                // Centre the columns around x = 0.
+                float x = (column - (columnCount - 1) * 0.5f) * pitchX + rowShift;
+                float y = PlayArea.BrickTopY - row * pitchY;
 
-                if (typeIndex >= brickTypes.Length)
-                {
-                    if (!preview)
-                        Debug.LogWarning("LevelBuilder: row " + rowIndex + " asks for brick type "
-                            + (typeIndex + 1) + ", but only " + brickTypes.Length + " types are listed.");
-                    continue;
-                }
+                GameObject go = Instantiate(brickPrefab, new Vector3(x, y, 0f), Quaternion.identity, parent);
+                MathTask task = tasks[taskIndex++];
+                go.name = "Brick " + task.text;
 
-                BrickType type = brickTypes[typeIndex];
-                if (type == null || type.prefab == null)
-                    continue;
+                // Worlds with two textures alternate them row by row.
+                int style = world.brickStyles[row % world.brickStyles.Length];
+                Material material = (brickMaterials != null && style < brickMaterials.Length) ? brickMaterials[style] : null;
 
-                // Centre this column within the grid.
-                float x = (column - (columnCount - 1) * 0.5f) * pitchX;
-                float y = topY - rowIndex * pitchY;
-
-                GameObject brick = Instantiate(type.prefab, parent);
-                brick.name = "Brick " + rowIndex + "-" + column + " (" + type.label + ")";
-                brick.transform.position = new Vector3(x, y, 0f);
-
-                // Copy the rules from the brick type onto this copy.
-                Brick brickScript = brick.GetComponent<Brick>();
-                if (brickScript != null)
-                {
-                    brickScript.hitPoints = type.hitPoints;
-                    brickScript.points = type.points;
-                }
-
-                if (preview)
-                {
-                    SetPreviewFlags(brick);
-                }
-                else
-                {
-                    RemainingBricks++;
-                }
+                Brick brick = go.GetComponent<Brick>();
+                brick.Setup(task, material);
+                Bricks.Add(brick);
             }
         }
     }
 
-    /// <summary>
-    /// Which brick type does this character mean?
-    /// Returns -1 for "leave this cell empty".
-    /// </summary>
-    int TypeIndexFor(char cell)
+    public void Clear()
     {
-        if (cell == '.' || cell == ' ')
-            return -1;
+        foreach (Brick brick in Bricks)
+            if (brick != null)
+                Destroy(brick.gameObject);
 
-        // X is a shortcut for the first type, so old levels still work.
-        if (cell == 'X' || cell == 'x')
-            return 0;
-
-        // '1' -> index 0, '2' -> index 1, and so on.
-        if (cell >= '1' && cell <= '9')
-            return cell - '1';
-
-        return -1;
+        Bricks.Clear();
     }
 
-    Transform BrickParentOrSelf()
+    /// <summary>Called by the GameManager when a brick was solved.</summary>
+    public void Remove(Brick brick)
     {
-        return brickParent != null ? brickParent : transform;
+        Bricks.Remove(brick);
     }
 
-    /// <summary>Called by a brick when it is destroyed.</summary>
-    public static void NotifyBrickDestroyed()
+    /// <summary>How many bricks are left for every result: 56 -> 2, 54 -> 1 ...</summary>
+    public Dictionary<int, int> ResultCounts()
     {
-        RemainingBricks--;
+        Dictionary<int, int> counts = new Dictionary<int, int>();
 
-        if (RemainingBricks <= 0 && GameManager.Instance != null)
-            GameManager.Instance.WinLevel();
+        foreach (Brick brick in Bricks)
+        {
+            if (brick == null)
+                continue;
+
+            counts.TryGetValue(brick.Task.result, out int n);
+            counts[brick.Task.result] = n + 1;
+        }
+
+        return counts;
+    }
+
+    /// <summary>The brick closest to "from" whose task gives "number". Used by the demo mode.</summary>
+    public Brick FindMatching(int number, Vector3 from)
+    {
+        Brick best = null;
+        float bestDistance = float.MaxValue;
+
+        foreach (Brick brick in Bricks)
+        {
+            if (brick == null || brick.Task.result != number)
+                continue;
+
+            float d = (brick.transform.position - from).sqrMagnitude;
+            if (d < bestDistance)
+            {
+                bestDistance = d;
+                best = brick;
+            }
+        }
+
+        return best;
     }
 }

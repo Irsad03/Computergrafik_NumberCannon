@@ -1,145 +1,110 @@
-using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// A single brick. It can take a few hits, gives points, and pops with a small
-/// particle burst when it breaks.
+/// A fortress stone with a task plaque, for example "7 × 8".
 ///
-/// Students: this is the easiest place to add your own juice. Replace
-/// "PopAndDestroy" with a Blender animation, or spawn your own effect prefab.
+/// The rule of the whole game lives here and in GameManager.OnBrickHit:
+///
+///   ball number == result of the task   ->  the brick bursts (Burst)
+///   anything else                       ->  the brick only wobbles and the
+///                                           plaque flips to show the real
+///                                           result (WrongHit). No damage,
+///                                           no life lost.
+///
+/// Both reactions are animations made in Blender:
+///   "Wrong"    wobble + plaque flip   (Brick.fbx, scene 04)
+///   "Destroy"  17 fragments, shockwave (BrickBurst.fbx, scene 03) - that one
+///              is a separate prefab which replaces the brick.
 /// </summary>
 public class Brick : MonoBehaviour
 {
-    [Header("Rules")]
-    [Tooltip("How many hits this brick survives. 1 = breaks on first touch.")]
-    public int hitPoints = 1;
-
-    [Tooltip("Points awarded when this brick is destroyed.")]
-    public int points = 10;
+    [Header("Parts of the model")]
+    public Animation modelAnimation;
+    public Renderer bodyRenderer;
+    public Label3D frontLabel;     // the task:  7 × 8
+    public Label3D backLabel;      // the fact:  7 × 8 = 56  (back of the plaque)
+    public GameObject aimFrame;    // outline that shows which brick is aimed at
 
     [Header("Juice")]
-    [Tooltip("Effect that is spawned when the brick breaks. Can be any prefab.")]
+    [Tooltip("The burst that replaces the brick when it is solved.")]
     public GameObject burstPrefab;
 
-    [Tooltip("How strongly the camera shakes when this brick breaks.")]
-    public float shakeStrength = 0.045f;
+    /// <summary>The task written on this brick.</summary>
+    public MathTask Task { get; private set; }
 
-    bool breaking; // true once the brick has started to break
+    Material bodyMaterial;
+    bool broken;
+
+    /// <summary>Called by the LevelBuilder right after the brick was created.</summary>
+    public void Setup(MathTask task, Material material)
+    {
+        Task = task;
+        bodyMaterial = material;
+
+        if (bodyRenderer != null && material != null)
+            bodyRenderer.sharedMaterial = material;
+
+        if (frontLabel != null) frontLabel.Text = task.text;
+        if (backLabel != null) backLabel.Text = task.fact;
+
+        if (modelAnimation != null)
+            modelAnimation.playAutomatically = false;
+
+        SetAimed(false);
+    }
 
     void OnCollisionEnter(Collision collision)
     {
-        // Only the ball can damage a brick.
-        if (breaking)
-            return;
-        if (collision.collider.GetComponent<BallController>() == null)
+        if (broken)
             return;
 
-        TakeHit();
+        // Only a cannonball can do anything to a brick.
+        BallController ball = collision.collider.GetComponent<BallController>();
+        if (ball == null || GameManager.Instance == null)
+            return;
+
+        GameManager.Instance.OnBrickHit(this, ball);
     }
 
-    /// <summary>Removes one hit point, and breaks the brick if none are left.</summary>
-    public void TakeHit()
+    /// <summary>Correct answer: replace the brick by the Blender destruction.</summary>
+    public void Burst(float power)
     {
-        hitPoints--;
-
-        if (hitPoints > 0)
-        {
-            StartCoroutine(Flash()); // still alive: show a small "ouch" pulse
+        if (broken)
             return;
-        }
 
-        Break();
-    }
-
-    void Break()
-    {
-        breaking = true;
-
-        GameManager.Instance.AddScore(points);
-        LevelBuilder.NotifyBrickDestroyed();
-
-        if (AudioManager.Instance != null)
-            AudioManager.Instance.PlayBrickBreak();
-
-        if (Camera.main != null)
-        {
-            CameraShake shake = Camera.main.GetComponent<CameraShake>();
-            if (shake != null)
-                shake.Shake(shakeStrength, 0.08f);
-        }
-
-        SpawnBurst();
+        broken = true;
 
         // Stop colliding immediately, otherwise the ball could hit the same
-        // brick twice while it is shrinking away.
+        // brick twice.
         Collider col = GetComponent<Collider>();
         if (col != null)
             col.enabled = false;
 
-        StartCoroutine(PopAndDestroy());
-    }
-
-    /// <summary>Spawns the particle effect and tints it to the brick's colour.</summary>
-    void SpawnBurst()
-    {
-        if (burstPrefab == null)
-            return;
-
-        GameObject burst = Instantiate(burstPrefab, transform.position, Quaternion.identity);
-
-        // Copy the brick colour onto the particles so the burst matches.
-        Transform visual = transform.Find("Visual");
-        if (visual != null)
+        if (burstPrefab != null)
         {
-            Renderer renderer = visual.GetComponent<Renderer>();
-            ParticleSystem particles = burst.GetComponent<ParticleSystem>();
-
-            if (renderer != null && particles != null && renderer.sharedMaterial != null)
-            {
-                Color brickColor = renderer.sharedMaterial.HasProperty("_BaseColor")
-                    ? renderer.sharedMaterial.GetColor("_BaseColor")
-                    : renderer.sharedMaterial.color;
-
-                var main = particles.main;
-                main.startColor = brickColor;
-            }
-        }
-
-        // Clean up the effect object after it has finished playing.
-        Destroy(burst, 2f);
-    }
-
-    /// <summary>A quick scale pulse for bricks that survived the hit.</summary>
-    IEnumerator Flash()
-    {
-        Vector3 original = transform.localScale;
-        transform.localScale = original * 1.08f;
-
-        yield return new WaitForSeconds(0.06f);
-
-        transform.localScale = original;
-    }
-
-    /// <summary>Pops the brick and removes it.</summary>
-    IEnumerator PopAndDestroy()
-    {
-        Vector3 startScale = transform.localScale;
-        const float duration = 0.13f;
-        float elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-
-            float k = Mathf.Clamp01(elapsed / duration);
-
-            // First slightly bigger, then shrink to nothing. "k * k" makes it
-            // speed up towards the end, which feels punchier.
-            transform.localScale = Vector3.Lerp(startScale * 1.15f, Vector3.zero, k * k);
-
-            yield return null;
+            GameObject go = Instantiate(burstPrefab, transform.position, transform.rotation);
+            BrickBurst burst = go.GetComponent<BrickBurst>();
+            if (burst != null)
+                burst.Play(Task, bodyMaterial, power);
         }
 
         Destroy(gameObject);
+    }
+
+    /// <summary>Wrong answer: soft and informative. Wobble, and show the real result.</summary>
+    public void WrongHit()
+    {
+        if (broken || modelAnimation == null || modelAnimation.GetClip("Wrong") == null)
+            return;
+
+        modelAnimation.Stop();
+        modelAnimation.Play("Wrong");
+    }
+
+    /// <summary>Shows or hides the outline while the cannon aims at this brick.</summary>
+    public void SetAimed(bool aimed)
+    {
+        if (aimFrame != null && aimFrame.activeSelf != aimed)
+            aimFrame.SetActive(aimed);
     }
 }
