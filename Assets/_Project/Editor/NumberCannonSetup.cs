@@ -409,8 +409,8 @@ public static class NumberCannonSetup
         shock.SetColor("_BaseColor", new Color(2.4f, 0.75f, 0.12f, 1f));
         shock.renderQueue = (int)RenderQueue.Transparent;
         EditorUtility.SetDirty(shock);
-        Unlit("M_AimFrame", new Color(2.6f, 0.85f, 0.10f));
-        Unlit("M_AimDot", new Color(2.6f, 1.0f, 0.22f));
+        Unlit("M_AimFrame", new Color(1.5f, 0.52f, 0.06f));
+        Unlit("M_AimDot", new Color(1.5f, 0.58f, 0.10f));
 
         // ---- cannonball ------------------------------------------------------
         Emissive(Lit("M_BallIron", Lin(0.10f, 0.12f, 0.18f), null, 0.72f, 0.30f), Color.black);
@@ -439,7 +439,7 @@ public static class NumberCannonSetup
 
         // ---- title screen -----------------------------------------------------------
         Lit("M_ButtonStone", new Color(1f, 0.96f, 0.9f), Tex("Tex_Sandstone"), 0.15f);
-        Unlit("M_Selector", new Color(2.8f, 1.0f, 0.12f));
+        Unlit("M_Selector", new Color(1.6f, 0.58f, 0.07f));
 
         // ---- 3D text (in Resources, so the shader is always part of the build) ------
         Material text = Asset("M_Text3D", "NumberCannon/Text3D", Root + "/Resources/Materials");
