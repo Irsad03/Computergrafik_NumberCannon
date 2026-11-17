@@ -44,7 +44,6 @@ public class CannonController : MonoBehaviour
     Collider[] colliders;
     float halfWidth;       // half the width of the carriage, used for clamping
     float targetX;         // where the cannon wants to be on the x axis
-    float cameraDistance;  // how far the camera is in front of the play field
     float barrelLength;    // pivot -> muzzle
     bool keyboardAim;      // true while the arrow keys are in charge of aiming
     bool pointerMoves;     // true while the mouse is in charge of moving
@@ -64,9 +63,6 @@ public class CannonController : MonoBehaviour
         halfWidth = carriage != null ? carriage.size.x * 0.5f : 1.1f;
 
         targetX = transform.position.x;
-
-        if (cam != null)
-            cameraDistance = Mathf.Abs(cam.transform.position.z - transform.position.z);
 
         if (rig != null)
             barrelLength = Vector3.Distance(rig.PivotPosition, rig.MuzzlePosition);
@@ -177,7 +173,14 @@ public class CannonController : MonoBehaviour
         if (cam == null || !InputCompat.TryGetPointer(out Vector2 screenPoint))
             return false;
 
-        world = cam.ScreenToWorldPoint(new Vector3(screenPoint.x, screenPoint.y, cameraDistance));
+        // The camera is a tilted perspective camera: follow the ray through the
+        // mouse pixel until it hits the plane of the play field.
+        Plane field = new Plane(Vector3.back, new Vector3(0f, 0f, transform.position.z));
+        Ray ray = cam.ScreenPointToRay(new Vector3(screenPoint.x, screenPoint.y, 0f));
+        if (!field.Raycast(ray, out float enter))
+            return false;
+
+        world = ray.GetPoint(enter);
         return true;
     }
 

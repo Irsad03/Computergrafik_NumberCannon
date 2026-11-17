@@ -46,8 +46,12 @@ public class TitleMenu : MonoBehaviour
     [Header("Feel")]
     [Tooltip("How quickly the barrel swings to the selected button.")]
     public float aimSmoothing = 9f;
-    public float ballFlightTime = 0.28f;
-    public int dotCount = 9;
+    public float ballFlightTime = 0.34f;
+    public int dotCount = 11;
+    [Tooltip("How high the shot arc rises, relative to its length.")]
+    public float arcHeight = 0.25f;
+    [Tooltip("How far the camera drifts up or down with the selected button (parallax).")]
+    public float cameraFollow = 0.25f;
 
     WorldMapPanel worldMap;
     SettingsPanel settings;
@@ -55,6 +59,7 @@ public class TitleMenu : MonoBehaviour
 
     Transform[] dots;
     Vector3[] buttonRestScale;
+    Vector2[] buttonHalfSize;
     Camera cam;
     int index;
     bool busy;      // true while a shot is on its way
@@ -71,8 +76,14 @@ public class TitleMenu : MonoBehaviour
         teacher = gameObject.AddComponent<TeacherPanel>();
 
         buttonRestScale = new Vector3[buttons.Length];
+        buttonHalfSize = new Vector2[buttons.Length];
         for (int i = 0; i < buttons.Length; i++)
+        {
             buttonRestScale[i] = buttons[i].localScale;
+
+            Renderer r = buttons[i].GetComponentInChildren<Renderer>();
+            buttonHalfSize[i] = r != null ? (Vector2)r.bounds.extents : new Vector2(1.7f, 0.45f);
+        }
 
         // the dotted line from the muzzle to the selected button
         dots = new Transform[dotCount];
@@ -175,12 +186,68 @@ public class TitleMenu : MonoBehaviour
         }
 
         // ---- the cannon aims at the selected button, all by itself -----------
-        float target = AngleTo(buttons[index].position);
+        // It aims along the start of the arc (the control point), so barrel
+        // and dotted line always agree.
+        float target = AngleTo(ArcControl(index, cannon.MuzzlePosition));
         float t = 1f - Mathf.Exp(-aimSmoothing * Time.deltaTime);
         cannon.aimAngle = Mathf.LerpAngle(cannon.aimAngle, target, t);
 
+        // ---- the camera drifts a little towards the selected button (parallax) ----
+        CameraRig camRig = CameraRig.Instance;
+        if (camRig != null)
+            camRig.offset = new Vector2(0f, buttons[index].position.y * cameraFollow);
+
         PlaceSelectors();
         PlaceDots();
+    }
+
+    // =====================================================================
+    //  THE SHOT ARC
+    //
+    //  The old dotted line was a straight line from the muzzle to the CENTRE
+    //  of the button. For PLAY that line ran right through the SETTINGS
+    //  button below it, and it stopped 2 units early - so it looked as if
+    //  the cannon aimed at SETTINGS. Now the shot is a cannon arc (quadratic
+    //  Bezier curve) that rises over the lower buttons and comes down on the
+    //  left part of the selected button. The dots end where the arc touches
+    //  that button, and the cannonball flies along the very same curve.
+    // =====================================================================
+
+    /// <summary>Half the size of a button (x, y), measured once at the start.</summary>
+    Vector2 ButtonHalfSize(int i)
+    {
+        return buttonHalfSize != null && i < buttonHalfSize.Length ? buttonHalfSize[i] : new Vector2(1.7f, 0.45f);
+    }
+
+    /// <summary>Where the arc ends: on the left part of the button, slightly above its middle.</summary>
+    Vector3 ArcTarget(int i)
+    {
+        Vector3 centre = buttons[i].position;
+        Vector2 half = ButtonHalfSize(i);
+        return new Vector3(centre.x - half.x * 0.55f, centre.y + half.y * 0.2f, centre.z);
+    }
+
+    /// <summary>The control point of the arc: above the middle between muzzle and target.</summary>
+    Vector3 ArcControl(int i, Vector3 from)
+    {
+        Vector3 to = ArcTarget(i);
+        to.z = from.z;
+        float distance = Vector3.Distance(from, to);
+        return (from + to) * 0.5f + Vector3.up * (distance * arcHeight + 0.4f);
+    }
+
+    static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, float t)
+    {
+        float u = 1f - t;
+        return u * u * a + 2f * u * t * b + t * t * c;
+    }
+
+    bool InsideButton(int i, Vector3 point, float margin)
+    {
+        Vector3 centre = buttons[i].position;
+        Vector2 half = ButtonHalfSize(i);
+        return Mathf.Abs(point.x - centre.x) < half.x + margin
+               && Mathf.Abs(point.y - centre.y) < half.y + margin;
     }
 
     /// <summary>Selects a button (0 = Play, 1 = Settings, 2 = Quit).</summary>
@@ -204,7 +271,9 @@ public class TitleMenu : MonoBehaviour
 
     void SnapAim()
     {
-        cannon.aimAngle = AngleTo(buttons[index].position);
+        // twice: the muzzle moves when the barrel turns
+        cannon.aimAngle = AngleTo(ArcControl(index, cannon.MuzzlePosition));
+        cannon.aimAngle = AngleTo(ArcControl(index, cannon.MuzzlePosition));
     }
 
     int ButtonUnderPointer()
@@ -212,7 +281,13 @@ public class TitleMenu : MonoBehaviour
         if (cam == null || !InputCompat.TryGetPointer(out Vector2 screen))
             return -1;
 
-        Vector3 world = cam.ScreenToWorldPoint(new Vector3(screen.x, screen.y, 10f));
+        // Perspective camera: follow the ray through the mouse pixel to the button plane.
+        Plane plane = new Plane(Vector3.back, new Vector3(0f, 0f, buttons[0].position.z));
+        Ray ray = cam.ScreenPointToRay(new Vector3(screen.x, screen.y, 0f));
+        if (!plane.Raycast(ray, out float enter))
+            return -1;
+
+        Vector3 world = ray.GetPoint(enter);
 
         for (int i = 0; i < buttons.Length; i++)
         {
@@ -240,18 +315,32 @@ public class TitleMenu : MonoBehaviour
 
     void PlaceDots()
     {
-        Vector3 from = cannon.MuzzlePosition + cannon.AimDirection * 0.35f;
-        Vector3 to = buttons[index].position;
+        Vector3 from = cannon.MuzzlePosition;
+        Vector3 control = ArcControl(index, from);
+        Vector3 to = ArcTarget(index);
         to.z = from.z;
 
-        // Stop a little before the button, so the dots do not cover its text.
-        float length = Mathf.Max(0f, Vector3.Distance(from, to) - 2.0f);
-        Vector3 direction = (to - from).normalized;
+        // Where does the arc reach the selected button? The dots end just before.
+        float end = 1f;
+        const int steps = 60;
+        for (int s = 1; s <= steps; s++)
+        {
+            float k = s / (float)steps;
+            if (InsideButton(index, Bezier(from, control, to, k), 0.12f))
+            {
+                end = (s - 1) / (float)steps;
+                break;
+            }
+        }
+
+        // The first dot sits a bit in front of the muzzle.
+        float start = Mathf.Min(0.08f, end);
 
         for (int i = 0; i < dots.Length; i++)
         {
             float k = (i + 1f) / dots.Length;
-            dots[i].position = from + direction * length * k + Vector3.back * 0.5f;
+            float t = Mathf.Lerp(start, end, k);
+            dots[i].position = Bezier(from, control, to, t) + Vector3.back * 0.5f;
             dots[i].localScale = Vector3.one * Mathf.Lerp(0.07f, 0.17f, k);   // growing, like a trail
         }
     }
@@ -272,20 +361,28 @@ public class TitleMenu : MonoBehaviour
         CameraShake shake = cam != null ? cam.GetComponent<CameraShake>() : null;
         if (shake != null)
             shake.Shake(0.06f, 0.14f);
+        CameraRig.Kick(0.25f);
 
-        // The cannonball flies from the muzzle to the button.
+        // The cannonball flies from the muzzle to the button, along the dotted arc.
         Vector3 from = cannon.MuzzlePosition;
-        Vector3 to = buttons[target].position + Vector3.back * 0.6f;
-        from.z = to.z;
+        Vector3 control = ArcControl(target, from);
+        Vector3 to = ArcTarget(target);
+        to.z = from.z;
+        Vector3 forward = Vector3.back * 0.6f;   // a little in front of the stone, like the dots
 
-        GameObject ball = ballPrefab != null ? Instantiate(ballPrefab, from, Quaternion.identity) : null;
+        GameObject ball = ballPrefab != null ? Instantiate(ballPrefab, from + forward, Quaternion.identity) : null;
 
         float t = 0f;
         while (t < 1f)
         {
             t += Time.deltaTime / ballFlightTime;
+            float k = Mathf.Clamp01(t);
             if (ball != null)
-                ball.transform.position = Vector3.Lerp(from, to, Mathf.Clamp01(t));
+                ball.transform.position = Bezier(from, control, to, k) + forward;
+
+            // The stone plate breaks as soon as the ball touches it.
+            if (k > 0.5f && InsideButton(target, Bezier(from, control, to, k), 0f))
+                break;
             yield return null;
         }
 

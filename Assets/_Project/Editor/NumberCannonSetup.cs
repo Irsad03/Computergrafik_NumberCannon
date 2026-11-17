@@ -197,6 +197,7 @@ public static class NumberCannonSetup
             ti.wrapMode = background ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             ti.textureCompression = background ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
             ti.anisoLevel = 4;
+            ti.alphaIsTransparency = background;   // clean edges on the transparent depth layers
             ti.SaveAndReimport();
         }
     }
@@ -365,6 +366,25 @@ public static class NumberCannonSetup
         return mat;
     }
 
+    /// <summary>Unlit picture with a transparent background (a background depth layer).</summary>
+    static Material LayerMaterial(string name, Texture2D texture)
+    {
+        Material mat = Unlit(name, Color.white, texture);
+        mat.SetFloat("_Surface", 1f);                       // transparent
+        mat.SetFloat("_Blend", 0f);                         // alpha blend
+        mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_ZWrite", 0f);
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.DisableKeyword("_ALPHATEST_ON");
+        mat.renderQueue = (int)RenderQueue.Transparent;
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
     /// <summary>Transparent, glowing material (shockwave, sparks, trail).</summary>
     static Material Glow(string name, string shader, Color color, bool additive)
     {
@@ -434,8 +454,12 @@ public static class NumberCannonSetup
         Emissive(Lit("M_TorchFlame", Lin(1f, 0.434f, 0.117f), null, 0.5f), new Color(3.2f, 0.9f, 0.1f));
 
         // ---- backgrounds: the Blender renders, shown exactly as rendered ------------
-        Unlit("M_Backdrop_Game", Color.white, Tex("Background"));
-        Unlit("M_Backdrop_Title", Color.white, Tex("TitleBackground"));
+        //      split into depth layers (sky, far towers, near wall, title frame, logo)
+        Unlit("M_Layer_Sky", Color.white, Tex("Layer_Sky"));
+        LayerMaterial("M_Layer_Far", Tex("Layer_Far"));
+        LayerMaterial("M_Layer_Near", Tex("Layer_Near"));
+        LayerMaterial("M_Layer_TitleFrame", Tex("Layer_TitleFrame"));
+        LayerMaterial("M_Layer_TitleLogo", Tex("Layer_TitleLogo"));
 
         // ---- title screen -----------------------------------------------------------
         Lit("M_ButtonStone", new Color(1f, 0.96f, 0.9f), Tex("Tex_Sandstone"), 0.15f);
@@ -833,15 +857,21 @@ public static class NumberCannonSetup
 
         PlaqueLabels(Find(model, "B_Plaque"), out brick.frontLabel, out brick.backLabel);
 
-        // Outline for "this brick is aimed at": a glowing slab behind the
-        // brick that is a little bigger, so only its rim is visible.
-        GameObject frame = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        frame.name = "Aim Frame";
-        Object.DestroyImmediate(frame.GetComponent<Collider>());
-        frame.transform.SetParent(root.transform, false);
-        frame.transform.localPosition = new Vector3(0f, 0f, 0.15f);
-        frame.transform.localScale = new Vector3(PlayArea.BrickWidth + 0.11f, PlayArea.BrickHeight + 0.11f, 0.3f);
-        frame.GetComponent<Renderer>().sharedMaterial = M["M_AimFrame"];
+        // Outline for "this brick is aimed at": four glowing bars around the
+        // brick, as deep as the brick. (A slab behind the brick only works
+        // with a flat camera; the tilted 3D camera would look past it.)
+        GameObject frame = Child("Aim Frame", root.transform);
+        const float bar = 0.07f;
+        const float gap = 0.02f;
+        const float depth = 0.84f;
+        float w = PlayArea.BrickWidth + 2f * (gap + bar);
+        float h = PlayArea.BrickHeight + 2f * gap;
+        float x = PlayArea.BrickWidth * 0.5f + gap + bar * 0.5f;
+        float y = PlayArea.BrickHeight * 0.5f + gap + bar * 0.5f;
+        Block("Top", frame.transform, new Vector3(0f, y, 0f), new Vector3(w, bar, depth), "M_AimFrame");
+        Block("Bottom", frame.transform, new Vector3(0f, -y, 0f), new Vector3(w, bar, depth), "M_AimFrame");
+        Block("Left", frame.transform, new Vector3(-x, 0f, 0f), new Vector3(bar, h, depth), "M_AimFrame");
+        Block("Right", frame.transform, new Vector3(x, 0f, 0f), new Vector3(bar, h, depth), "M_AimFrame");
         NoShadows(frame);
         frame.SetActive(false);
         brick.aimFrame = frame;
@@ -971,19 +1001,32 @@ public static class NumberCannonSetup
         return profile;
     }
 
-    static Camera BuildCamera(bool fitPlayField)
+    /// <summary>
+    /// A perspective camera, slightly tilted, as the child of a CameraRig
+    /// (the rig drifts after the cannon or the menu selection and keeps
+    /// looking at the play field; the camera child does the shake).
+    /// </summary>
+    static Camera BuildCamera(bool fitPlayField, float distance, float pitch)
     {
+        GameObject rigGO = new GameObject("Camera Rig");
+        CameraRig rig = rigGO.AddComponent<CameraRig>();
+        rig.target = Vector3.zero;
+        rig.distance = distance;
+        rig.pitch = pitch;
+        rig.transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
+        rig.transform.position = -(rig.transform.rotation * Vector3.forward) * distance;
+
         GameObject camGO = new GameObject("Main Camera");
         camGO.tag = "MainCamera";
-        camGO.transform.position = new Vector3(0f, 0f, -12f);
+        camGO.transform.SetParent(rigGO.transform, false);
 
         Camera cam = camGO.AddComponent<Camera>();
-        cam.orthographic = true;
-        cam.orthographicSize = 5.4f;
+        cam.orthographic = false;
+        cam.fieldOfView = 2f * Mathf.Atan(5.4f / distance) * Mathf.Rad2Deg;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.10f, 0.07f, 0.20f);
-        cam.nearClipPlane = 0.1f;
-        cam.farClipPlane = 60f;
+        cam.nearClipPlane = 0.3f;
+        cam.farClipPlane = 150f;
         cam.allowHDR = true;
 
         camGO.AddComponent<AudioListener>();
@@ -1029,17 +1072,34 @@ public static class NumberCannonSetup
         volume.sharedProfile = postFx;
     }
 
-    static void BuildBackdrop(Transform parent, string material)
+    /// <summary>
+    /// The Blender background split into depth layers (BlenderSource/scripts/render_layers.py).
+    /// Each entry: material, distance from the camera, overscan.
+    /// </summary>
+    static void BuildBackdropLayers(params (string material, float distance, float overscan)[] entries)
     {
-        GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        quad.name = "Backdrop";
-        Object.DestroyImmediate(quad.GetComponent<Collider>());
-        quad.transform.SetParent(parent, false);
-        quad.transform.position = new Vector3(0f, 0f, 8f);
-        quad.transform.localScale = new Vector3(20f, 11.25f, 1f);
-        quad.GetComponent<Renderer>().sharedMaterial = M[material];
-        NoShadows(quad);
-        quad.AddComponent<BackdropFit>();
+        GameObject root = new GameObject("Backdrop Layers");
+        BackdropLayers layers = root.AddComponent<BackdropLayers>();
+        layers.layers = new BackdropLayers.Layer[entries.Length];
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = entries[i].material.Replace("M_Layer_", "Layer ");
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.SetParent(root.transform, false);
+            quad.transform.position = new Vector3(0f, 0f, entries[i].distance - 15f);
+            quad.transform.localScale = new Vector3(entries[i].distance * 1.2f, entries[i].distance * 0.675f, 1f);
+            quad.GetComponent<Renderer>().sharedMaterial = M[entries[i].material];
+            NoShadows(quad);
+
+            layers.layers[i] = new BackdropLayers.Layer
+            {
+                quad = quad.transform,
+                distance = entries[i].distance,
+                overscan = entries[i].overscan
+            };
+        }
     }
 
     static GameObject Block(string name, Transform parent, Vector3 position, Vector3 size, string material)
@@ -1102,12 +1162,19 @@ public static class NumberCannonSetup
     {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        BuildCamera(true);
+        // A little above the field, looking down by 8 degrees: you see the top
+        // of the cannon and the parapet, the inner sides of the towers.
+        Camera gameCam = BuildCamera(true, 16f, 8f);
         BuildLights(postFx);
+
+        // The skyline in three depth layers far behind the play field.
+        BuildBackdropLayers(
+            ("M_Layer_Sky", 75f, 1.15f),
+            ("M_Layer_Far", 50f, 1.15f),
+            ("M_Layer_Near", 34f, 1.15f));
 
         // ---------- play field ----------
         GameObject play = new GameObject("Play Area");
-        BuildBackdrop(play.transform, "M_Backdrop_Game");
 
         float hw = PlayArea.HalfWidth;
         float hh = PlayArea.HalfHeight;
@@ -1118,11 +1185,13 @@ public static class NumberCannonSetup
         Wall("Wall Right", play.transform, new Vector3(hw + t * 0.5f, 0f, 0f), new Vector3(t, PlayArea.Height + 3f, 2f));
         Wall("Wall Top", play.transform, new Vector3(0f, hh + t * 0.5f, 0f), new Vector3(PlayArea.Width + 2f, t, 2f));
 
-        // the visible fortress frame: two towers, a lintel and the parapet the cannon rolls on
-        Block("Tower Left", play.transform, new Vector3(-hw - 1.3f, 0f, 0f), new Vector3(2.6f, 13f, 1.8f), "M_Stone_Tower");
-        Block("Tower Right", play.transform, new Vector3(hw + 1.3f, 0f, 0f), new Vector3(2.6f, 13f, 1.8f), "M_Stone_Tower");
-        Block("Lintel", play.transform, new Vector3(0f, hh + 1f, 0f), new Vector3(PlayArea.Width + 5.2f, 2f, 1.8f), "M_Stone_Wide");
-        Block("Parapet", play.transform, new Vector3(0f, PlayArea.FloorY - 1f, 0f), new Vector3(PlayArea.Width + 5.2f, 2f, 2.2f), "M_Stone_Wide");
+        // the visible fortress frame: two towers, a lintel and the parapet the cannon rolls on.
+        // They reach further back (z > 0) than the play field, so the tilted
+        // perspective camera shows their inner sides and the top of the parapet.
+        Block("Tower Left", play.transform, new Vector3(-hw - 1.3f, 0f, 0.4f), new Vector3(2.6f, 13f, 2.6f), "M_Stone_Tower");
+        Block("Tower Right", play.transform, new Vector3(hw + 1.3f, 0f, 0.4f), new Vector3(2.6f, 13f, 2.6f), "M_Stone_Tower");
+        Block("Lintel", play.transform, new Vector3(0f, hh + 1f, 0.4f), new Vector3(PlayArea.Width + 5.2f, 2f, 2.6f), "M_Stone_Wide");
+        Block("Parapet", play.transform, new Vector3(0f, PlayArea.FloorY - 1f, 0.4f), new Vector3(PlayArea.Width + 5.2f, 2f, 3.0f), "M_Stone_Wide");
 
         Torch(play.transform, new Vector3(-hw - 0.62f, -2.9f, -1.0f));
         Torch(play.transform, new Vector3(hw + 0.62f, -2.9f, -1.0f));
@@ -1144,6 +1213,11 @@ public static class NumberCannonSetup
         GameObject cannon = (GameObject)PrefabUtility.InstantiatePrefab(cannonPrefab);
         cannon.transform.SetParent(game.transform, false);
         cannon.transform.position = new Vector3(0f, PlayArea.PaddleY, 0f);
+
+        // The camera drifts a little after the cannon (only when the player moves it).
+        CameraRig cameraRig = gameCam.GetComponentInParent<CameraRig>();
+        cameraRig.follow = cannon.transform;
+        cameraRig.followFactor = new Vector2(0.1f, 0f);
 
         GameObject ball = (GameObject)PrefabUtility.InstantiatePrefab(ballPrefab);
         ball.transform.SetParent(game.transform, false);
@@ -1176,16 +1250,26 @@ public static class NumberCannonSetup
     {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        BuildCamera(false);
+        // Slightly tilted perspective camera; TitleMenu moves it a little with the selection.
+        BuildCamera(false, 15f, 6f);
         BuildLights(postFx);
-        BuildBackdrop(null, "M_Backdrop_Title");
+
+        // The Blender title picture in five depth layers: sky, far towers, near
+        // wall, the fortress frame (about as deep as the buttons, the cannon
+        // stands on its parapet) and the golden logo, which floats in front.
+        BuildBackdropLayers(
+            ("M_Layer_Sky", 75f, 1.08f),     // the camera only drifts a little here: less overscan keeps the moon in view
+            ("M_Layer_Far", 50f, 1.08f),
+            ("M_Layer_Near", 34f, 1.08f),
+            ("M_Layer_TitleFrame", 15.8f, 1.04f),
+            ("M_Layer_TitleLogo", 12f, 1.04f));
 
         GameObject audio = new GameObject("Audio");
         audio.AddComponent<AudioManager>();
 
         // ---------- the cannon, standing on the battlements ----------
         GameObject cannon = new GameObject("Title Cannon");
-        cannon.transform.position = new Vector3(-4.7f, -2.72f, -1f);
+        cannon.transform.position = new Vector3(-4.7f, -2.72f, -0.4f);
         cannon.transform.localScale = Vector3.one * 1.5f;
         BuildCannonVisual(cannon);
         CannonRig rig = cannon.GetComponent<CannonRig>();
@@ -1268,6 +1352,7 @@ public static class NumberCannonSetup
             PrefabDir + "/Brick_4.prefab", PrefabDir + "/Brick_5.prefab",
             MaterialDir + "/M_Paddle.mat", MaterialDir + "/M_Ball.mat", MaterialDir + "/M_Wall.mat",
             MaterialDir + "/M_Backdrop.mat", MaterialDir + "/M_Burst.mat", MaterialDir + "/M_Trail.mat",
+            MaterialDir + "/M_Backdrop_Game.mat", MaterialDir + "/M_Backdrop_Title.mat",   // replaced by the depth layers
             MaterialDir + "/M_Brick_1.mat", MaterialDir + "/M_Brick_2.mat", MaterialDir + "/M_Brick_3.mat",
             MaterialDir + "/M_Brick_4.mat", MaterialDir + "/M_Brick_5.mat",
             SettingsDir + "/PostFX_Profile.asset",

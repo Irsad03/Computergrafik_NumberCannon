@@ -230,6 +230,7 @@ public class GameManager : MonoBehaviour
         // Recoil, muzzle flash and smoke come AFTER the decision.
         cannon.PlayFire();
         Shake(0.07f, 0.14f);
+        CameraRig.Kick(0.3f);   // the camera is pushed back a little by the shot
 
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("cannon_fire", 0.9f);
