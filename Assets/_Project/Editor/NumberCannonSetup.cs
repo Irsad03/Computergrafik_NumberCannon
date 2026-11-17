@@ -89,7 +89,7 @@ public static class NumberCannonSetup
         VolumeProfile postFx = BuildPostFx();
 
         BuildGameScene(ballPrefab, cannonPrefab, brickPrefab, powerUpPrefab, postFx);
-        BuildTitleScene(titleBallPrefab, postFx);
+        BuildTitleScene(titleBallPrefab, burstPrefab, postFx);
 
         EditorBuildSettings.scenes = new[]
         {
@@ -1172,7 +1172,7 @@ public static class NumberCannonSetup
     //  TITLE SCENE
     // =====================================================================
 
-    static void BuildTitleScene(GameObject titleBallPrefab, VolumeProfile postFx)
+    static void BuildTitleScene(GameObject titleBallPrefab, GameObject burstPrefab, VolumeProfile postFx)
     {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -1235,6 +1235,8 @@ public static class NumberCannonSetup
         menu.selectorRight = right;
         menu.ballPrefab = titleBallPrefab;
         menu.dotMaterial = M["M_AimDot"];
+        menu.burstPrefab = burstPrefab;            // a shot button explodes like a solved brick
+        menu.buttonMaterial = M["M_ButtonStone"];
 
         EditorSceneManager.MarkSceneDirty(scene);
         Debug.Log("Scene saved: " + EditorSceneManager.SaveScene(scene, TitleScene) + " -> " + TitleScene);

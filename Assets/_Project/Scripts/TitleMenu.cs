@@ -10,7 +10,9 @@ using UnityEngine.UI;
 ///   Up / Down (or the mouse) ... select a button - the cannon automatically
 ///                                swings its barrel towards it
 ///   Enter / Space / Click ...... the cannon fires a cannonball at the
-///                                selected button, and the button "happens"
+///                                selected button, the stone plate EXPLODES
+///                                (the brick destruction from Blender) and
+///                                then the button "happens"
 ///
 /// The background (fortress, torches, the golden title) is a still render
 /// from Blender. The buttons, the cannon and the cannonball are real 3D
@@ -30,6 +32,16 @@ public class TitleMenu : MonoBehaviour
     [Tooltip("A cannonball without physics (only the look).")]
     public GameObject ballPrefab;
     public Material dotMaterial;
+
+    [Header("Button explosion")]
+    [Tooltip("The brick destruction from Blender (17 fragments, shockwave, flash).")]
+    public GameObject burstPrefab;
+    [Tooltip("Texture of the flying chunks: the stone of the buttons.")]
+    public Material buttonMaterial;
+    [Tooltip("Stretches the brick burst to the size of a button.")]
+    public Vector3 burstScale = new Vector3(1.85f, 1.03f, 0.5f);
+    [Tooltip("Seconds between the explosion and the action of the button.")]
+    public float actionDelay = 0.55f;
 
     [Header("Feel")]
     [Tooltip("How quickly the barrel swings to the selected button.")]
@@ -125,13 +137,17 @@ public class TitleMenu : MonoBehaviour
         bool main = !PanelOpen;
 
         // The 3D menu rests while a panel is open.
-        selectorLeft.gameObject.SetActive(main);
-        selectorRight.gameObject.SetActive(main);
+        // ... and the arrows step aside while a shot is on its way.
+        selectorLeft.gameObject.SetActive(main && !busy);
+        selectorRight.gameObject.SetActive(main && !busy);
         foreach (Transform dot in dots)
             dot.gameObject.SetActive(main && !busy);
 
         if (!main)
             return;
+
+        if (!busy)
+            RestoreButtons();
 
         // The key press that closed a panel must not fire the cannon as well.
         if (!busy && Time.frameCount > blockedUntilFrame)
@@ -276,27 +292,88 @@ public class TitleMenu : MonoBehaviour
         if (ball != null)
             Destroy(ball);
 
-        if (AudioManager.Instance != null)
-            AudioManager.Instance.Play("menu_select", 0.9f);
-        if (shake != null)
-            shake.Shake(0.05f, 0.12f);
+        // The stone plate explodes.
+        Explode(target);
 
-        // The stone plate takes the hit: squash, overshoot, settle.
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.Play("brick_burst", 0.9f);
+            AudioManager.Instance.Play("menu_select", 0.6f);
+        }
+        if (shake != null)
+            shake.Shake(0.13f, 0.22f);
+
+        // Let the chunks fly for a moment, then do what the button stands for.
+        yield return new WaitForSeconds(actionDelay);
+
+        busy = false;
+        Activate(target);
+    }
+
+    /// <summary>Replaces a button by the Blender brick destruction, in the stone of the button.</summary>
+    void Explode(int target)
+    {
         Transform button = buttons[target];
-        Vector3 rest = buttonRestScale[target];
+
+        TextMesh text = button.GetComponentInChildren<TextMesh>(true);
+        string caption = text != null ? text.text + "!" : "";
+
+        button.gameObject.SetActive(false);
+
+        if (burstPrefab == null)
+            return;
+
+        GameObject go = Instantiate(burstPrefab, button.position, Quaternion.identity);
+        go.transform.localScale = burstScale;
+
+        BrickBurst burst = go.GetComponent<BrickBurst>();
+        if (burst == null)
+            return;
+
+        burst.PlayPlain(caption, buttonMaterial, 1.5f);
+
+        // The burst is stretched to the shape of a button - the big text must not be.
+        if (burst.factLabel != null)
+            burst.factLabel.transform.localScale = new Vector3(1f / burstScale.x, 1f / burstScale.y, 1f);
+    }
+
+    /// <summary>Buttons that were shot come back when the menu is visible again.</summary>
+    void RestoreButtons()
+    {
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            if (buttons[i].gameObject.activeSelf)
+                continue;
+
+            buttons[i].gameObject.SetActive(true);
+            StartCoroutine(PopIn(buttons[i], buttonRestScale[i]));
+        }
+    }
+
+    IEnumerator PopIn(Transform button, Vector3 rest)
+    {
         float time = 0f;
-        while (time < 0.32f)
+        const float duration = 0.28f;
+
+        while (time < duration)
         {
             time += Time.deltaTime;
-            float k = time / 0.32f;
-            float wobble = Mathf.Sin(k * Mathf.PI * 3f) * (1f - k) * 0.16f;
-            button.localScale = new Vector3(rest.x * (1f + wobble), rest.y * (1f - wobble), rest.z);
+            float k = Mathf.Clamp01(time / duration);
+
+            // grow from small, overshoot a little, settle
+            float s = k + Mathf.Sin(k * Mathf.PI) * 0.18f;
+            button.localScale = rest * Mathf.Max(0.05f, s);
             yield return null;
         }
 
         button.localScale = rest;
-        busy = false;
-        Activate(target);
+    }
+
+    /// <summary>Fires at the selected button (same as pressing Enter). Used by the demo mode.</summary>
+    public void FireSelected()
+    {
+        if (!busy && !PanelOpen)
+            StartCoroutine(FireAt(index));
     }
 
     void Activate(int target)

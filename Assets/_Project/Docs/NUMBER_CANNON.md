@@ -31,7 +31,7 @@ Rewards are tied to the math, never to speed:
 - **Mouse or Left / Right** — aim (while the ball is loaded), move (while the ball flies)
 - **Space or click** — fire
 - **Esc** — pause
-- **Menus** — Up / Down, Left / Right to change a value, Enter. On the title screen the cannon aims at the selected button and Enter fires at it.
+- **Menus** — Up / Down, Left / Right to change a value, Enter. On the title screen the cannon aims at the selected button; Enter or a click fires at it, the stone button explodes (the brick destruction from Blender) and then its action happens. The button is back when you return to the title.
 
 ---
 

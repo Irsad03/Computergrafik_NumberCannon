@@ -57,12 +57,33 @@ public class BrickBurst : MonoBehaviour
     /// <summary>Starts the effect. "power" grows with the streak: a bigger boom.</summary>
     public void Play(MathTask task, Material bodyMaterial, float burstPower)
     {
+        Begin(task.text, task.fact, task.fact, bodyMaterial, burstPower, 0f);
+    }
+
+    /// <summary>
+    /// The same explosion for something that is not a task brick: the stone
+    /// buttons on the title screen. There is no plaque, the build-up is
+    /// skipped (the button bursts the moment the cannonball arrives) and
+    /// "bigText" pops up where a brick would show its fact.
+    /// </summary>
+    public void PlayPlain(string bigText, Material bodyMaterial, float burstPower)
+    {
+        // start right before the burst frame (Blender frame 17)
+        Begin("", "", bigText, bodyMaterial, burstPower, F(16f));
+
+        if (frontLabel != null && frontLabel.transform.parent != null)
+            frontLabel.transform.parent.gameObject.SetActive(false);
+    }
+
+    void Begin(string front, string back, string fact, Material bodyMaterial, float burstPower, float startTime)
+    {
         power = burstPower;
+        age = startTime;
         block = new MaterialPropertyBlock();
 
-        if (frontLabel != null) frontLabel.Text = task.text;
-        if (backLabel != null) backLabel.Text = task.fact;
-        if (factLabel != null) factLabel.Text = task.fact;
+        if (frontLabel != null) frontLabel.Text = front;
+        if (backLabel != null) backLabel.Text = back;
+        if (factLabel != null) factLabel.Text = fact;
 
         // Give the fragments the texture of the brick they come from.
         if (bodyMaterial != null && fragmentRenderers != null)
@@ -87,9 +108,10 @@ public class BrickBurst : MonoBehaviour
         {
             modelAnimation.playAutomatically = false;
             modelAnimation.Play("Destroy");
+            modelAnimation["Destroy"].time = startTime;
         }
 
-        Apply(0f);
+        Apply(age);
         Destroy(gameObject, lifetime);
     }
 

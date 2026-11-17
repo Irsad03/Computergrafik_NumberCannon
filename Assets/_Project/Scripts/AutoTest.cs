@@ -77,9 +77,21 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(0.7f);
         yield return Shot("title_quit");
 
-        title.OpenSettings();
-        yield return new WaitForSeconds(0.3f);
+        // fire at SETTINGS: the button explodes, then the settings open
+        title.Select(1);
+        yield return new WaitForSeconds(0.6f);
+        title.FireSelected();
+        yield return new WaitForSeconds(0.40f);
+        yield return Shot("title_button_hit");
+        yield return new WaitForSeconds(0.22f);
+        yield return Shot("title_button_explodes");
+        yield return new WaitForSeconds(0.7f);
         yield return Shot("settings");
+
+        // closing the panel brings the button back
+        title.CloseAll();
+        yield return new WaitForSeconds(0.6f);
+        yield return Shot("title_button_restored");
 
         title.OpenWorldMap();
         yield return new WaitForSeconds(0.3f);
