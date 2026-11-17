@@ -182,6 +182,13 @@ public class GameManager : MonoBehaviour
         if (cannon != null && cannon.rig != null)
             cannon.rig.SetHeat(Streak / 5f);
 
+        // Readable number: ice blue while the cannon glows (streak 2+) or the ball is a Hot Shot.
+        if (ball != null)
+            ball.SetIceNumber(Streak >= 2 || ball.isHot);
+        foreach (BallController extra in extraBalls)
+            if (extra != null)
+                extra.SetIceNumber(Streak >= 2);
+
         if (State != GameState.Ready || Paused)
         {
             if (aimLine != null)

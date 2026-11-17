@@ -109,6 +109,8 @@ public class BallController : MonoBehaviour
 
     void Update()
     {
+        UpdateNumberColour();
+
         if (!launched)
         {
             // While waiting, the main ball sits in the muzzle of the cannon.
@@ -159,6 +161,42 @@ public class BallController : MonoBehaviour
         Number = number;
         if (numberLabel != null)
             numberLabel.Text = number.ToString();
+    }
+
+    // ---- colour of the number -------------------------------------------
+    // Normally warm orange. While the cannon glows (streak) or the ball itself
+    // glows (Hot Shot), orange on orange cannot be read, so the number turns
+    // ice blue: the opposite colour, it stands out against the fire.
+    public static readonly Color IceBlue = new Color(0.55f, 0.90f, 1f);
+
+    Color numberWarm;
+    bool numberWarmKnown;
+    bool numberIce;
+    float numberIceShown;
+
+    /// <summary>true = ice-blue number (streak glow or Hot Shot), false = the normal orange.</summary>
+    public void SetIceNumber(bool ice)
+    {
+        numberIce = ice;
+    }
+
+    void UpdateNumberColour()
+    {
+        if (numberLabel == null)
+            return;
+
+        if (!numberWarmKnown)
+        {
+            numberWarm = numberLabel.Color;
+            numberWarmKnown = true;
+        }
+
+        float target = numberIce ? 1f : 0f;
+        if (Mathf.Approximately(numberIceShown, target) && numberLabel.Color == (numberIce ? IceBlue : numberWarm))
+            return;
+
+        numberIceShown = Mathf.MoveTowards(numberIceShown, target, Time.deltaTime * 4f);
+        numberLabel.Color = Color.Lerp(numberWarm, IceBlue, numberIceShown);
     }
 
     /// <summary>Hot Shot: a new number while flying, with a little pop so the child notices it.</summary>

@@ -245,10 +245,18 @@ public class AutoTest : MonoBehaviour
         // the rest of the wall
         int safety = 0;
         bool crateShot = false;
+        bool streakShot = false;
         while (game.State != GameState.LevelComplete && game.State != GameState.GameOver && safety++ < 60)
         {
             yield return Aim(true);
             yield return new WaitForSeconds(0.25f);
+
+            if (pictures && !streakShot && game.Streak >= 2)
+            {
+                streakShot = true;
+                yield return new WaitForSeconds(0.4f);   // the number fades to ice blue
+                yield return Shot(tag + "_streak_number");
+            }
             game.Fire();
 
             float t = 0f;
