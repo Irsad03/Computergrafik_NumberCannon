@@ -302,7 +302,20 @@ public class GameManager : MonoBehaviour
             Shake(0.05f * power, 0.14f);
 
             if (hitBall.isHot)
+            {
                 hitBall.KeepFlyingStraight();
+
+                // Hot Shot: the ball reloads in flight. The number announced as
+                // NEXT goes onto the ball at once, so it can solve the next brick
+                // on its way - otherwise flying through would be of little use.
+                if (!hitBall.isExtra && level.Remaining > 0)
+                {
+                    Dictionary<int, int> counts = level.ResultCounts();
+                    CurrentNumber = counts.ContainsKey(NextNumber) ? NextNumber : PickNumber(CurrentNumber);
+                    NextNumber = PickNumber(CurrentNumber);
+                    hitBall.SwitchNumber(CurrentNumber);
+                }
+            }
 
             if (AudioManager.Instance != null)
             {

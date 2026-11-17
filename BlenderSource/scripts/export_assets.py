@@ -307,7 +307,9 @@ if "button" in STEPS:
     for slot in src.material_slots:
         if len(btn.data.materials) < len(src.material_slots):
             btn.data.materials.append(slot.material)
-    box_uv(btn, 2.2, 1.1)
+    # One copy of the 2:1 sandstone picture across the whole 4.4 wide button
+    # (2.2 made it repeat twice, which looked like separate stone blocks).
+    box_uv(btn, 4.4, 2.2)
     export_fbx(sc, [btn], "MenuButton.fbx", anim=False)
 
 # --------------------------------------------------------------------------

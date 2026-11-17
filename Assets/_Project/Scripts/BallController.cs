@@ -117,7 +117,7 @@ public class BallController : MonoBehaviour
             return;
         }
 
-        // Fell behind the parapet? Tell the game.
+        // Reached the parapet next to the cannon? Tell the game (one cannonball less).
         if (transform.position.y < PlayArea.KillY && GameManager.Instance != null)
             GameManager.Instance.OnBallLost(this);
     }
@@ -159,6 +159,45 @@ public class BallController : MonoBehaviour
         Number = number;
         if (numberLabel != null)
             numberLabel.Text = number.ToString();
+    }
+
+    /// <summary>Hot Shot: a new number while flying, with a little pop so the child notices it.</summary>
+    public void SwitchNumber(int number)
+    {
+        SetNumber(number);
+
+        if (numberLabel != null)
+        {
+            if (numberPop != null)
+                StopCoroutine(numberPop);
+            numberPop = StartCoroutine(PopNumber(numberLabel.transform));
+        }
+    }
+
+    Coroutine numberPop;
+    Vector3 numberRestScale;
+    bool numberRestKnown;
+
+    IEnumerator PopNumber(Transform label)
+    {
+        if (!numberRestKnown)
+        {
+            numberRestScale = label.localScale;
+            numberRestKnown = true;
+        }
+
+        const float duration = 0.3f;
+        float time = 0f;
+        while (time < duration)
+        {
+            time += Time.deltaTime;
+            float k = Mathf.Clamp01(time / duration);
+            label.localScale = numberRestScale * (1f + 0.7f * (1f - k) * (1f - k));   // big, then settles
+            yield return null;
+        }
+
+        label.localScale = numberRestScale;
+        numberPop = null;
     }
 
     /// <summary>Fires the ball along "direction".</summary>

@@ -177,6 +177,71 @@ public class AutoTest : MonoBehaviour
         if (pictures) yield return Shot(tag + "_wrong_result");
         yield return Catch();
 
+        // a missed ball: the cannon rolls away, the ball must be lost on the parapet
+        if (pictures)
+        {
+            yield return Aim(false);
+            yield return new WaitForSeconds(0.3f);
+            int livesBefore = game.Lives;
+            game.Fire();
+
+            float t = 0f;
+            bool closeShot = false;
+            while (game.State == GameState.Playing && t < 12f)
+            {
+                t += Time.deltaTime;
+                Vector3 b = game.ball.transform.position;
+                game.cannon.MoveTo(b.x > 0f ? -6f : 6f);
+
+                if (!closeShot && game.ball.GetComponent<Rigidbody>().linearVelocity.y < 0f && b.y < PlayArea.FloorY + 1.0f)
+                {
+                    closeShot = true;
+                    yield return Shot(tag + "_miss_falling");
+                }
+                yield return null;
+            }
+
+            yield return Shot(tag + "_miss_lost");
+            File.AppendAllText(Path.Combine(folder, "autotest_log.txt"),
+                tag + " missed ball: lives " + livesBefore + " -> " + game.Lives + ", state " + game.State + "\n");
+
+            // a Hot Shot: the number on the ball must change after every solved brick
+            GameObject crateGO = Instantiate(game.powerUpPrefab, new Vector3(0f, 20f, 0f), Quaternion.identity);
+            PowerUp crate = crateGO.GetComponent<PowerUp>();
+            crate.type = PowerUpType.HotShot;
+            game.CollectPowerUp(crate);
+            Destroy(crateGO);
+
+            yield return Aim(true);
+            yield return new WaitForSeconds(0.3f);
+            string numbers = game.ball.Number.ToString();
+            int last = game.ball.Number;
+            bool hotShot = false;
+            game.Fire();
+
+            t = 0f;
+            while (game.State == GameState.Playing && t < 12f)
+            {
+                t += Time.deltaTime;
+                Follow();
+                if (game.ball.Number != last)
+                {
+                    last = game.ball.Number;
+                    numbers += " -> " + last;
+                    if (!hotShot)
+                    {
+                        hotShot = true;
+                        yield return new WaitForSeconds(0.12f);
+                        yield return Shot(tag + "_hotshot_new_number");
+                    }
+                }
+                yield return null;
+            }
+
+            File.AppendAllText(Path.Combine(folder, "autotest_log.txt"),
+                tag + " hot shot numbers on the ball: " + numbers + "\n");
+        }
+
         // the rest of the wall
         int safety = 0;
         bool crateShot = false;

@@ -19,7 +19,7 @@ This page replaces `PROJECT_MAP.md` and `CODE_TOUR.md` of the whitelabel templat
 Rewards are tied to the math, never to speed:
 
 - **Streak** — correct first shots in a row multiply the score (×1 … ×5) and heat up the cannon's ember rings.
-- **Power-ups** — after three correct first shots in a row a crate drops: Scatter Shot, Slow Rebound, Aim Line, Hot Shot.
+- **Power-ups** — after three correct first shots in a row a crate drops: Scatter Shot, Slow Rebound, Aim Line, Hot Shot. The Hot Shot flies through the bricks it solves and reloads in flight: after each solved brick the NEXT number goes onto the ball at once.
 - **Stars** — 1 for clearing the wall, 2 for at least 80 % first-shot hits, 3 if no ball bounced off a wrong brick.
 - **Worlds** — five worlds with five walls each. 10 of 15 stars open the next world.
 - **Adapting** — the aim help fades (full trajectory → short line → none) as first shots get better; after a lost ball the rebound is slower.
@@ -111,7 +111,7 @@ Ball hits brick ─▶ Brick.OnCollisionEnter ─▶ GameManager.OnBrickHit(bric
                        no  ─▶ Brick.WrongHit()         (Blender "Wrong")
 
 Ball hits cannon ─▶ GameManager.OnBallCaught() ─▶ next number ─▶ Ready
-Ball falls out   ─▶ GameManager.OnBallLost()   ─▶ one cannonball less
+Ball hits parapet ─▶ GameManager.OnBallLost()  ─▶ one cannonball less
 Wall empty       ─▶ GameManager.WinLevel()     ─▶ ResultsScreen
 ```
 

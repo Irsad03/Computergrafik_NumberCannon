@@ -29,9 +29,11 @@ public static class PlayArea
     // The top of the parapet the cannon rolls on (bottom of its wheels).
     public const float FloorY = PaddleY - 0.5f;
 
-    // If the ball falls below this line it counts as lost. This is behind
-    // the parapet, so the ball disappears before it is reset.
-    public const float KillY = -5.4f;
+    // If the ball falls below this line it counts as lost: as soon as it
+    // touches the top of the parapet next to the cannon. (The tilted 3D
+    // camera looks onto the parapet, so the ball must not sink into it.)
+    // Falling crates disappear at the same line.
+    public const float KillY = FloorY + 0.1f;
 
     // The cannonball.
     public const float BallRadius = 0.26f;
