@@ -63,6 +63,7 @@ public class BallController : MonoBehaviour
     Vector3 squashRestScale = Vector3.one;
     float radius = 0.26f;
     Vector3 velocityBeforeHit;
+    float lastVerticalSign = 1f;        // +1 = was flying up, -1 = down
     bool launched;
     float catchAllowedAt;
 
@@ -137,12 +138,22 @@ public class BallController : MonoBehaviour
 
         // If the ball is almost perfectly horizontal it can bounce left-right
         // forever and the game gets stuck. Nudge it up or down a little.
+        //
+        // Careful with the direction: when the up/down part was lost
+        // completely (v.y = 0, the ball slid along the ceiling or under a
+        // brick), it has to go AWAY from that surface, i.e. the opposite way
+        // it was flying before. Pushing it "up" by default pressed it into the
+        // ceiling again and it glided from wall to wall forever.
         float minVertical = currentSpeed * minVerticalShare;
         if (Mathf.Abs(v.y) < minVertical)
-            v.y = (v.y < 0f ? -1f : 1f) * minVertical;
+        {
+            float sign = Mathf.Abs(v.y) < 0.01f ? -lastVerticalSign : Mathf.Sign(v.y);
+            v.y = sign * minVertical;
+        }
 
         // Force the speed to stay exactly the same after every bounce.
         rb.linearVelocity = v.normalized * currentSpeed;
+        lastVerticalSign = rb.linearVelocity.y < 0f ? -1f : 1f;
 
         // Remembered for the Hot Shot, which keeps flying through a brick.
         velocityBeforeHit = rb.linearVelocity;
@@ -251,6 +262,7 @@ public class BallController : MonoBehaviour
         rb.isKinematic = false;
         rb.linearVelocity = direction * speed * speedFactor;
         velocityBeforeHit = rb.linearVelocity;
+        lastVerticalSign = direction.y < 0f ? -1f : 1f;
 
         // The ball starts inside the barrel: do not let it collide with the
         // cannon (or be caught again) in the first moment.
@@ -352,7 +364,23 @@ public class BallController : MonoBehaviour
         if (collision.collider.GetComponentInParent<Brick>() != null)
             return;
 
-        // Everything else is a wall.
+        // Everything else is a wall. The bounce is calculated here instead of
+        // trusting the physics engine: Unity does not bounce at all when the
+        // speed towards the wall is below its "Bounce Threshold" (2 units/s).
+        // A slowed ball (lost life, Slow Rebound) that hit the ceiling at a
+        // flat angle was then simply stuck to it and slid from wall to wall.
+        Vector3 normal = collision.GetContact(0).normal;
+        normal.z = 0f;
+        if (normal.sqrMagnitude > 0.0001f)
+        {
+            normal.Normalize();
+            if (Vector3.Dot(velocityBeforeHit, normal) < 0f)
+            {
+                rb.linearVelocity = Vector3.Reflect(velocityBeforeHit, normal);
+                lastVerticalSign = rb.linearVelocity.y < 0f ? -1f : 1f;
+            }
+        }
+
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("wall_bounce", 0.35f);
     }
