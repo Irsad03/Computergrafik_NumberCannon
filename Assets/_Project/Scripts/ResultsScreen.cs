@@ -91,8 +91,9 @@ public class ResultsScreen : MonoBehaviour
         UIKit.Label(panel, "Score", scoreLine, 40, UIKit.Cream, TextAnchor.MiddleCenter, centre,
             new Vector2(0f, cleared ? 122f : 220f), new Vector2(1100f, 50f));
 
-        string detail = "First-shot hits  " + game.FirstShotHits + " of " + game.ShotsWithContact
-                        + "  (" + Mathf.RoundToInt(game.FirstShotAccuracy * 100f) + " %)"
+        int flights = game.ShotsOnTarget + game.ShotsMissed;
+        string detail = "Shots that solved a brick  " + game.ShotsOnTarget + " of " + flights
+                        + "  (" + Mathf.RoundToInt(game.ShotAccuracy * 100f) + " %)"
                         + "        Longest streak  ×" + Mathf.Max(1, game.BestStreak);
 
         UIKit.Label(panel, "Detail", detail, 26, UIKit.Dim, TextAnchor.MiddleCenter, centre,
@@ -103,7 +104,7 @@ public class ResultsScreen : MonoBehaviour
         if (cleared && game.UnlockedNextWorld)
             badge = "NEW WORLD UNLOCKED:  " + MathWorld.All[game.WorldIndex + 1].name.ToUpper();
         else if (cleared && game.Stars == 3)
-            badge = "Badge  ·  REVERSE THINKER  ·  no ball bounced off";
+            badge = "Badge  ·  REVERSE THINKER  ·  every shot solved a brick";
         else if (cleared && game.BestStreak >= 5)
             badge = "Badge  ·  HOT CANNON  ·  five first-shot hits in a row";
         else if (!cleared)

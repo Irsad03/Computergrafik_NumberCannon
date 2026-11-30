@@ -131,6 +131,35 @@ public class AimLine : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// The brick a ball fired from "origin" along "direction" would touch
+    /// first (bouncing off the side walls on the way), or null. Draws nothing.
+    /// </summary>
+    public Brick FirstBrick(Vector3 origin, Vector3 direction)
+    {
+        origin.z = 0f;
+        direction.z = 0f;
+        direction.Normalize();
+
+        for (int bounce = 0; bounce <= maxBounces; bounce++)
+        {
+            if (!Physics.SphereCast(origin, PlayArea.BallRadius, direction, out RaycastHit hit, 30f, Mask, QueryTriggerInteraction.Ignore))
+                return null;
+
+            Brick brick = hit.collider.GetComponentInParent<Brick>();
+            if (brick != null)
+                return brick;
+
+            origin += direction * hit.distance;
+            direction = Vector3.Reflect(direction, hit.normal);
+            direction.z = 0f;
+            direction.Normalize();
+            origin += direction * 0.02f;
+        }
+
+        return null;
+    }
+
     public void Hide()
     {
         if (dots != null)

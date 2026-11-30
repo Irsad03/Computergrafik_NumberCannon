@@ -93,6 +93,32 @@ public class CannonController : MonoBehaviour
         }
     }
 
+    /// <summary>How far the cannon may roll to each side (x).</summary>
+    public float MoveLimit
+    {
+        get { return PlayArea.HalfWidth - halfWidth - 0.1f; }
+    }
+
+    /// <summary>
+    /// Where a ball would start and in which direction it would fly if the
+    /// cannon stood at "x" with the barrel tilted by "angle". Used to find
+    /// out which bricks can be hit at all.
+    /// </summary>
+    public void ShotFrom(float x, float angle, out Vector3 origin, out Vector3 direction)
+    {
+        Quaternion baseRotation = rig != null ? rig.transform.rotation : transform.rotation;
+        direction = baseRotation * Quaternion.Euler(0f, 0f, -angle) * Vector3.up;
+        direction.z = 0f;
+        direction.Normalize();
+
+        Vector3 pivot = rig != null ? rig.PivotPosition : transform.position;
+        pivot.x += x - transform.position.x;
+        pivot.y += PlayArea.PaddleY - transform.position.y;
+
+        origin = pivot + direction * (barrelLength + 0.2f);
+        origin.z = 0f;
+    }
+
     public float AimAngle
     {
         get { return rig != null ? rig.aimAngle : 0f; }
@@ -109,7 +135,7 @@ public class CannonController : MonoBehaviour
         GameState state = game != null ? game.State : GameState.Ready;
 
         // The cannon may not leave the play field.
-        float limit = PlayArea.HalfWidth - halfWidth - 0.1f;
+        float limit = MoveLimit;
 
         if (!inputEnabled || Time.timeScale == 0f)
         {

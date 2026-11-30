@@ -81,6 +81,11 @@ public class GameManager : MonoBehaviour
     public int WrongHits { get; private set; }
     public int TotalBricks { get; private set; }
 
+    /// <summary>Flights that solved at least one brick, no matter how often the ball bounced before.</summary>
+    public int ShotsOnTarget { get; private set; }
+    /// <summary>Flights that touched bricks but did not solve a single one.</summary>
+    public int ShotsMissed { get; private set; }
+
     // ---- result of this wall (valid after LevelComplete) ------------------
     public int Stars { get; private set; }
     public bool NewBest { get; private set; }
@@ -108,6 +113,8 @@ public class GameManager : MonoBehaviour
     float totalAimTime;
     float inputBlockedUntil;
     bool firstContactDone;
+    bool shotTouched;       // this flight touched a brick
+    bool shotSolved;        // this flight solved a brick
     bool powerUpArmed;
     int livesLost;
     int powerUpCounter;
@@ -138,8 +145,9 @@ public class GameManager : MonoBehaviour
         foreach (Brick brick in level.Bricks)
             wallTasks.Add(brick.Task.text);
 
-        CurrentNumber = PickNumber(-1);
-        NextNumber = PickNumber(CurrentNumber);
+        Dictionary<int, int> counts = ReachableCounts();
+        CurrentNumber = PickNumber(-1, counts);
+        NextNumber = PickNumber(CurrentNumber, counts);
 
         if (AudioManager.Instance != null)
         {
@@ -221,6 +229,8 @@ public class GameManager : MonoBehaviour
 
         Shots++;
         totalAimTime += aimTime;
+        shotTouched = false;
+        shotSolved = false;
 
         // Teacher log: which brick was aimed at first, and for how long.
         if (aimLine != null && aimLine.Target != null)
@@ -271,11 +281,23 @@ public class GameManager : MonoBehaviour
     /// <summary>Called by a brick when a cannonball touches it.</summary>
     public void OnBrickHit(Brick brick, BallController hitBall)
     {
-        if (State != GameState.Playing)
+        // Extra balls of the Scatter Shot may still be flying after the main
+        // ball was caught (state Ready). They still solve bricks then.
+        bool extraAfterCatch = hitBall.isExtra && State == GameState.Ready;
+        if (State != GameState.Playing && !extraAfterCatch)
             return;
 
         // THE rule of the game: the task must make the number on the ball.
         bool correct = brick.Task.result == hitBall.Number;
+
+        // For the stars: did this flight solve a brick at all? Bounces off
+        // wrong bricks on the way do not matter.
+        if (State == GameState.Playing)
+        {
+            shotTouched = true;
+            if (correct)
+                shotSolved = true;
+        }
 
         // "First shot": the first brick the main ball touches after firing.
         bool first = !hitBall.isExtra && !firstContactDone;
@@ -317,11 +339,15 @@ public class GameManager : MonoBehaviour
                 // on its way - otherwise flying through would be of little use.
                 if (!hitBall.isExtra && level.Remaining > 0)
                 {
-                    Dictionary<int, int> counts = level.ResultCounts();
-                    CurrentNumber = counts.ContainsKey(NextNumber) ? NextNumber : PickNumber(CurrentNumber);
-                    NextNumber = PickNumber(CurrentNumber);
+                    TakeNextNumber();
                     hitBall.SwitchNumber(CurrentNumber);
                 }
+            }
+            else if (level.Remaining > 0)
+            {
+                // The burst may have taken the last brick of a number that is
+                // waiting in the cannon or announced as NEXT.
+                ValidateNumbers();
             }
 
             if (AudioManager.Instance != null)
@@ -341,7 +367,7 @@ public class GameManager : MonoBehaviour
             if (first && Streak > 0 && Streak % powerUpEvery == 0 && level.Remaining > 0)
                 SpawnPowerUp(position);
 
-            if (level.Remaining == 0)
+            if (level.Remaining == 0 && State != GameState.LevelComplete)
                 StartCoroutine(WinLevel());
         }
         else
@@ -379,8 +405,16 @@ public class GameManager : MonoBehaviour
     {
         if (caught.isExtra)
         {
-            RemoveExtra(caught);
-            return;
+            // Scatter Shot: whichever ball is caught first counts as THE catch.
+            // It takes over the role of the main ball, the old main ball flies
+            // on as an extra ball.
+            if (State != GameState.Playing)
+            {
+                RemoveExtra(caught);
+                return;
+            }
+
+            PromoteToMain(caught);
         }
 
         if (State != GameState.Playing)
@@ -390,12 +424,11 @@ public class GameManager : MonoBehaviour
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("ball_catch", 0.7f);
 
+        EndShot();
         UsePowerUpShot();
 
         // Reload: the number that was announced as NEXT becomes the ball.
-        Dictionary<int, int> counts = level.ResultCounts();
-        CurrentNumber = counts.ContainsKey(NextNumber) ? NextNumber : PickNumber(-1);
-        NextNumber = PickNumber(CurrentNumber);
+        TakeNextNumber();
 
         EnterReady();
     }
@@ -413,6 +446,17 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Playing)
             return;
 
+        // Scatter Shot: while another ball is still flying, nothing is lost
+        // yet. That ball becomes the main ball and can still be caught.
+        BallController flying = FlyingExtra();
+        if (flying != null)
+        {
+            PromoteToMain(flying);
+            RemoveExtra(lost);
+            return;
+        }
+
+        EndShot();
         Lives--;
         livesLost++;
         Streak = 0;
@@ -424,9 +468,16 @@ public class GameManager : MonoBehaviour
         Shake(0.18f, 0.3f);
 
         if (Lives <= 0)
+        {
             StartCoroutine(LoseLevel());
+        }
         else
-            EnterReady();   // same number again, a little slower
+        {
+            // Same number again, a little slower - unless the lost ball had
+            // already solved the last brick with that number.
+            ValidateNumbers();
+            EnterReady();
+        }
     }
 
     void RemoveExtra(BallController extra)
@@ -434,6 +485,47 @@ public class GameManager : MonoBehaviour
         extraBalls.Remove(extra);
         if (extra != null)
             Destroy(extra.gameObject);
+    }
+
+    /// <summary>An extra ball that is still in the air, or null.</summary>
+    BallController FlyingExtra()
+    {
+        foreach (BallController extra in extraBalls)
+            if (extra != null && extra.Launched && extra.transform.position.y >= PlayArea.KillY)
+                return extra;
+
+        return null;
+    }
+
+    /// <summary>The extra ball becomes the main ball, the main ball becomes an extra one.</summary>
+    void PromoteToMain(BallController extra)
+    {
+        BallController old = ball;
+
+        extraBalls.Remove(extra);
+        extra.isExtra = false;
+        ball = extra;
+
+        if (old != null && old != extra)
+        {
+            old.isExtra = true;
+            extraBalls.Add(old);
+        }
+    }
+
+    /// <summary>The flight is over: count it for the stars if it touched a brick.</summary>
+    void EndShot()
+    {
+        if (shotTouched)
+        {
+            if (shotSolved)
+                ShotsOnTarget++;
+            else
+                ShotsMissed++;
+        }
+
+        shotTouched = false;
+        shotSolved = false;
     }
 
     void ClearExtras()
@@ -451,14 +543,88 @@ public class GameManager : MonoBehaviour
     //  NUMBERS
     // =====================================================================
 
+    /// <summary>Reload: the number announced as NEXT goes onto the ball, and a new NEXT is chosen.</summary>
+    void TakeNextNumber()
+    {
+        Dictionary<int, int> counts = ReachableCounts();
+        CurrentNumber = counts.ContainsKey(NextNumber) ? NextNumber : PickNumber(CurrentNumber, counts);
+        NextNumber = PickNumber(CurrentNumber, counts);
+    }
+
+    /// <summary>
+    /// Makes sure the loaded number and the NEXT number still belong to a
+    /// brick the cannon can hit. A ball waiting in the cannon gets the new
+    /// number at once.
+    /// </summary>
+    void ValidateNumbers()
+    {
+        Dictionary<int, int> counts = ReachableCounts();
+        if (counts.Count == 0)
+            return;
+
+        if (!counts.ContainsKey(CurrentNumber))
+        {
+            CurrentNumber = PickNumber(-1, counts);
+            if (State == GameState.Ready && ball != null)
+                ball.SwitchNumber(CurrentNumber);
+        }
+
+        if (!counts.ContainsKey(NextNumber) || (NextNumber == CurrentNumber && counts.Count > 1))
+            NextNumber = PickNumber(CurrentNumber, counts);
+    }
+
+    /// <summary>
+    /// How many bricks are left for every result - counting only bricks the
+    /// cannon can hit as the FIRST brick of a shot (straight or off a side
+    /// wall). A brick walled in by others is left out until it is free.
+    ///
+    /// It tries every cannon position and barrel angle with the same
+    /// SphereCast the aim line uses.
+    /// </summary>
+    Dictionary<int, int> ReachableCounts()
+    {
+        if (aimLine == null || cannon == null)
+            return level.ResultCounts();
+
+        // Bricks that were just built or destroyed must be known to the
+        // physics engine before casting.
+        Physics.SyncTransforms();
+
+        HashSet<Brick> reachable = new HashSet<Brick>();
+        float limit = cannon.MoveLimit;
+
+        for (float x = -limit; x <= limit + 0.001f; x += 0.5f)
+        {
+            for (float angle = -cannon.maxAimAngle; angle <= cannon.maxAimAngle + 0.001f; angle += 1.5f)
+            {
+                cannon.ShotFrom(x, angle, out Vector3 origin, out Vector3 direction);
+                Brick hit = aimLine.FirstBrick(origin, direction);
+                if (hit != null)
+                    reachable.Add(hit);
+            }
+        }
+
+        Dictionary<int, int> counts = new Dictionary<int, int>();
+        foreach (Brick brick in level.Bricks)
+        {
+            if (brick == null || !reachable.Contains(brick))
+                continue;
+
+            counts.TryGetValue(brick.Task.result, out int n);
+            counts[brick.Task.result] = n + 1;
+        }
+
+        // Never leave the child without a number.
+        return counts.Count > 0 ? counts : level.ResultCounts();
+    }
+
     /// <summary>
     /// Chooses the number for a cannonball. Only numbers that still fit a
     /// brick are possible, and numbers that fit two or more bricks are much
     /// more likely - so the child can usually choose its shot.
     /// </summary>
-    int PickNumber(int exclude)
+    int PickNumber(int exclude, Dictionary<int, int> counts)
     {
-        Dictionary<int, int> counts = level.ResultCounts();
         if (counts.Count == 0)
             return CurrentNumber;
 
@@ -614,19 +780,34 @@ public class GameManager : MonoBehaviour
         get { return ShotsWithContact > 0 ? (float)FirstShotHits / ShotsWithContact : 0f; }
     }
 
+    /// <summary>Share of the flights that solved a brick (used for the stars).</summary>
+    public float ShotAccuracy
+    {
+        get
+        {
+            int total = ShotsOnTarget + ShotsMissed;
+            return total > 0 ? (float)ShotsOnTarget / total : 1f;
+        }
+    }
+
     IEnumerator WinLevel()
     {
         State = GameState.LevelComplete;
         if (aimLine != null)
             aimLine.Hide();
 
-        // Stars: mastery, not minutes.
+        // The flight that solved the last brick counts too.
+        EndShot();
+
+        // Stars: mastery, not minutes. A flight counts as "on target" when it
+        // solved a brick - bouncing off other bricks on the way is allowed,
+        // so a brick at the back may be reached over the others.
         //   1  the wall is cleared
-        //   2  at least 80 % first-shot hits
-        //   3  no ball bounced off a wrong brick
+        //   2  at least 80 % of the flights solved a brick
+        //   3  no flight missed
         Stars = 1;
-        if (FirstShotAccuracy >= 0.8f) Stars = 2;
-        if (WrongHits == 0) Stars = 3;
+        if (ShotAccuracy >= 0.8f) Stars = 2;
+        if (ShotsMissed == 0) Stars = 3;
 
         bool nextWasLocked = WorldIndex + 1 < GameSession.WorldCount && !GameSession.IsUnlocked(WorldIndex + 1);
 
