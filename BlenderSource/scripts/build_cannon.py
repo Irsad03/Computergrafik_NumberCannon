@@ -1,5 +1,6 @@
 """
-Number Cannon - builds the cannon and the power-up crate from scratch.
+Number Cannon - builds the cannon from scratch.
+(The power-up crate moved to build_juice.py: it now has a lid and animations.)
 
     blender --background --python BlenderSource/scripts/build_cannon.py -- <project folder>
 
@@ -8,7 +9,6 @@ Writes
     BlenderSource/renders/Cannon_Preview.png         (beauty shot)
     BlenderSource/renders/Cannon_GameView.png        (flat front view, as seen in the game)
     Assets/_Project/Art/Models/Cannon.fbx            (with the Fire and Catch animation)
-    Assets/_Project/Art/Models/Crate.fbx
 
 Everything is modelled at game scale: 1 Blender unit = 1 Unity unit, the
 carriage is 2.2 wide, the origin is the middle of the carriage.
@@ -389,31 +389,6 @@ for name, f in (("Fire", 0), ("Fire_End", 24), ("Catch", 30), ("Catch_End", 48))
 scene.frame_set(0)
 
 # --------------------------------------------------------------------------
-# power-up crate (0.5 units), separate collection so it can be hidden
-# --------------------------------------------------------------------------
-bm = bmesh.new()
-s = 0.50
-add_box(bm, (s - 0.05, s - 0.05, s - 0.05), (0, 0, 0), WOOD, bevel=0.01)
-t = 0.07
-h = s / 2 - t / 2
-for a in (-h, h):
-    for b in (-h, h):
-        add_box(bm, (s, t, t), (0, a, b), WOOD, bevel=0.012)      # along X
-        add_box(bm, (t, s, t), (a, 0, b), WOOD, bevel=0.012)      # along Y
-        add_box(bm, (t, t, s), (a, b, 0), WOOD, bevel=0.012)      # along Z
-# iron corner caps
-c = 0.11
-for x in (-1, 1):
-    for y in (-1, 1):
-        for z in (-1, 1):
-            add_box(bm, (c, c, c), (x * (s / 2 - c / 2 + 0.006), y * (s / 2 - c / 2 + 0.006),
-                                    z * (s / 2 - c / 2 + 0.006)), BAND, bevel=0.012)
-# glowing emblem plate on the front and the back
-for y in (-1, 1):
-    add_cylinder(bm, 0.125, 0.02, (0, y * (s / 2 - 0.02), 0), GLOW, axis='Y', segments=28, bevel=0.006)
-crate = finish("Crate", bm, loc=(2.6, 0, -0.25), uv_size=(1.0, 0.5))
-
-# --------------------------------------------------------------------------
 # little studio so the file looks good when it is opened
 # --------------------------------------------------------------------------
 world = bpy.data.worlds.new("World_Night")
@@ -519,11 +494,6 @@ def export(objects, filename, anim):
 
 
 export([root, carriage, pivot, barrel, rings, muzzle] + wheels, "Cannon.fbx", True)
-
-crate_loc = crate.location.copy()
-crate.location = (0, 0, 0)
-export([crate], "Crate.fbx", False)
-crate.location = crate_loc
 
 tris = sum(len(p.vertices) - 2 for o in [carriage, barrel, rings] + wheels for p in o.data.polygons)
 print("CANNON TRIS", tris)

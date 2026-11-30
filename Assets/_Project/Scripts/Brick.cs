@@ -15,6 +15,8 @@ using UnityEngine;
 ///   "Wrong"    wobble + plaque flip   (Brick.fbx, scene 04)
 ///   "Destroy"  17 fragments, shockwave (BrickBurst.fbx, scene 03) - that one
 ///              is a separate prefab which replaces the brick.
+/// When a wall starts, every brick falls into place with the Blender clip
+/// "Drop" (BrickDrop.fbx, build_juice.py), see DropIn.
 /// </summary>
 public class Brick : MonoBehaviour
 {
@@ -28,6 +30,15 @@ public class Brick : MonoBehaviour
     [Header("Juice")]
     [Tooltip("The burst that replaces the brick when it is solved.")]
     public GameObject burstPrefab;
+
+    [Tooltip("Plays the Blender clip \"Drop\" on the Visual when the wall is built.")]
+    public BlenderMotion dropIn;
+
+    [Tooltip("Seconds from the start of the drop until the brick hits the ground (Blender frame 22 of 10 - 44).")]
+    public float landTime = 12f / 30f;
+
+    [Tooltip("Dust (Dust.prefab) that puffs out under the brick when it lands.")]
+    public GameObject landDustPrefab;
 
     /// <summary>The task written on this brick.</summary>
     public MathTask Task { get; private set; }
@@ -51,6 +62,30 @@ public class Brick : MonoBehaviour
             modelAnimation.playAutomatically = false;
 
         SetAimed(false);
+    }
+
+    /// <summary>The brick falls into its place after "delay" seconds (build-up of a new wall).</summary>
+    public void DropIn(float delay)
+    {
+        if (dropIn == null)
+            return;
+
+        dropIn.Play(delay);
+        Invoke(nameof(Landed), delay + landTime);
+    }
+
+    void Landed()
+    {
+        if (broken)
+            return;
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.Play("wall_bounce", 0.45f, 0.25f);
+
+        // Every landing shakes the fortress and kicks up dust.
+        Juice.Shake(0.12f, 0.15f);
+        Vector3 bottom = transform.position + Vector3.down * (PlayArea.BrickHeight * 0.5f) + Vector3.back * 0.3f;
+        JuiceEffect.Spawn(landDustPrefab, bottom, Quaternion.identity, 0.45f);
     }
 
     void OnCollisionEnter(Collision collision)

@@ -21,6 +21,7 @@ A Windows build is in `Build/Windows/NumberCannon.exe` after **Number Cannon →
 - **Mouse** or **Left / Right** aim while the ball is loaded, move while it flies
 - **Space** or **click** fire
 - **Esc** pause
+- **M** sound on / off (mute mode)
 - Menus: **Up / Down**, **Left / Right** to change a value, **Enter**
 
 ## Documentation

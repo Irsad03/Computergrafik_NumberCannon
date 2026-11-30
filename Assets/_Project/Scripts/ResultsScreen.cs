@@ -15,6 +15,11 @@ using UnityEngine.UI;
 ///     1  the wall is cleared
 ///     2  at least 80 % first-shot hits
 ///     3  no ball bounced off a wrong brick
+///
+/// An earned star pops in as a little film rendered in Blender
+/// (Resources/Juice/StarPop.png: 24 frames in a 6 x 4 grid, made by
+/// BlenderSource/scripts/build_juice.py): it spins in, overshoots, flashes
+/// light rays and twinkles. Without that picture the stars simply pop.
 /// </summary>
 public class ResultsScreen : MonoBehaviour
 {
@@ -28,10 +33,19 @@ public class ResultsScreen : MonoBehaviour
         "I just knew it"
     };
 
+    // the Blender star film
+    const string StarFilm = "Juice/StarPop";
+    const int FilmColumns = 6;
+    const int FilmRows = 4;
+    const int FilmFrames = FilmColumns * FilmRows;
+    const float FilmFps = 30f;
+    const float FilmSize = 2.23f;    // the Blender star fills less of its frame than the UI star sprite
+
     GameObject root;
     Transform panel;
     Text questionText;
     Image[] stars;
+    RawImage[] starFilms;
     MenuList menu;
     string hardTask = "";
     bool open;
@@ -75,11 +89,26 @@ public class ResultsScreen : MonoBehaviour
 
         // ---- stars -----------------------------------------------------------
         stars = new Image[3];
+        starFilms = new RawImage[3];
+        Texture2D film = Resources.Load<Texture2D>(StarFilm);
         for (int i = 0; i < 3; i++)
         {
+            float size = i == 1 ? 140f : 118f;
             stars[i] = UIKit.Icon(panel, "Star " + i, UIKit.StarSprite, centre, new Vector2((i - 1) * 150f, 228f),
-                i == 1 ? 140f : 118f, new Color(0.22f, 0.19f, 0.32f));
+                size, new Color(0.22f, 0.19f, 0.32f));
             stars[i].gameObject.SetActive(cleared);
+
+            if (film != null)
+            {
+                RectTransform rect = UIKit.Rect(stars[i].transform, "Blender Star", centre, centre, Vector2.zero,
+                    Vector2.one * size * FilmSize);
+                RawImage image = rect.gameObject.AddComponent<RawImage>();
+                image.texture = film;
+                image.raycastTarget = false;
+                image.enabled = false;
+                ShowFrame(image, 0);
+                starFilms[i] = image;
+            }
         }
 
         // ---- numbers ----------------------------------------------------------
@@ -213,10 +242,23 @@ public class ResultsScreen : MonoBehaviour
 
         for (int i = 0; i < earned && i < stars.Length; i++)
         {
-            stars[i].color = UIKit.Orange;
-
             if (AudioManager.Instance != null)
                 AudioManager.Instance.Play("star_pop", 0.7f, 0f);
+
+            // The Blender star takes the place of the grey one. The next star
+            // starts while this one is still settling.
+            if (starFilms != null && starFilms[i] != null)
+            {
+                stars[i].color = Color.clear;
+                StartCoroutine(PlayStarFilm(starFilms[i]));
+                StartCoroutine(PunchPanel(0.06f + 0.04f * i));
+                Juice.Flash(new Color(1f, 0.8f, 0.3f, 0.3f + 0.1f * i), 0.3f);
+                Juice.Shake(0.15f + 0.1f * i, 0.3f);
+                yield return new WaitForSecondsRealtime(0.38f);
+                continue;
+            }
+
+            stars[i].color = UIKit.Orange;
 
             // a quick "pop": bigger, then back to normal
             float t = 0f;
@@ -231,6 +273,52 @@ public class ResultsScreen : MonoBehaviour
             stars[i].rectTransform.localScale = Vector3.one;
             yield return new WaitForSecondsRealtime(0.12f);
         }
+    }
+
+    IEnumerator PlayStarFilm(RawImage image)
+    {
+        image.enabled = true;
+        float t = 0f;
+        int shown = 0;
+        ShowFrame(image, 0);
+
+        while (shown < FilmFrames - 1)
+        {
+            yield return null;
+            t += Time.unscaledDeltaTime;
+            int frame = Mathf.Min(FilmFrames - 1, Mathf.FloorToInt(t * FilmFps));
+            if (frame != shown)
+            {
+                shown = frame;
+                ShowFrame(image, frame);
+            }
+        }
+    }
+
+    /// <summary>The whole panel jumps a little when a star lands.</summary>
+    IEnumerator PunchPanel(float amount)
+    {
+        float t = 0f;
+        while (t < 1f && panel != null)
+        {
+            t += Time.unscaledDeltaTime / 0.3f;
+            float k = Mathf.Clamp01(t);
+            float s = 1f + amount * Mathf.Sin(k * Mathf.PI * 3f) * (1f - k);
+            panel.localScale = new Vector3(s, s, 1f);
+            yield return null;
+        }
+
+        if (panel != null)
+            panel.localScale = Vector3.one;
+    }
+
+    /// <summary>Shows one picture of the grid (frame 0 = top left, row by row).</summary>
+    static void ShowFrame(RawImage image, int frame)
+    {
+        int column = frame % FilmColumns;
+        int row = frame / FilmColumns;
+        image.uvRect = new Rect((float)column / FilmColumns, 1f - (float)(row + 1) / FilmRows,
+            1f / FilmColumns, 1f / FilmRows);
     }
 
     void Update()

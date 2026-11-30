@@ -360,8 +360,8 @@ public class TitleMenu : MonoBehaviour
 
         CameraShake shake = cam != null ? cam.GetComponent<CameraShake>() : null;
         if (shake != null)
-            shake.Shake(0.06f, 0.14f);
-        CameraRig.Kick(0.25f);
+            shake.Shake(0.22f, 0.25f);
+        CameraRig.Kick(0.7f);
 
         // The cannonball flies from the muzzle to the button, along the dotted arc.
         Vector3 from = cannon.MuzzlePosition;
@@ -398,7 +398,9 @@ public class TitleMenu : MonoBehaviour
             AudioManager.Instance.Play("menu_select", 0.6f);
         }
         if (shake != null)
-            shake.Shake(0.13f, 0.22f);
+            shake.Shake(0.5f, 0.45f);
+        Juice.Freeze(0.1f);
+        Juice.Flash(new Color(1f, 0.7f, 0.3f, 0.45f), 0.35f);
 
         // Let the chunks fly for a moment, then do what the button stands for.
         yield return new WaitForSeconds(actionDelay);

@@ -14,8 +14,13 @@ public enum PowerUpType
 /// shots in a row. The cannon has to catch it - every reward is tied to the
 /// math, never to speed.
 ///
-/// The crate is a Blender model (Crate.fbx). It has no collider: it simply
-/// checks every frame whether it has reached the cannon.
+/// The crate is a Blender model (Crate.fbx, BlenderSource/scripts/build_juice.py)
+/// with three clips: "Spawn" (pops out of the brick), "Hover" (bobs and rattles
+/// its lid while it falls, loops) and "Open" (caught: the lid flies off, light
+/// rays and sparks burst out, the crate vanishes).
+///
+/// It has no collider: it simply checks every frame whether it has reached
+/// the cannon.
 /// </summary>
 public class PowerUp : MonoBehaviour
 {
@@ -28,9 +33,16 @@ public class PowerUp : MonoBehaviour
     public Label3D label;
     public Renderer glowRenderer;
     public int glowSlot;
+    public Animation modelAnimation;
 
     float spin;
     Vector3 startRotation;
+    bool opened;
+    float openAge;
+    float openLength;
+    Vector3 offsetToCannon;
+    Vector3 labelStart;
+    Vector3 labelScale;
 
     public static string Title(PowerUpType t)
     {
@@ -96,15 +108,38 @@ public class PowerUp : MonoBehaviour
             block.SetColor("_EmissionColor", Tint(type) * 3f);
             glowRenderer.SetPropertyBlock(block, glowSlot);
         }
+
+        PlayClip("Spawn");      // "Hover" follows in Update
+        Juice.Shake(0.15f, 0.2f);
+    }
+
+    bool PlayClip(string clipName)
+    {
+        if (modelAnimation == null || modelAnimation.GetClip(clipName) == null)
+            return false;
+
+        modelAnimation.Stop();
+        modelAnimation.Play(clipName);
+        return true;
     }
 
     void Update()
     {
+        if (opened)
+        {
+            UpdateOpen();
+            return;
+        }
+
+        // After the spawn pop: the hover loop.
+        if (modelAnimation != null && !modelAnimation.isPlaying)
+            PlayClip("Hover");
+
         transform.position += Vector3.down * fallSpeed * Time.deltaTime;
 
         // A gentle rocking motion, so it reads as "something to catch".
         spin += Time.deltaTime;
-        transform.localEulerAngles = startRotation + new Vector3(0f, 0f, Mathf.Sin(spin * 3f) * 9f);
+        transform.localEulerAngles = startRotation + new Vector3(0f, 0f, Mathf.Sin(spin * 3f) * 16f);
 
         GameManager game = GameManager.Instance;
         if (game == null || game.cannon == null)
@@ -117,11 +152,57 @@ public class PowerUp : MonoBehaviour
         if (Mathf.Abs(p.x - cannon.x) < 1.3f && p.y < cannon.y + 1.0f && p.y > cannon.y - 0.5f)
         {
             game.CollectPowerUp(this);
-            Destroy(gameObject);
+            Open(cannon);
             return;
         }
 
         if (p.y < PlayArea.KillY)
             Destroy(gameObject);
+    }
+
+    /// <summary>Caught: the Blender clip "Open" plays, then the crate is removed.</summary>
+    void Open(Vector3 cannon)
+    {
+        if (!PlayClip("Open"))
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        opened = true;
+        openLength = modelAnimation.GetClip("Open").length;
+
+        Juice.Freeze(0.12f);
+        Juice.Shake(0.45f, 0.4f);
+        Color tint = Tint(type);
+        Juice.Flash(new Color(tint.r, tint.g, tint.b, 0.4f), 0.35f);
+        offsetToCannon = transform.position - cannon;
+
+        if (label != null)
+        {
+            labelStart = label.transform.localPosition;
+            labelScale = label.transform.localScale;
+        }
+
+        Destroy(gameObject, openLength + 0.05f);
+    }
+
+    void UpdateOpen()
+    {
+        openAge += Time.deltaTime;
+
+        // Stay on the cannon while it moves.
+        GameManager game = GameManager.Instance;
+        if (game != null && game.cannon != null)
+            transform.position = game.cannon.transform.position + offsetToCannon;
+
+        // The label rises out of the crate, grows a little and shrinks away.
+        if (label != null)
+        {
+            float t = Mathf.Clamp01(openAge / Mathf.Max(0.01f, openLength));
+            float size = t < 0.6f ? 1f + 1.6f * Mathf.Sin(t / 0.6f * Mathf.PI * 0.5f) : 2.6f * (1f - (t - 0.6f) / 0.4f);
+            label.transform.localPosition = labelStart + Vector3.up * (2.6f * Mathf.Sqrt(t));
+            label.transform.localScale = labelScale * Mathf.Max(0f, size);
+        }
     }
 }

@@ -57,6 +57,9 @@ public class GameManager : MonoBehaviour
     public GameObject ballPrefab;
     public GameObject powerUpPrefab;
 
+    [Tooltip("Blender dust and debris (Dust.prefab) where a cannonball hits the parapet.")]
+    public GameObject dustPrefab;
+
     // ---- state other scripts may read (only this script changes it) ------
     public GameState State { get; private set; }
     public bool Paused { get; private set; }
@@ -246,8 +249,9 @@ public class GameManager : MonoBehaviour
 
         // Recoil, muzzle flash and smoke come AFTER the decision.
         cannon.PlayFire();
-        Shake(0.07f, 0.14f);
-        CameraRig.Kick(0.3f);   // the camera is pushed back a little by the shot
+        Juice.Shake(0.24f, 0.25f);
+        Juice.Flash(new Color(1f, 0.55f, 0.15f, 0.14f), 0.12f);
+        CameraRig.Kick(0.9f);   // the camera is pushed back hard by the shot
 
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("cannon_fire", 0.9f);
@@ -328,7 +332,11 @@ public class GameManager : MonoBehaviour
             Vector3 position = brick.transform.position;
             level.Remove(brick);
             brick.Burst(power);
-            Shake(0.05f * power, 0.14f);
+
+            // Juice: the bigger the streak, the harder the hit lands.
+            Juice.Freeze(0.05f + 0.015f * Mathf.Clamp(Streak, 0, 5));
+            Juice.Shake(0.2f * power, 0.32f);
+            Juice.Flash(new Color(1f, 0.6f, 0.15f, 0.18f + 0.04f * Mathf.Clamp(Streak, 0, 5)), 0.2f);
 
             if (hitBall.isHot)
             {
@@ -438,6 +446,7 @@ public class GameManager : MonoBehaviour
     {
         if (lost.isExtra)
         {
+            SpawnDust(lost.transform.position);
             RemoveExtra(lost);
             return;
         }
@@ -451,11 +460,13 @@ public class GameManager : MonoBehaviour
         BallController flying = FlyingExtra();
         if (flying != null)
         {
+            SpawnDust(lost.transform.position);
             PromoteToMain(flying);
             RemoveExtra(lost);
             return;
         }
 
+        SpawnDust(lost.transform.position);
         EndShot();
         Lives--;
         livesLost++;
@@ -465,7 +476,9 @@ public class GameManager : MonoBehaviour
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("ball_lost", 0.8f);
 
-        Shake(0.18f, 0.3f);
+        Juice.Freeze(0.1f);
+        Juice.Shake(0.55f, 0.5f);
+        Juice.Flash(new Color(0.55f, 0.1f, 0.25f, 0.28f), 0.35f);
 
         if (Lives <= 0)
         {
@@ -478,6 +491,12 @@ public class GameManager : MonoBehaviour
             ValidateNumbers();
             EnterReady();
         }
+    }
+
+    /// <summary>Dust cloud and a few stones on the parapet (Blender clip "Dust").</summary>
+    void SpawnDust(Vector3 position)
+    {
+        JuiceEffect.Spawn(dustPrefab, new Vector3(position.x, PlayArea.FloorY, -0.25f), Quaternion.identity, 1f);
     }
 
     void RemoveExtra(BallController extra)
@@ -818,6 +837,11 @@ public class GameManager : MonoBehaviour
 
         RecordRun(true);
 
+        // Juice: the whole fortress shakes, the screen flashes white.
+        Juice.Freeze(0.18f);
+        Juice.Shake(0.7f, 0.8f);
+        Juice.Flash(new Color(1f, 0.95f, 0.8f, 0.6f), 0.6f);
+
         // Let the last burst play before anything else happens.
         yield return new WaitForSeconds(0.35f);
         ClearExtras();
@@ -909,16 +933,6 @@ public class GameManager : MonoBehaviour
         Banner = text;
         BannerColor = color;
         BannerUntil = Time.time + 2.4f;
-    }
-
-    void Shake(float strength, float duration)
-    {
-        if (Camera.main == null)
-            return;
-
-        CameraShake shake = Camera.main.GetComponent<CameraShake>();
-        if (shake != null)
-            shake.Shake(strength, duration);
     }
 
     public void SetPaused(bool paused)

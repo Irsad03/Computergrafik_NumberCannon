@@ -52,6 +52,12 @@ public static class InputCompat
         return k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame;
     }
 
+    /// <summary>True on the frame the M key goes down (sound on / off).</summary>
+    public static bool MutePressed()
+    {
+        return Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame;
+    }
+
     /// <summary>Escape: pause the game or go back in a menu.</summary>
     public static bool CancelPressed()
     {

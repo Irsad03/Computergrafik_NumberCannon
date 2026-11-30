@@ -34,6 +34,7 @@ public static class NumberCannonSetup
     const string ModelDir = ArtDir + "/Models";
     const string TextureDir = ArtDir + "/Textures";
     const string BackgroundDir = ArtDir + "/Backgrounds";
+    const string JuiceDir = Root + "/Resources/Juice";          // pictures rendered in Blender for the UI
     const string PrefabDir = Root + "/Prefabs";
     const string MaterialDir = Root + "/Materials";
     const string SettingsDir = Root + "/Settings";
@@ -45,6 +46,8 @@ public static class NumberCannonSetup
 
     static Dictionary<string, Material> M;      // all materials by name
     static Material[] brickMaterials;
+    static GameObject smokePrefab;              // Blender juice, used by BuildCannonVisual
+    static GameObject dustPrefab;
 
     struct Clip
     {
@@ -78,6 +81,10 @@ public static class NumberCannonSetup
 
         // Prefabs are built in an empty scene.
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        // Blender juice first: the cannon prefab needs the smoke.
+        smokePrefab = BuildEffectPrefab("Smoke", "Smoke.fbx", "Puff", 1.6f, 1.3f, new Color(4f, 1.5f, 0.3f), 0.35f);
+        dustPrefab = BuildEffectPrefab("Dust", "Dust.fbx", "Dust", 1.9f, 1.35f, Color.black, 0f);
 
         GameObject ballPrefab = BuildBallPrefab();
         GameObject titleBallPrefab = BuildTitleBallPrefab();
@@ -182,14 +189,19 @@ public static class NumberCannonSetup
 
     static void ConfigureTextures()
     {
-        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { TextureDir, BackgroundDir }))
+        List<string> folders = new List<string> { TextureDir, BackgroundDir };
+        if (AssetDatabase.IsValidFolder(JuiceDir))
+            folders.Add(JuiceDir);
+
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", folders.ToArray()))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
             if (ti == null)
                 continue;
 
-            bool background = path.StartsWith(BackgroundDir);
+            // backgrounds and the Blender UI films: sharp, transparent, no mipmaps
+            bool background = path.StartsWith(BackgroundDir) || path.StartsWith(JuiceDir);
 
             ti.sRGBTexture = true;
             ti.maxTextureSize = 2048;
@@ -215,9 +227,20 @@ public static class NumberCannonSetup
         ConfigureModel("Cannon.fbx",
             new Clip("Fire", 0, 24),
             new Clip("Catch", 30, 48));
-        ConfigureModel("Crate.fbx");
         ConfigureModel("MenuButton.fbx");
         ConfigureModel("Torch.fbx");
+
+        // game juice from BlenderSource/scripts/build_juice.py (frame 0 = rest pose)
+        ConfigureModel("Crate.fbx",
+            new Clip("Spawn", 10, 24),                            // pops out of the brick
+            new Clip("Hover", 30, 60, WrapMode.Loop),             // bobs, lid rattles
+            new Clip("Open", 70, 100, WrapMode.ClampForever));    // lid flies off, rays, sparks
+        ConfigureModel("BrickDrop.fbx",
+            new Clip("Drop", 10, 44));                            // falls from far above, pancakes, bounces
+        ConfigureModel("Smoke.fbx",
+            new Clip("Puff", 10, 40, WrapMode.ClampForever));     // smoke out of the muzzle
+        ConfigureModel("Dust.fbx",
+            new Clip("Dust", 10, 50, WrapMode.ClampForever));     // dust cloud + bouncing stones
     }
 
     static void ConfigureModel(string file, params Clip[] clips)
@@ -445,6 +468,12 @@ public static class NumberCannonSetup
         Lit("M_CannonBore", Lin(0.004f, 0.004f, 0.006f), null, 0.1f);
         Emissive(Lit("M_EmberRing", Lin(1f, 0.30f, 0.04f), null, 0.5f), new Color(1.6f, 0.53f, 0.08f));
         Emissive(Lit("M_CrateGlow", Lin(1f, 0.55f, 0.12f), null, 0.5f), new Color(3f, 1.35f, 0.25f));
+
+        // ---- juice: smoke, dust, debris (names match build_juice.py) -----------
+        // The smoke can glow for a moment (JuiceEffect), so it has the emission keyword.
+        Emissive(Lit("M_Smoke", Lin(0.62f, 0.60f, 0.74f), null, 0.05f), Color.black);
+        Lit("M_Dust", Lin(0.55f, 0.42f, 0.30f), null, 0.05f);
+        Lit("M_Debris", new Color(0.62f, 0.56f, 0.52f), Tex("Tex_Sandstone"), 0.1f);
 
         // ---- fortress frame around the play field ---------------------------------
         Color stoneTint = new Color(0.34f, 0.35f, 0.56f);
@@ -733,6 +762,7 @@ public static class NumberCannonSetup
         // muzzle flash: a short burst of sparks (placed by CannonRig when firing)
         GameObject flashGo = Child("Muzzle Flash", rigOwner.transform);
         rig.muzzleFlash = BuildSparks(flashGo, 22, 3f, 8f, 0.1f, 0.24f, 24f);
+        rig.smokePrefab = smokePrefab;    // Blender smoke puff, spawned by CannonRig.PlayFire
 
         return model;
     }
@@ -857,6 +887,23 @@ public static class NumberCannonSetup
 
         PlaqueLabels(Find(model, "B_Plaque"), out brick.frontLabel, out brick.backLabel);
 
+        // Build-up of a new wall: BrickDrop.fbx only holds an animated empty
+        // (Blender clip "Drop"). BlenderMotion copies its movement onto
+        // "Visual". The driver has the same turn and scale as "Visual", so
+        // Blender units match the brick.
+        GameObject dropDriver = Child("Drop Driver", root.transform);
+        dropDriver.transform.localRotation = Facing;
+        dropDriver.transform.localScale = Vector3.one * PlayArea.BrickScale;
+        GameObject dropModel = Model("BrickDrop.fbx", dropDriver.transform);
+
+        BlenderMotion drop = root.AddComponent<BlenderMotion>();
+        drop.driverAnimation = dropModel.GetComponent<Animation>();
+        drop.driver = Find(dropModel, "Brick_Drop");
+        drop.target = visual.transform;
+        drop.clipName = "Drop";
+        brick.dropIn = drop;
+        brick.landDustPrefab = dustPrefab;                      // dust puff under every landing brick
+
         // Outline for "this brick is aimed at": four glowing bars around the
         // brick, as deep as the brick. (A slab behind the brick only works
         // with a flat camera; the tilted 3D camera would look past it.)
@@ -950,20 +997,52 @@ public static class NumberCannonSetup
 
         GameObject visual = Child("Visual", root.transform);
         visual.transform.localRotation = Facing;
-        visual.transform.localScale = Vector3.one * 1.3f;   // the Blender crate is 0.5 units
+        visual.transform.localScale = Vector3.one * 1.9f;   // the Blender crate is 0.5 units: big on purpose
 
         GameObject model = Model("Crate.fbx", visual.transform);
         Remap(model);
+        powerUp.modelAnimation = model.GetComponent<Animation>();
 
-        Renderer renderer = model.GetComponentInChildren<Renderer>();
+        // the glowing emblems are on the body (the lid flies off when the crate opens)
+        Renderer renderer = Find(model, "Crate_Body").GetComponent<Renderer>();
+        if (renderer == null)
+            renderer = model.GetComponentInChildren<Renderer>();
         powerUp.glowRenderer = renderer;
         powerUp.glowSlot = Mathf.Max(0, System.Array.IndexOf(renderer.sharedMaterials, M["M_CrateGlow"]));
 
-        powerUp.label = Label(root.transform, "Label", "×3", 0.2f, Color.white,
-            root.transform.position + Vector3.back * 0.36f, Quaternion.identity, 1.6f, 0.52f);
+        powerUp.label = Label(root.transform, "Label", "×3", 0.3f, Color.white,
+            root.transform.position + Vector3.back * 0.52f, Quaternion.identity, 1.6f, 0.78f);
 
         NoShadows(root);
         return SavePrefab(root, "PowerUp");
+    }
+
+    /// <summary>
+    /// A Blender effect that plays one clip and removes itself (JuiceEffect).
+    /// "glow" makes the whole model glow for "glowTime" seconds at the start.
+    /// </summary>
+    static GameObject BuildEffectPrefab(string name, string file, string clip, float lifetime, float scale,
+        Color glow, float glowTime)
+    {
+        GameObject root = new GameObject(name);
+        JuiceEffect effect = root.AddComponent<JuiceEffect>();
+
+        GameObject visual = Child("Visual", root.transform);
+        visual.transform.localRotation = Facing;
+        visual.transform.localScale = Vector3.one * scale;
+
+        GameObject model = Model(file, visual.transform);
+        Remap(model);   // the Blender material names are the same as the project's
+
+        effect.modelAnimation = model.GetComponent<Animation>();
+        effect.clipName = clip;
+        effect.lifetime = lifetime;
+        effect.glowColor = glow;
+        effect.glowTime = glowTime;
+        effect.glowRenderers = glowTime > 0f ? model.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+
+        NoShadows(root);
+        return SavePrefab(root, name);
     }
 
     // =====================================================================
@@ -1237,6 +1316,7 @@ public static class NumberCannonSetup
         manager.aimLine = aim;
         manager.ballPrefab = ballPrefab;
         manager.powerUpPrefab = powerUpPrefab;
+        manager.dustPrefab = dustPrefab;
 
         EditorSceneManager.MarkSceneDirty(scene);
         Debug.Log("Scene saved: " + EditorSceneManager.SaveScene(scene, GameScene) + " -> " + GameScene);

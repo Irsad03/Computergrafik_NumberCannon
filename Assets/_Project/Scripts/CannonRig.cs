@@ -26,6 +26,9 @@ public class CannonRig : MonoBehaviour
     [Tooltip("Sparks and smoke at the muzzle when the cannon fires.")]
     public ParticleSystem muzzleFlash;
 
+    [Tooltip("Blender smoke puff (Smoke.prefab, clip \"Puff\") that shoots out of the muzzle.")]
+    public GameObject smokePrefab;
+
     [Header("Look")]
     [Tooltip("Colour of the rings when the cannon is cold.")]
     [ColorUsage(false, true)]
@@ -100,6 +103,12 @@ public class CannonRig : MonoBehaviour
             muzzleFlash.transform.rotation = Quaternion.LookRotation(AimDirection, Vector3.back);
             muzzleFlash.Play();
         }
+
+        // The puff points along the barrel and grows with the cannon (the title cannon is bigger).
+        // It sits a little behind the ball, so the ball stays visible in front of the smoke.
+        float scale = transform.lossyScale.x;
+        JuiceEffect.Spawn(smokePrefab, MuzzlePosition + Vector3.forward * (0.6f * scale),
+            Quaternion.FromToRotation(Vector3.up, AimDirection), scale);
     }
 
     public void PlayCatch()

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// Plays the sounds, the voice lines and the music of the game.
@@ -18,6 +19,10 @@ using UnityEngine;
 /// Use it from any script:
 ///     AudioManager.Instance.Play("brick_burst");
 ///     AudioManager.Instance.PlayVoice("voice_level_complete");
+///
+/// Mute mode: the M key (anywhere) or Settings > Sound switches all sound off
+/// and on. It is remembered (GameSession.Muted); while it is on, a small
+/// "SOUND OFF" badge stays in the top right corner.
 /// </summary>
 public class AudioManager : MonoBehaviour
 {
@@ -31,6 +36,10 @@ public class AudioManager : MonoBehaviour
     AudioSource voiceSource;
     AudioSource musicSource;
     int next;
+
+    Text badge;            // "SOUND OFF  (M)" while muted
+    Text toast;            // big "SOUND ON / OFF" right after pressing M
+    float toastAge = 99f;
 
     void Awake()
     {
@@ -46,7 +55,63 @@ public class AudioManager : MonoBehaviour
         musicSource = NewSource();
         musicSource.loop = true;
 
-        AudioListener.volume = GameSession.Volume;
+        GameSession.ApplyAudio();
+        BuildMuteUI();
+        RefreshMute();
+    }
+
+    // ---------------------------------------------------------------- mute mode
+
+    /// <summary>Switches the mute mode and shows it on screen.</summary>
+    public void ToggleMute()
+    {
+        GameSession.Muted = !GameSession.Muted;
+        RefreshMute();
+
+        toast.text = GameSession.Muted ? "SOUND OFF" : "SOUND ON";
+        toastAge = 0f;
+    }
+
+    /// <summary>Updates the badge (also called by the settings).</summary>
+    public void RefreshMute()
+    {
+        GameSession.ApplyAudio();
+        if (badge != null)
+            badge.gameObject.SetActive(GameSession.Muted);
+    }
+
+    void BuildMuteUI()
+    {
+        Canvas canvas = UIKit.CreateCanvas("Mute Canvas", 45, transform);
+        badge = UIKit.Label(canvas.transform, "Mute Badge", "SOUND OFF  (M)", 24, UIKit.Orange, TextAnchor.UpperRight,
+            new Vector2(1f, 1f), new Vector2(-48f, -118f), new Vector2(360f, 34f));
+        toast = UIKit.Label(canvas.transform, "Mute Toast", "", 90, UIKit.Cream, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(1200f, 120f));
+        toast.gameObject.SetActive(false);
+    }
+
+    void Update()
+    {
+        if (InputCompat.MutePressed())
+            ToggleMute();
+
+        // the toast pops up big, stays a moment and fades
+        if (toast != null)
+        {
+            toastAge += Time.unscaledDeltaTime;
+            bool visible = toastAge < 1.1f;
+            if (toast.gameObject.activeSelf != visible)
+                toast.gameObject.SetActive(visible);
+
+            if (visible)
+            {
+                float pop = toastAge < 0.12f ? Mathf.Lerp(1.6f, 1f, toastAge / 0.12f) : 1f;
+                toast.rectTransform.localScale = Vector3.one * pop;
+                Color c = toast.color;
+                c.a = toastAge < 0.7f ? 1f : 1f - (toastAge - 0.7f) / 0.4f;
+                toast.color = c;
+            }
+        }
     }
 
     AudioSource NewSource()

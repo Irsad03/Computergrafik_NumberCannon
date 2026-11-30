@@ -27,7 +27,11 @@ public class PauseMenu : MonoBehaviour
         }
 
         if (open)
+        {
             menu.Update();
+            if (open && menu != null)
+                menu.items[1].label.text = SoundText();   // also right after the M key
+        }
     }
 
     void Open()
@@ -41,15 +45,33 @@ public class PauseMenu : MonoBehaviour
         UIKit.Veil(root.transform, new Color(0.02f, 0.01f, 0.06f, 0.72f));
 
         Vector2 centre = new Vector2(0.5f, 0.5f);
-        Transform panel = UIKit.Box(root.transform, "Panel", centre, centre, Vector2.zero, new Vector2(760f, 520f), UIKit.Night).transform;
+        Transform panel = UIKit.Box(root.transform, "Panel", centre, centre, Vector2.zero, new Vector2(760f, 610f), UIKit.Night).transform;
 
-        UIKit.Label(panel, "Title", "PAUSED", 60, UIKit.Orange, TextAnchor.MiddleCenter, centre, new Vector2(0f, 180f), new Vector2(700f, 80f));
+        UIKit.Label(panel, "Title", "PAUSED", 60, UIKit.Orange, TextAnchor.MiddleCenter, centre, new Vector2(0f, 220f), new Vector2(700f, 80f));
 
         menu = new MenuList();
-        menu.Add(panel, "Resume", new Vector2(0f, 60f), new Vector2(560f, 72f), Close, 38);
-        menu.Add(panel, "Restart this wall", new Vector2(0f, -30f), new Vector2(560f, 72f), game.RestartGame, 38);
-        menu.Add(panel, "World map", new Vector2(0f, -120f), new Vector2(560f, 72f), game.ToWorldMap, 38);
+        menu.Add(panel, "Resume", new Vector2(0f, 100f), new Vector2(560f, 72f), Close, 38);
+        MenuList.Item sound = menu.Add(panel, SoundText(), new Vector2(0f, 10f), new Vector2(560f, 72f), ToggleSound, 38);
+        sound.onAdjust = step => ToggleSound();
+        menu.Add(panel, "Restart this wall", new Vector2(0f, -80f), new Vector2(560f, 72f), game.RestartGame, 38);
+        menu.Add(panel, "World map", new Vector2(0f, -170f), new Vector2(560f, 72f), game.ToWorldMap, 38);
         menu.Open(0);
+    }
+
+    static string SoundText()
+    {
+        return GameSession.Muted ? "Sound:  Off  (M)" : "Sound:  On  (M)";
+    }
+
+    void ToggleSound()
+    {
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.ToggleMute();
+        else
+            GameSession.Muted = !GameSession.Muted;
+
+        if (menu != null)
+            menu.items[1].label.text = SoundText();
     }
 
     void Close()

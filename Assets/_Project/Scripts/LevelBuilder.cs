@@ -31,6 +31,13 @@ public class LevelBuilder : MonoBehaviour
     public int[] rows = { 2, 2, 3, 3, 3 };
     public int[] columns = { 4, 5, 4, 5, 6 };
 
+    [Header("Build-up (Blender clip \"Drop\")")]
+    [Tooltip("Seconds between two rows. The bottom row falls first.")]
+    public float dropRowDelay = 0.3f;
+
+    [Tooltip("Seconds between two bricks of a row, from left to right.")]
+    public float dropColumnDelay = 0.075f;
+
     /// <summary>Every brick that is still standing.</summary>
     public readonly List<Brick> Bricks = new List<Brick>();
 
@@ -86,6 +93,9 @@ public class LevelBuilder : MonoBehaviour
                 Brick brick = go.GetComponent<Brick>();
                 brick.Setup(task, material);
                 Bricks.Add(brick);
+
+                // The wall builds itself like masonry: bottom row first, left to right.
+                brick.DropIn((rowCount - 1 - row) * dropRowDelay + column * dropColumnDelay);
             }
         }
     }

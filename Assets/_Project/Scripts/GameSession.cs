@@ -48,15 +48,33 @@ public static class GameSession
         }
     }
 
-    /// <summary>Master volume, 0 .. 1.</summary>
+    /// <summary>Master volume, 0 .. 1. Muting keeps this value.</summary>
     public static float Volume
     {
         get { return PlayerPrefs.GetFloat("nc_volume", 0.8f); }
         set
         {
             PlayerPrefs.SetFloat("nc_volume", Mathf.Clamp01(value));
-            AudioListener.volume = Mathf.Clamp01(value);
+            ApplyAudio();
         }
+    }
+
+    /// <summary>Mute mode: no sound at all (effects, voice, music). Key M or Settings.</summary>
+    public static bool Muted
+    {
+        get { return PlayerPrefs.GetInt("nc_muted", 0) == 1; }
+        set
+        {
+            PlayerPrefs.SetInt("nc_muted", value ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplyAudio();
+        }
+    }
+
+    /// <summary>Hands volume and mute to Unity's single listener.</summary>
+    public static void ApplyAudio()
+    {
+        AudioListener.volume = Muted ? 0f : Mathf.Clamp01(Volume);
     }
 
     /// <summary>Teacher option: every world can be played without collecting stars.</summary>

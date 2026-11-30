@@ -31,6 +31,7 @@ Rewards are tied to the math, never to speed:
 - **Mouse or Left / Right** — aim (while the ball is loaded), move (while the ball flies)
 - **Space or click** — fire
 - **Esc** — pause
+- **M** — sound on / off (mute mode)
 - **Menus** — Up / Down, Left / Right to change a value, Enter. On the title screen the cannon aims at the selected button; Enter or a click fires at it, the stone button explodes (the brick destruction from Blender) and then its action happens. The button is back when you return to the title.
 
 ---
@@ -87,7 +88,7 @@ Game
 - **`BallController.cs`** — the cannonball: number, constant speed, squash and stretch from Blender.
 - **`Brick.cs`** — a task brick: correct → `Burst`, wrong → `WrongHit`.
 - **`BrickBurst.cs`** — the destruction (Blender clip + flash light, glowing cracks, shockwave fade).
-- **`PowerUp.cs`** — the falling crate and the four power-up types.
+- **`PowerUp.cs`** — the falling crate and the four power-up types. Plays the crate clips Spawn, Hover and Open.
 - **`AimLine.cs`** — dotted trajectory and the outline on the aimed brick.
 
 ### Screens
@@ -98,6 +99,9 @@ Game
 ### Other
 - **`AudioManager.cs`** — sounds by file name, see `AUDIO_ELEVENLABS.md`.
 - **`CameraRig.cs`**, **`CameraFit.cs`**, **`CameraShake.cs`**, **`BackdropLayers.cs`** — camera and background, see section 5.
+- **`JuiceEffect.cs`** — a Blender effect that plays once and removes itself: smoke at the muzzle (`CannonRig.PlayFire`), dust and debris when a ball is lost (`GameManager.OnBallLost`).
+- **`Juice.cs`** — screen shake, freeze frames (hit stop) and screen flashes in one place: `Juice.Shake`, `Juice.Freeze`, `Juice.Flash`.
+- **`BlenderMotion.cs`** — copies the movement of an animated Blender empty onto another object. Used for the build-up: every brick of a new wall falls into place (`LevelBuilder` → `Brick.DropIn`).
 - **`AutoTest.cs`** — demo mode: `NumberCannon.exe -autotest <folder>` plays by itself and saves screenshots. It resets the saved progress first.
 
 ### How the pieces talk
@@ -130,7 +134,11 @@ Everything visible comes from Blender. Source files and export scripts are in `B
 | `Models/Brick.fbx` — clip Wrong | scene 04, wobble and plaque flip | Irsad |
 | `Models/BrickBurst.fbx` — clip Destroy | scene 03, 17 fragments, shockwave, fact | Irsad |
 | `Models/MenuButton.fbx`, `Torch.fbx` | scenes 08 / 07 | Irsad |
-| `Models/Cannon.fbx` — clips Fire, Catch; `Crate.fbx` | `NumberCannon_Cannon.blend` | new for the game |
+| `Models/Cannon.fbx` — clips Fire, Catch | `NumberCannon_Cannon.blend` | new for the game |
+| `Models/Crate.fbx` — clips Spawn, Hover, Open | `NumberCannon_Juice.blend` (`build_juice.py`), lid flies off, light rays, sparks | new for the game |
+| `Models/BrickDrop.fbx` — clip Drop | same file, an empty that falls, squashes and settles; `BlenderMotion` puts it on every brick | new for the game |
+| `Models/Smoke.fbx` — clip Puff; `Dust.fbx` — clip Dust | same file, smoke balls out of the muzzle; dust cloud and bouncing stones on the parapet | new for the game |
+| `Resources/Juice/StarPop.png` | same file, 24 rendered frames (6 × 4) of the results star: spins in, light rays, twinkles | new for the game |
 | Title screen | layout and buttons by Irsad, cannon idea and tagline from Ali's title design | Ali / Irsad |
 
 World → texture: Sandstone Gate = Sandstone, Brick Keep = Esma's brick wall, Division Docks = Dock wood + Esma's wood planks,
@@ -142,10 +150,34 @@ Big Gun Bay = Esma's field stone, Term Tower = Basalt with ember veins.
 blender --background BlenderSource/NumberCannon_All_Assets.blend --python BlenderSource/scripts/export_assets.py -- Assets/_Project/Art
 blender --background BlenderSource/NC_Brick_Textures_Esma.blend  --python BlenderSource/scripts/bake_esma_textures.py -- Assets/_Project/Art
 blender --background --python BlenderSource/scripts/build_cannon.py -- .
+blender --background --python BlenderSource/scripts/build_juice.py -- .
 blender --background BlenderSource/NumberCannon_All_Assets.blend --python BlenderSource/scripts/render_layers.py -- Assets/_Project/Art/Backgrounds
 ```
 
 Then in Unity: **Number Cannon → Rebuild Scenes and Prefabs**. Clip frame ranges are the Blender frame numbers, see `ConfigureModels()` in `NumberCannonSetup.cs`.
+
+### Game juice (`build_juice.py` + `Juice.cs`) — exaggerated on purpose
+
+| Moment | Blender clip (frames) | In Unity |
+|---|---|---|
+| A new wall starts | `BrickDrop` Drop (10–44): pops in tiny 9 units ABOVE the screen, spins, falls faster and faster, stretches like rubber, pancakes on frame 22, jumps up, second impact, wobbles out | bottom row first, left to right (`LevelBuilder.dropRowDelay` 0.3 s, `dropColumnDelay` 0.075 s); every landing: thud, camera shake, dust puff |
+| Cannon fires | `Smoke` Puff (10–40): 14 smoke balls jet out of the muzzle, a ring of 6 blows out sideways | glows orange for 0.35 s, heavy shake, camera kick, orange flash; behind the ball so the ball stays visible |
+| Correct brick | (existing burst) | freeze frame (longer with the streak), big shake, orange flash |
+| Ball lost | `Dust` Dust (10–50): dust cloud 4.5 units wide, a dust column shoots up, 12 stones bounce twice | freeze frame, heavy shake, dark flash |
+| Crate drops | `Crate` Spawn (10–24): full spin with big overshoot, then Hover (30–60, loop): bobs, sways, lid rattles | crate 1.9 × as big as before, rocks ±16° |
+| Crate caught | `Crate` Open (70–100): hard squash, lid rockets 3.5 units up spinning, 12 light rays, 12 sparks | freeze frame, shake, flash in the power-up colour, label grows to 2.6 × and rises |
+| Wall cleared | — | long freeze frame, the whole fortress shakes, white flash |
+| Stars | star film (`StarPop.png`, 24 frames at 30 fps): spins in, 14 light rays, 8 twinkles | per star: flash, shake, the results panel jumps |
+
+`Juice.Intensity` (in `Juice.cs`) scales all shakes and flashes at once: 1 = as designed, 0.5 = half, 0 = off.
+A wrong brick stays soft on purpose (wobble only): a wrong answer must never feel like a punishment.
+
+### Mute mode
+
+**M** switches all sound off and on, anywhere in the game. Also in Settings → Sound and in the pause menu.
+It is remembered (`GameSession.Muted`); while it is on, "SOUND OFF (M)" stays in the top right corner.
+
+Frame 0 of every juice clip is the rest pose; that is what Unity shows when no clip is playing.
 
 The `Visual` rule of the template still holds: colliders and scripts are on the prefab root, the Blender model is the child `Visual`.
 Models face the camera through a 180° turn of `Visual`, because Blender's front (−Y) points away from the Unity camera after the FBX import.
@@ -186,6 +218,6 @@ From a terminal (Unity must be closed): `powershell -File Tools\unity.ps1 Number
 
 ## 7. Use of AI
 
-The Unity scripts, the setup script, the Blender export scripts, the cannon and crate model and the placeholder sounds were created with
+The Unity scripts, the setup script, the Blender export scripts, the cannon and crate model, the juice effects (`build_juice.py`) and the placeholder sounds were created with
 Claude (AI) from the team's concept and Blender assets. Sound effects and voice lines are generated with ElevenLabs from the prompts in
 `AUDIO_ELEVENLABS.md`. Adjust this section so it matches what your team actually did before you hand the project in.
