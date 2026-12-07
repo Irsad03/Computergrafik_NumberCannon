@@ -32,6 +32,9 @@ public class CannonController : MonoBehaviour
     [Tooltip("How far the barrel can tilt away from straight up, in degrees.")]
     public float maxAimAngle = 68f;
 
+    [Tooltip("How far the cannon is kicked back by a shot (springs back by itself).")]
+    public float recoilDistance = 0.35f;
+
     [Header("Scene references")]
     [Tooltip("The moving parts of the cannon model (child 'Visual').")]
     public CannonRig rig;
@@ -228,8 +231,11 @@ public class CannonController : MonoBehaviour
     /// <summary>Recoil, muzzle flash and the Blender "Fire" animation.</summary>
     public void PlayFire()
     {
-        if (rig != null)
-            rig.PlayFire();
+        if (rig == null)
+            return;
+
+        rig.PlayFire();
+        rig.Recoil(recoilDistance);
     }
 
     public void PlayCatch()

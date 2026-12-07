@@ -27,8 +27,6 @@ public class TitleMenu : MonoBehaviour
     public CannonRig cannon;
     [Tooltip("The three button objects, top to bottom: Play, Settings, Quit.")]
     public Transform[] buttons;
-    public Transform selectorLeft;
-    public Transform selectorRight;
     [Tooltip("A cannonball without physics (only the look).")]
     public GameObject ballPrefab;
     public Material dotMaterial;
@@ -63,7 +61,6 @@ public class TitleMenu : MonoBehaviour
     Camera cam;
     int index;
     bool busy;      // true while a shot is on its way
-    float bob;
     int blockedUntilFrame = -1;
 
     void Awake()
@@ -147,10 +144,8 @@ public class TitleMenu : MonoBehaviour
     {
         bool main = !PanelOpen;
 
-        // The 3D menu rests while a panel is open.
-        // ... and the arrows step aside while a shot is on its way.
-        selectorLeft.gameObject.SetActive(main && !busy);
-        selectorRight.gameObject.SetActive(main && !busy);
+        // The 3D menu rests while a panel is open,
+        // and the dotted line steps aside while a shot is on its way.
         foreach (Transform dot in dots)
             dot.gameObject.SetActive(main && !busy);
 
@@ -197,7 +192,6 @@ public class TitleMenu : MonoBehaviour
         if (camRig != null)
             camRig.offset = new Vector2(0f, buttons[index].position.y * cameraFollow);
 
-        PlaceSelectors();
         PlaceDots();
     }
 
@@ -301,16 +295,6 @@ public class TitleMenu : MonoBehaviour
         }
 
         return -1;
-    }
-
-    void PlaceSelectors()
-    {
-        bob += Time.deltaTime;
-        float offset = 2.2f + Mathf.Sin(bob * 3f) * 0.06f;
-        Vector3 centre = buttons[index].position;
-
-        selectorLeft.position = new Vector3(centre.x - offset, centre.y, centre.z - 0.2f);
-        selectorRight.position = new Vector3(centre.x + offset, centre.y, centre.z - 0.2f);
     }
 
     void PlaceDots()

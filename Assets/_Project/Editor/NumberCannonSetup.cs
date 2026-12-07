@@ -492,7 +492,6 @@ public static class NumberCannonSetup
 
         // ---- title screen -----------------------------------------------------------
         Lit("M_ButtonStone", new Color(1f, 0.96f, 0.9f), Tex("Tex_Sandstone"), 0.15f);
-        Unlit("M_Selector", new Color(1.6f, 0.58f, 0.07f));
 
         // ---- 3D text (in Resources, so the shader is always part of the build) ------
         Material text = Asset("M_Text3D", "NumberCannon/Text3D", Root + "/Resources/Materials");
@@ -664,7 +663,7 @@ public static class NumberCannonSetup
     //  PREFABS
     // =====================================================================
 
-    static GameObject BuildBallVisual(GameObject root, float radius, out GameObject model)
+    static GameObject BuildBallVisual(GameObject root, float radius, bool withNumber, out GameObject model)
     {
         // "Visual" is the contact point of the squash (see BallController.AlignSquash):
         // at rest it sits on the left side of the ball.
@@ -676,10 +675,13 @@ public static class NumberCannonSetup
         model.transform.localScale = Vector3.one * (radius * 2f);
         Remap(model, "M_CannonIron", "M_BallIron");
 
-        // The number glows on the ball, slightly in front of it.
-        Transform unrotate = Find(model, "Ball_Unrotate");
-        Label(unrotate, "Number", "56", radius * 0.95f, NumberOrange,
-            root.transform.position + Vector3.back * (radius + 0.3f), Quaternion.identity, 2.4f, radius * 1.65f);
+        // The number glows on the ball, slightly in front of it (only the game ball carries one).
+        if (withNumber)
+        {
+            Transform unrotate = Find(model, "Ball_Unrotate");
+            Label(unrotate, "Number", "56", radius * 0.95f, NumberOrange,
+                root.transform.position + Vector3.back * (radius + 0.3f), Quaternion.identity, 2.4f, radius * 1.65f);
+        }
 
         return visual;
     }
@@ -719,7 +721,7 @@ public static class NumberCannonSetup
             new[] { new GradientAlphaKey(0.7f, 0f), new GradientAlphaKey(0f, 1f) });
         trail.colorGradient = gradient;
 
-        GameObject visual = BuildBallVisual(root, PlayArea.BallRadius, out GameObject model);
+        GameObject visual = BuildBallVisual(root, PlayArea.BallRadius, true, out GameObject model);
 
         ball.visual = visual.transform;
         ball.squashNode = Find(model, "Ball_Squash");
@@ -736,7 +738,7 @@ public static class NumberCannonSetup
     static GameObject BuildTitleBallPrefab()
     {
         GameObject root = new GameObject("TitleBall");
-        BuildBallVisual(root, 0.36f, out GameObject model);
+        BuildBallVisual(root, 0.36f, false, out GameObject model);
         return SavePrefab(root, "TitleBall");
     }
 
@@ -1377,26 +1379,11 @@ public static class NumberCannonSetup
             buttons[i] = button.transform;
         }
 
-        // ---------- selection arrows (two glowing triangles) ----------
-        Mesh triangle = new Mesh { name = "SelectorTriangle" };
-        triangle.vertices = new[] { new Vector3(-0.2f, 0.26f, 0f), new Vector3(0.24f, 0f, 0f), new Vector3(-0.2f, -0.26f, 0f) };
-        triangle.triangles = new[] { 0, 1, 2 };
-        triangle.RecalculateNormals();
-        triangle.RecalculateBounds();
-        string meshPath = ModelDir + "/SelectorTriangle.asset";
-        AssetDatabase.DeleteAsset(meshPath);
-        AssetDatabase.CreateAsset(triangle, meshPath);
-
-        Transform left = Selector("Selector Left", triangle, 0f);
-        Transform right = Selector("Selector Right", triangle, 180f);
-
         // ---------- menu logic ----------
         GameObject menuGO = new GameObject("Title Menu");
         TitleMenu menu = menuGO.AddComponent<TitleMenu>();
         menu.cannon = rig;
         menu.buttons = buttons;
-        menu.selectorLeft = left;
-        menu.selectorRight = right;
         menu.ballPrefab = titleBallPrefab;
         menu.dotMaterial = M["M_AimDot"];
         menu.burstPrefab = burstPrefab;            // a shot button explodes like a solved brick
@@ -1404,18 +1391,6 @@ public static class NumberCannonSetup
 
         EditorSceneManager.MarkSceneDirty(scene);
         Debug.Log("Scene saved: " + EditorSceneManager.SaveScene(scene, TitleScene) + " -> " + TitleScene);
-    }
-
-    static Transform Selector(string name, Mesh mesh, float zRotation)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.rotation = Quaternion.Euler(0f, 0f, zRotation);
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        MeshRenderer mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = M["M_Selector"];
-        mr.shadowCastingMode = ShadowCastingMode.Off;
-        mr.receiveShadows = false;
-        return go.transform;
     }
 
     // =====================================================================

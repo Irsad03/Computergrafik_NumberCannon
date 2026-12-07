@@ -60,6 +60,14 @@ public class GameManager : MonoBehaviour
     [Tooltip("Blender dust and debris (Dust.prefab) where a cannonball hits the parapet.")]
     public GameObject dustPrefab;
 
+    [Header("Shot juice")]
+    [Tooltip("Size of the blast (smoke, fireball, sparks, light) of a normal shot.")]
+    public float blastPower = 1.3f;
+    [Tooltip("Extra blast per streak step (x1 .. x5): a good run makes every shot bigger.")]
+    public float blastPerStreak = 0.15f;
+    [Tooltip("Extra blast for a Hot Shot.")]
+    public float hotShotBlast = 0.4f;
+
     // ---- state other scripts may read (only this script changes it) ------
     public GameState State { get; private set; }
     public bool Paused { get; private set; }
@@ -118,6 +126,8 @@ public class GameManager : MonoBehaviour
     bool firstContactDone;
     bool shotTouched;       // this flight touched a brick
     bool shotSolved;        // this flight solved a brick
+    ShotCinematics cinematics;
+    MuzzleBlast blast;
     bool powerUpArmed;
     int livesLost;
     int powerUpCounter;
@@ -138,10 +148,20 @@ public class GameManager : MonoBehaviour
         Score = 0;
         Lives = startingLives;
         State = GameState.Ready;
+
+        cinematics = gameObject.AddComponent<ShotCinematics>();
     }
 
     void Start()
     {
+        if (cannon.rig != null)
+        {
+            blast = MuzzleBlast.On(cannon.rig);
+            blast.smokeDepth = new Vector2(0.4f, 1.2f);   // behind the ball, so it can still be caught
+            if (aimLine != null)
+                blast.fireMaterial = aimLine.dotMaterial;
+        }
+
         level.Build(World, LevelIndex);
         TotalBricks = level.Remaining;
 
@@ -248,18 +268,39 @@ public class GameManager : MonoBehaviour
         ball.Launch(direction);
 
         // Recoil, muzzle flash and smoke come AFTER the decision.
-        cannon.PlayFire();
-        Juice.Shake(0.24f, 0.25f);
-        Juice.Flash(new Color(1f, 0.55f, 0.15f, 0.14f), 0.12f);
-        CameraRig.Kick(0.9f);   // the camera is pushed back hard by the shot
-
-        if (AudioManager.Instance != null)
-            AudioManager.Instance.Play("cannon_fire", 0.9f);
+        PlayShotJuice();
 
         if (HasPowerUp && ActivePowerUp == PowerUpType.ScatterShot)
         {
             SpawnExtraBall(Quaternion.Euler(0f, 0f, 16f) * direction);
             SpawnExtraBall(Quaternion.Euler(0f, 0f, -16f) * direction);
+        }
+    }
+
+    /// <summary>
+    /// The blast of a shot. It grows with the streak and with a Hot Shot, so
+    /// a good run of correct answers is something the player can feel.
+    /// </summary>
+    void PlayShotJuice()
+    {
+        int streak = Mathf.Clamp(Streak, 0, 5);
+        float power = blastPower + blastPerStreak * streak + (ball.isHot ? hotShotBlast : 0f);
+
+        cannon.PlayFire();                 // Blender fire animation, sparks, recoil
+        if (blast != null)
+            blast.Fire(power);             // fireball, smoke cloud, ground dust, flash light
+
+        Juice.Freeze(0.06f);               // hit stop: the shot "lands"
+        Juice.Shake(0.55f + 0.05f * streak, 0.5f);
+        Juice.Flash(new Color(1f, 0.6f, 0.2f, 0.25f), 0.16f);
+        CameraRig.Kick(1.8f);              // the camera is pushed back hard by the shot
+        cinematics.Punch(0.7f + 0.06f * streak);   // colour fringes, lens warp, exposure flash
+
+        if (AudioManager.Instance != null)
+        {
+            // Two layers: the shot and a deep boom under it.
+            AudioManager.Instance.Play("cannon_fire", 0.9f);
+            AudioManager.Instance.Play("cannon_fire", 0.6f, 0f, 0.55f);
         }
     }
 

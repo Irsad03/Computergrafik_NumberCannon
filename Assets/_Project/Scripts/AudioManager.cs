@@ -143,9 +143,10 @@ public class AudioManager : MonoBehaviour
 
     /// <summary>
     /// Plays a short sound effect. "pitchRange" makes every hit sound a
-    /// little different, which stops it from feeling mechanical.
+    /// little different, which stops it from feeling mechanical. "pitch" below 1
+    /// makes a clip deeper - layered under the normal one it adds weight.
     /// </summary>
-    public void Play(string id, float volume = 1f, float pitchRange = 0.06f)
+    public void Play(string id, float volume = 1f, float pitchRange = 0.06f, float pitch = 1f)
     {
         AudioClip clip = Find(id);
         if (clip == null)
@@ -154,7 +155,7 @@ public class AudioManager : MonoBehaviour
         AudioSource source = sfxSources[next];
         next = (next + 1) % sfxSources.Length;
 
-        source.pitch = 1f + Random.Range(-pitchRange, pitchRange);
+        source.pitch = pitch + Random.Range(-pitchRange, pitchRange);
         source.PlayOneShot(clip, volume);
     }
 
