@@ -450,7 +450,7 @@ public class GameManager : MonoBehaviour
             brick.WrongHit();
 
             if (AudioManager.Instance != null)
-                AudioManager.Instance.Play("brick_wrong", 0.6f);
+                AudioManager.Instance.PlayVariant("brick_wrong_" + World.sound, 2, "brick_wrong", 0.6f, 0.05f);
 
             if (!hitBall.isExtra)
             {

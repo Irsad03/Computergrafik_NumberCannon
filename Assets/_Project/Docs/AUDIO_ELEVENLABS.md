@@ -97,13 +97,15 @@ The concept rule is "calm while you aim", so keep the game music quiet and even.
 | `brick_burst_wood_1`, `_2` | wooden planks splintering | correct brick, world 3 |
 | `brick_burst_fieldstone_1`, `_2` | heavy field stone breaking | correct brick, world 4 |
 | `brick_burst_basalt_1`, `_2` | volcanic rock shattering with a hiss | correct brick, world 5 |
+| `brick_wrong_<world>_1`, `_2` | the ball bounces off the brick, which stays whole (same materials as above: sandstone, brick, wood, fieldstone, basalt) | wrong brick |
 | `brick_land` | stone block thudding down | each brick of the level-intro drop |
 | `ball_whoosh` | cannonball flying off | every shot, with `cannon_fire` |
 | `hot_fire` | fiery roar | shot during a streak of 3+ or a Hot Shot |
 | `streak_ignite` | cannon igniting | the moment the streak reaches 3 |
 | `crate_open` | treasure crate bursting open | power-up caught |
 
-Which brick sound a world uses is `MathWorld.sound`. The game picks one of the two variants at random and never plays the same one twice in a row
+Which brick sound a world uses is `MathWorld.sound` (for both the burst and the wrong hit). Each world has its own clear character:
+sandstone soft and trickling, brick bright and rattly, wood splintering and hollow, field stone deep and heavy, basalt glassy with a lava hiss. The game picks one of the two variants at random and never plays the same one twice in a row
 (`AudioManager.PlayVariant`). If a world's file is missing it falls back to `brick_burst`.
 
 All files were trimmed (no silence at the start, so they hit exactly on the frame) and peak-normalized to −1 dB with ffmpeg.
@@ -113,7 +115,7 @@ The voice lines use the ElevenLabs voice **Riley** (model `eleven_v4`).
 
 - **Fire** (`cannon_fire`, `ball_whoosh`, `hot_fire`) → `GameManager.Fire()` / `PlayShotJuice()`, `TitleMenu.FireAt()`
 - **Correct brick** (`brick_burst_<world>_1/2`, `streak_up`, `streak_ignite`, `voice_correct_*`, `voice_streak`) → `GameManager.OnBrickHit()`
-- **Wrong brick** (`brick_wrong`, `voice_wrong_*`) → `GameManager.OnBrickHit()`
+- **Wrong brick** (`brick_wrong_<world>_1/2`, falls back to `brick_wrong`; `voice_wrong_*`) → `GameManager.OnBrickHit()`
 - **Catch / lost** (`ball_catch`, `ball_lost`) → `GameManager.OnBallCaught()` / `OnBallLost()`
 - **Wall** (`wall_bounce`) → `BallController.OnCollisionEnter()`
 - **Power-ups** (`powerup_drop`, `powerup_collect`, `voice_powerup_*`) → `GameManager.SpawnPowerUp()` / `CollectPowerUp()`
