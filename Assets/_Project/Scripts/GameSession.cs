@@ -71,6 +71,18 @@ public static class GameSession
         }
     }
 
+    /// <summary>Background music on or off (the sound effects stay). Settings > Music.</summary>
+    public static bool MusicOn
+    {
+        get { return PlayerPrefs.GetInt("nc_music", 1) == 1; }
+        set
+        {
+            PlayerPrefs.SetInt("nc_music", value ? 1 : 0);
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.RefreshMusic();
+        }
+    }
+
     /// <summary>Hands volume and mute to Unity's single listener.</summary>
     public static void ApplyAudio()
     {

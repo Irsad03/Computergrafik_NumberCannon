@@ -80,7 +80,10 @@ public class Brick : MonoBehaviour
             return;
 
         if (AudioManager.Instance != null)
-            AudioManager.Instance.Play("wall_bounce", 0.45f, 0.25f);
+        {
+            AudioManager audio = AudioManager.Instance;
+            audio.Play(audio.Has("brick_land") ? "brick_land" : "wall_bounce", 0.4f, 0.15f);
+        }
 
         // Every landing shakes the fortress and kicks up dust.
         Juice.Shake(0.12f, 0.15f);

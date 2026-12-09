@@ -93,7 +93,8 @@ public class CameraRig : MonoBehaviour
     /// <summary>A short push backwards (cannon recoil). 0.3 is a good value.</summary>
     public static void Kick(float amount)
     {
-        if (Instance != null)
+        amount *= Juice.Capped(1.25f);   // Settings > Effects
+        if (Instance != null && amount > 0f)
             Instance.kick = Mathf.Max(Instance.kick, amount);
     }
 

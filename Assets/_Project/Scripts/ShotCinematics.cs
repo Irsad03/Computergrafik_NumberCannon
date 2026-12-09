@@ -21,7 +21,8 @@ using UnityEngine.UI;
 /// SlowMotion: time stops for a moment, then runs slowly and speeds up
 /// again - the "bullet time" after the impact.
 ///
-/// Everything respects Juice.Intensity (0 = off).
+/// Everything respects the effects level (Juice): punches get weaker at
+/// "Light", cinema bars and slow motion only run from "Normal" up.
 /// </summary>
 public class ShotCinematics : MonoBehaviour
 {
@@ -107,7 +108,7 @@ public class ShotCinematics : MonoBehaviour
     /// <summary>A hit: 1 = a cannon blast. Strong punches are never cut off by weak ones.</summary>
     public void Punch(float strength)
     {
-        punch = Mathf.Max(punch, strength * Juice.Intensity);
+        punch = Mathf.Max(punch, strength * Juice.Capped(1.25f));
     }
 
     /// <summary>
@@ -116,7 +117,7 @@ public class ShotCinematics : MonoBehaviour
     /// </summary>
     public void SlowMotion(float hold, float scale, float recover)
     {
-        if (Juice.Intensity <= 0f)
+        if (!Juice.CinemaOn)
             return;
 
         if (slowMotion != null)
@@ -158,7 +159,8 @@ public class ShotCinematics : MonoBehaviour
     {
         float dt = Time.unscaledDeltaTime;
 
-        tension = Mathf.MoveTowards(tension, tensionTarget * Juice.Intensity, dt / Mathf.Max(0.01f, tensionTime));
+        float tensionGoal = Juice.CinemaOn ? tensionTarget * Juice.Capped(1f) : 0f;   // never above 1 (smoothstep)
+        tension = Mathf.MoveTowards(tension, tensionGoal, dt / Mathf.Max(0.01f, tensionTime));
         punch = punch < 0.001f ? 0f : punch * Mathf.Exp(-punchDecay * dt);
 
         float t = tension * tension * (3f - 2f * tension);   // smoothstep: soft start and end

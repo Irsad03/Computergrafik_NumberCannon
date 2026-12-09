@@ -468,6 +468,11 @@ public static class NumberCannonSetup
         Lit("M_CannonBore", Lin(0.004f, 0.004f, 0.006f), null, 0.1f);
         Emissive(Lit("M_EmberRing", Lin(1f, 0.30f, 0.04f), null, 0.5f), new Color(1.6f, 0.53f, 0.08f));
         Emissive(Lit("M_CrateGlow", Lin(1f, 0.55f, 0.12f), null, 0.5f), new Color(3f, 1.35f, 0.25f));
+        // streak runes (CannonRig drives their glow) and the power-up attachments
+        Emissive(Lit("M_CannonRune", Lin(0.10f, 0.045f, 0.02f), null, 0.4f, 0.3f), Color.black);
+        Lit("M_CannonRope", Lin(0.42f, 0.30f, 0.17f), null, 0.05f);
+        Emissive(Lit("M_FrostIce", Lin(0.55f, 0.85f, 1f), null, 0.85f), new Color(0.35f, 0.9f, 1.6f));
+        Emissive(Lit("M_AimLens", Lin(0.35f, 1f, 0.45f), null, 0.9f), new Color(0.5f, 2.2f, 0.7f));
 
         // ---- juice: smoke, dust, debris (names match build_juice.py) -----------
         // The smoke can glow for a moment (JuiceEffect), so it has the emission keyword.

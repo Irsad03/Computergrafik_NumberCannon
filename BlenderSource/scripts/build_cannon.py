@@ -21,6 +21,15 @@ Hierarchy (the names are used by the Unity scripts, do not rename):
       Barrel_Pivot        rotate this around Y to aim
         Barrel            iron barrel                             (animated: recoil)
           Barrel_Rings    glowing ember rings (heat up with the streak)
+          Barrel_Runes    math runes (+ - x : =), the heat vent slits and the
+                          ember on the fuse: dark when cold, glow with the streak
+          Fuse            a short fuse on the front, sparks at a streak
+            Fuse_Tip      empty at the end of the fuse (spark emitter)
+          Heat_Vent       empty in front of the vent slits (flame emitter)
+          Attach_Scatter  power-up attachments, hidden until the power-up is
+          Attach_Slow     active (Unity shows one at a time; the order is the
+          Attach_Aim      order of PowerUpType: Scatter Shot, Slow Rebound,
+          Attach_Hot      Aim Line, Hot Shot)
         Muzzle            empty at the muzzle, the ball sits here
 
 Timeline (30 fps):  Fire = frames 0-24,  Catch = frames 30-48
@@ -70,6 +79,14 @@ M_EMBER = principled("M_EmberRing", (1.0, 0.30, 0.04), rough=0.4,
                      emission=(1.0, 0.25, 0.02), strength=4.0)
 M_GLOW = principled("M_CrateGlow", (1.0, 0.55, 0.12), rough=0.4,
                     emission=(1.0, 0.45, 0.08), strength=3.0)
+# streak juice + power-up attachments (Unity drives the rune glow)
+M_RUNE = principled("M_CannonRune", (0.10, 0.045, 0.02), metallic=0.3, rough=0.5,
+                    emission=(1.0, 0.42, 0.06), strength=3.0)
+M_ROPE = principled("M_CannonRope", (0.42, 0.30, 0.17), rough=0.9)
+M_FROST = principled("M_FrostIce", (0.55, 0.85, 1.0), rough=0.15,
+                     emission=(0.25, 0.6, 1.0), strength=2.5)
+M_LENS = principled("M_AimLens", (0.35, 1.0, 0.45), rough=0.1,
+                    emission=(0.3, 1.0, 0.4), strength=3.0)
 
 M_WOOD = principled("M_CannonWood", (0.45, 0.27, 0.13), rough=0.75)
 wood_png = os.path.join(ART, "Textures", "Tex_DockWood.png")
@@ -81,8 +98,8 @@ if os.path.exists(wood_png):
     tex.image = img
     nt.links.new(tex.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
 
-MATS = [M_IRON, M_WOOD, M_BAND, M_BRASS, M_BORE, M_EMBER, M_GLOW]
-IRON, WOOD, BAND, BRASS, BORE, EMBER, GLOW = range(7)
+MATS = [M_IRON, M_WOOD, M_BAND, M_BRASS, M_BORE, M_EMBER, M_GLOW, M_RUNE, M_ROPE, M_FROST, M_LENS]
+IRON, WOOD, BAND, BRASS, BORE, EMBER, GLOW, RUNE, ROPE, FROST, LENS = range(11)
 
 
 # --------------------------------------------------------------------------
@@ -343,6 +360,175 @@ muzzle = empty("Muzzle", parent=pivot, loc=(0, 0, L), size=0.12)
 
 
 # --------------------------------------------------------------------------
+# streak juice: math runes, heat vents, fuse
+# --------------------------------------------------------------------------
+def barrel_radius(z):
+    """Outer radius of the barrel at height z (piecewise linear through the profile)."""
+    pts = [(h, r) for (r, h) in profile[:20]]
+    pts.sort()
+    for (h0, r0), (h1, r1) in zip(pts, pts[1:]):
+        if h0 <= z <= h1:
+            k = 0.0 if h1 == h0 else (z - h0) / (h1 - h0)
+            return r0 + (r1 - r0) * k
+    return pts[-1][1]
+
+
+def on_surface(phi, z, out=0.0):
+    """Point on the barrel surface. phi = degrees around the barrel, 0 = the front (towards the camera)."""
+    r = barrel_radius(z) + out
+    a = radians(phi)
+    return Vector((r * sin(a), -r * cos(a), z)), Matrix.Rotation(a, 4, 'Z')
+
+
+def add_tube(bm, a, b, radius, mat, segments=12):
+    """A cylinder from point a to point b."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    verts = add_cylinder(bm, radius, d.length, (0, 0, 0), mat, axis='Z', segments=segments)
+    m = Matrix.Translation((a + b) / 2) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=m, verts=verts)
+    return verts
+
+
+def add_box_at(bm, size, matrix, mat, bevel=0.004):
+    """A box at the origin, then moved and turned by "matrix"."""
+    verts = add_box(bm, size, (0, 0, 0), mat, bevel=bevel)
+    bmesh.ops.transform(bm, matrix=matrix, verts=verts)
+    return verts
+
+
+def glyph_bars(kind):
+    """The bars of a math rune in the surface plane: (width, height, x, z, angle)."""
+    w, t = 0.078, 0.017
+    if kind == "+":
+        return [(w, t, 0, 0, 0), (t, w, 0, 0, 0)]
+    if kind == "x":
+        return [(w, t, 0, 0, 45), (w, t, 0, 0, -45)]
+    if kind == "=":
+        return [(w, t, 0, 0.019, 0), (w, t, 0, -0.019, 0)]
+    if kind == ":":
+        return [(w, t, 0, 0, 0), (t * 1.3, t * 1.3, 0, 0.03, 0), (t * 1.3, t * 1.3, 0, -0.03, 0)]
+    return []
+
+
+bm = bmesh.new()
+# a column of math runes on the front of the chase
+for kind, z in (("x", 0.39), ("+", 0.475), (":", 0.56), ("=", 0.645)):
+    centre, turn = on_surface(0, z, -0.004)
+    for (w, h, x, dz, ang) in glyph_bars(kind):
+        add_box_at(bm, (w, 0.024, h),
+                   Matrix.Translation(centre + turn.to_3x3() @ Vector((x, 0, dz)))
+                   @ turn @ Matrix.Rotation(radians(ang), 4, 'Y'), RUNE)
+# glowing bars inside the heat vent slits (front left of the first reinforce)
+VENT_PHI = -32
+for z in (0.14, 0.185, 0.23):
+    centre, turn = on_surface(VENT_PHI, z, 0.012)
+    add_box_at(bm, (0.072, 0.022, 0.011), Matrix.Translation(centre) @ turn, RUNE, bevel=0.003)
+# vent frames (dark iron); they live in the rune object with the band material
+for z in (0.14, 0.185, 0.23):
+    centre, turn = on_surface(VENT_PHI, z, 0.0)
+    add_box_at(bm, (0.095, 0.03, 0.032), Matrix.Translation(centre) @ turn, BAND, bevel=0.006)
+vent_pos, vent_turn = on_surface(VENT_PHI, 0.185, 0.05)
+
+# fuse: a short rope out of a brass socket (front right), curling upwards
+FUSE_PHI = 32
+base, turn = on_surface(FUSE_PHI, 0.22, 0.0)
+normal = turn.to_3x3() @ Vector((0, -1, 0))
+side = turn.to_3x3() @ Vector((1, 0, 0))
+up = Vector((0, 0, 1))
+fuse_pts = [base,
+            base + normal * 0.05 + up * 0.01,
+            base + normal * 0.09 + up * 0.04 + side * 0.012,
+            base + normal * 0.11 + up * 0.09 + side * 0.01,
+            base + normal * 0.105 + up * 0.135 - side * 0.006]
+runes_bm = bm
+
+bm_fuse = bmesh.new()
+add_cylinder(bm_fuse, 0.034, 0.03, (0, 0, 0), BRASS, axis='Y', segments=16, bevel=0.008)
+bmesh.ops.transform(bm_fuse, matrix=Matrix.Translation(base + normal * 0.005) @ turn, verts=list(bm_fuse.verts))
+for a, b in zip(fuse_pts, fuse_pts[1:]):
+    # a little longer than the gap, so the joints of the rope stay closed
+    d = (b - a).normalized() * 0.008
+    add_tube(bm_fuse, a - d, b + d, 0.017, ROPE, segments=10)
+fuse_obj_bm = bm_fuse
+
+# ember on the fuse tip
+tip = fuse_pts[-1]
+ember_verts = add_cylinder(runes_bm, 0.024, 0.03, (0, 0, 0), RUNE, axis='Z', segments=12, bevel=0.01)
+bmesh.ops.translate(runes_bm, vec=tip, verts=ember_verts)
+runes = finish("Barrel_Runes", runes_bm, parent=barrel)
+fuse = finish("Fuse", fuse_obj_bm, parent=barrel)
+fuse_tip = empty("Fuse_Tip", parent=fuse, loc=tuple(tip + (tip - fuse_pts[-2]).normalized() * 0.02), size=0.04)
+heat_vent = empty("Heat_Vent", parent=barrel, loc=tuple(vent_pos), size=0.05)
+
+
+# --------------------------------------------------------------------------
+# power-up attachments (all hidden in Unity until their power-up is active)
+# --------------------------------------------------------------------------
+# Scatter Shot: a brass collar with two extra barrels fanned out to the sides
+bm = bmesh.new()
+add_ring(bm, 0.345, 0.035, 0.05, L - 0.09, BRASS, segments=48)
+add_ring(bm, 0.300, 0.03, 0.03, L - 0.30, BRASS, segments=48)
+for sx in (-1, 1):
+    a = Vector((sx * 0.40, 0, L - 0.36))
+    b = Vector((sx * 0.50, 0, L + 0.02))
+    add_tube(bm, a, b, 0.075, IRON, segments=20)
+    add_tube(bm, b - (b - a).normalized() * 0.03, b + (b - a).normalized() * 0.015, 0.088, BRASS, segments=20)
+    add_tube(bm, b + (b - a).normalized() * 0.010, b + (b - a).normalized() * 0.0105, 0.055, BORE, segments=20)
+    add_tube(bm, a + (b - a) * 0.22, a + (b - a) * 0.30, 0.083, EMBER, segments=20)
+    # brackets to the collars
+    for z0 in (L - 0.30, L - 0.09):
+        k = (z0 - a.z) / (b.z - a.z)
+        p = a + (b - a) * k
+        add_box(bm, (abs(p.x) - 0.25, 0.06, 0.05), (sx * (abs(p.x) + 0.25) / 2, 0, z0), BAND, bevel=0.01)
+attach_scatter = finish("Attach_Scatter", bm, parent=barrel)
+
+# Slow Rebound: a crown of ice crystals around the muzzle
+bm = bmesh.new()
+add_ring(bm, 0.335, 0.045, 0.045, L - 0.06, FROST, segments=48)
+for i in range(10):
+    ang = i * 2 * pi / 10 + 0.15
+    length = 0.16 if i % 2 == 0 else 0.11
+    spike = [(0.04, 0.0), (0.028, length * 0.6), (0.0, length)]
+    direction = Vector((cos(ang), sin(ang), 0.55)).normalized()
+    m = (Matrix.Translation(Vector((0.36 * cos(ang), 0.36 * sin(ang), L - 0.06)))
+         @ direction.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+    add_lathe(bm, [(0.0, -0.01)] + spike, FROST, segments=6, matrix=m)
+attach_slow = finish("Attach_Slow", bm, parent=barrel)
+
+# Aim Line: a brass spyglass on the right side with a green glowing lens
+bm = bmesh.new()
+SX = 0.42
+add_tube(bm, (SX, 0, 0.30), (SX, 0, 0.78), 0.05, BRASS, segments=20)
+add_tube(bm, (SX, 0, 0.66), (SX, 0, 0.80), 0.062, BRASS, segments=20)
+add_tube(bm, (SX, 0, 0.36), (SX, 0, 0.42), 0.058, BAND, segments=20)
+add_tube(bm, (SX, 0, 0.80), (SX, 0, 0.806), 0.052, LENS, segments=20)
+add_tube(bm, (SX, 0, 0.27), (SX, 0, 0.30), 0.03, LENS, segments=16)
+for z0 in (0.40, 0.66):
+    add_box(bm, (SX - barrel_radius(z0) + 0.02, 0.05, 0.045),
+            ((SX + barrel_radius(z0)) / 2, 0, z0), BAND, bevel=0.01)
+attach_aim = finish("Attach_Aim", bm, parent=barrel)
+
+# Hot Shot: a glowing heating coil wound around the chase
+bm = bmesh.new()
+turns, z_start, z_end, steps = 3.0, 0.34, 0.70, 72
+coil = []
+for i in range(steps + 1):
+    k = i / steps
+    z = z_start + (z_end - z_start) * k
+    ang = 2 * pi * turns * k + pi * 0.5   # starts at the side, never covers a rune completely
+    r = barrel_radius(z) + 0.022
+    coil.append(Vector((r * cos(ang), r * sin(ang), z)))
+for a, b in zip(coil, coil[1:]):
+    add_tube(bm, a, b + (b - a) * 0.15, 0.021, EMBER, segments=8)
+add_ring(bm, barrel_radius(z_start) - 0.005, 0.03, 0.025, z_start - 0.02, BAND, segments=40)
+add_ring(bm, barrel_radius(z_end) - 0.005, 0.03, 0.025, z_end + 0.02, BAND, segments=40)
+attach_hot = finish("Attach_Hot", bm, parent=barrel)
+
+attachments = [attach_scatter, attach_slow, attach_aim, attach_hot]
+
+
+# --------------------------------------------------------------------------
 # animation: Fire (0-24) and Catch (30-48)
 # --------------------------------------------------------------------------
 def key(obj, frame, loc=None, scale=None):
@@ -461,15 +647,27 @@ print("SAVED", blend_path)
 pivot.rotation_euler = (0, radians(32), 0)
 scene.frame_set(0)
 scene.camera = cam_beauty
+for a in attachments:
+    a.hide_render = True
 scene.render.filepath = os.path.join(SRC, "renders", "Cannon_Preview.png")
 bpy.ops.render.render(write_still=True)
 print("RENDERED", scene.render.filepath)
+
+# one beauty shot per power-up attachment
+for a in attachments:
+    a.hide_render = False
+    scene.render.filepath = os.path.join(SRC, "renders", "Cannon_" + a.name + ".png")
+    bpy.ops.render.render(write_still=True)
+    print("RENDERED", scene.render.filepath)
+    a.hide_render = True
 
 scene.camera = cam_game
 scene.render.filepath = os.path.join(SRC, "renders", "Cannon_GameView.png")
 bpy.ops.render.render(write_still=True)
 print("RENDERED", scene.render.filepath)
 pivot.rotation_euler = (0, 0, 0)
+for a in attachments:
+    a.hide_render = False
 
 # --------------------------------------------------------------------------
 # FBX export
@@ -493,8 +691,9 @@ def export(objects, filename, anim):
     print("EXPORTED", path)
 
 
-export([root, carriage, pivot, barrel, rings, muzzle] + wheels, "Cannon.fbx", True)
+export([root, carriage, pivot, barrel, rings, muzzle, runes, fuse, fuse_tip, heat_vent] + attachments + wheels,
+       "Cannon.fbx", True)
 
-tris = sum(len(p.vertices) - 2 for o in [carriage, barrel, rings] + wheels for p in o.data.polygons)
+tris = sum(len(p.vertices) - 2 for o in [carriage, barrel, rings, runes, fuse] + attachments + wheels for p in o.data.polygons)
 print("CANNON TRIS", tris)
 print("BUILD DONE")

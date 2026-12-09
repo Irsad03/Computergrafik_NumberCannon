@@ -75,23 +75,44 @@ The wrong-answer lines are deliberately kind: a wrong brick is information, not 
 
 ---
 
-## 3. Music (optional, ElevenLabs → Music)
+## 3. Music (ElevenLabs → Music)
 
-Both are loops and are played quietly. Leave them out and the game simply has no music.
+Both are loops and are played quietly. Leave them out and the game simply has no music. Students can switch music off in **Settings → Music**.
 
 | File name | Length | Prompt |
 |---|---|---|
-| `music_menu` | 60 s, loop | Calm medieval fantasy menu theme at dusk, lute and soft strings, a little mysterious and warm, slow tempo, instrumental, seamless loop |
-| `music_game` | 90 s, loop | Light, steady medieval fantasy background music for a children's puzzle game, plucked lute and soft hand drum, calm and focused, not distracting, instrumental, seamless loop |
+| `music_menu` | 45 s, loop | Instrumental only, no vocals. Calm, inviting medieval fantasy title menu theme at dusk for a children's game. Lute and soft strings with a light harp, a little mysterious and warm, slow tempo around 80 bpm, gentle and adventurous, even dynamics, loopable |
+| `music_game` | 60 s, loop | Instrumental only, no vocals. Light, steady medieval fantasy background music for a children's math puzzle game in a castle at dusk. Plucked lute, soft hand drum, gentle recorder melody, warm and focused, calm but positive, not distracting, constant tempo around 95 bpm, even dynamics with no big build-ups, loopable |
 
 The concept rule is "calm while you aim", so keep the game music quiet and even.
 
 ---
 
+## 3b. Extra sounds for game juice (all generated, in `Resources/Audio/`)
+
+| File name | What it is | Played by |
+|---|---|---|
+| `brick_burst_sandstone_1`, `_2` | soft sandstone crumbling | correct brick, world 1 |
+| `brick_burst_brick_1`, `_2` | clay bricks cracking and tumbling | correct brick, world 2 |
+| `brick_burst_wood_1`, `_2` | wooden planks splintering | correct brick, world 3 |
+| `brick_burst_fieldstone_1`, `_2` | heavy field stone breaking | correct brick, world 4 |
+| `brick_burst_basalt_1`, `_2` | volcanic rock shattering with a hiss | correct brick, world 5 |
+| `brick_land` | stone block thudding down | each brick of the level-intro drop |
+| `ball_whoosh` | cannonball flying off | every shot, with `cannon_fire` |
+| `hot_fire` | fiery roar | shot during a streak of 3+ or a Hot Shot |
+| `streak_ignite` | cannon igniting | the moment the streak reaches 3 |
+| `crate_open` | treasure crate bursting open | power-up caught |
+
+Which brick sound a world uses is `MathWorld.sound`. The game picks one of the two variants at random and never plays the same one twice in a row
+(`AudioManager.PlayVariant`). If a world's file is missing it falls back to `brick_burst`.
+
+All files were trimmed (no silence at the start, so they hit exactly on the frame) and peak-normalized to −1 dB with ffmpeg.
+The voice lines use the ElevenLabs voice **Riley** (model `eleven_v4`).
+
 ## 4. Where each sound is played
 
-- **Fire** (`cannon_fire`) → `GameManager.Fire()`, `TitleMenu.FireAt()`
-- **Correct brick** (`brick_burst`, `streak_up`, `voice_correct_*`, `voice_streak`) → `GameManager.OnBrickHit()`
+- **Fire** (`cannon_fire`, `ball_whoosh`, `hot_fire`) → `GameManager.Fire()` / `PlayShotJuice()`, `TitleMenu.FireAt()`
+- **Correct brick** (`brick_burst_<world>_1/2`, `streak_up`, `streak_ignite`, `voice_correct_*`, `voice_streak`) → `GameManager.OnBrickHit()`
 - **Wrong brick** (`brick_wrong`, `voice_wrong_*`) → `GameManager.OnBrickHit()`
 - **Catch / lost** (`ball_catch`, `ball_lost`) → `GameManager.OnBallCaught()` / `OnBallLost()`
 - **Wall** (`wall_bounce`) → `BallController.OnCollisionEnter()`

@@ -32,7 +32,7 @@ public class JuiceEffect : MonoBehaviour
     /// <summary>Creates the effect at a position, turned and scaled.</summary>
     public static JuiceEffect Spawn(GameObject prefab, Vector3 position, Quaternion rotation, float scale)
     {
-        if (prefab == null)
+        if (prefab == null || !Juice.ParticlesOn)   // Settings > Effects: Off
             return null;
 
         GameObject go = Instantiate(prefab, position, rotation);

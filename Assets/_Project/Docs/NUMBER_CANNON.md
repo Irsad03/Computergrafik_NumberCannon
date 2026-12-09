@@ -169,8 +169,39 @@ Then in Unity: **Number Cannon → Rebuild Scenes and Prefabs**. Clip frame rang
 | Wall cleared | — | long freeze frame, the whole fortress shakes, white flash |
 | Stars | star film (`StarPop.png`, 24 frames at 30 fps): spins in, 14 light rays, 8 twinkles | per star: flash, shake, the results panel jumps |
 
-`Juice.Intensity` (in `Juice.cs`) scales all shakes and flashes at once: 1 = as designed, 0.5 = half, 0 = off.
 A wrong brick stays soft on purpose (wobble only): a wrong answer must never feel like a punishment.
+
+### Effects setting (students choose how much juice they want)
+
+**Settings → Effects** and **Pause → Effects** switch between four levels. The choice is remembered (`PlayerPrefs` key `nc_effects`).
+
+| Level | What happens |
+|---|---|
+| Off | no shake, flash, freeze frame, camera kick, recoil, smoke, muzzle blast, slow motion, flames or sparks |
+| Light | everything at 45 %, no flashes, no slow motion or zoom |
+| Normal | as designed (default) |
+| Max | about 1.25 – 1.5 × (capped, so it never gets unreadable) |
+
+Everything goes through `Juice.cs`: `Juice.Intensity`, `Juice.Capped(max)`, `Juice.FlashesOn`, `Juice.CinemaOn`, `Juice.ParticlesOn`.
+What the game needs to be readable (brick burst, the level-intro drop, the fact on the screen) stays on at every level.
+**Settings → Music** switches only the music off (`GameSession.MusicOn`); **M** still mutes everything.
+
+### The cannon heats up during a streak (`build_cannon.py` + `CannonRig.cs`)
+
+The Blender cannon has extra parts that `CannonRig` finds by name:
+
+| Blender object | Streak | Effect in Unity |
+|---|---|---|
+| `Barrel_Rings` | 0 → 5 | ember rings glow brighter |
+| `Barrel_Runes` (math runes × + : =, vent slits, fuse ember) | from 2 | runes light up orange |
+| `Barrel` | from 2 | the iron glows red, red hot at 5 |
+| `Fuse` / `Fuse_Tip` | from 2 | sparks fly from the fuse; extra burst on every shot |
+| `Heat_Vent` | from 3 | flames lick out of the vent slits |
+| `Attach_Scatter`, `Attach_Slow`, `Attach_Aim`, `Attach_Hot` | power-up active | triple muzzle, frost ring, brass scope, glowing coil pop onto the barrel |
+
+The cannonball glows with the streak too (`BallController.SetStreakGlow`), and a Hot Shot ball glows brightest.
+Flames and sparks are built in code (`CannonRig.CreateFlames`, `CreateFuseSparks`) and follow the Effects setting.
+Renders of all four attachments: `BlenderSource/renders/Cannon_Attach_*.png`.
 
 ### Mute mode
 
@@ -219,5 +250,5 @@ From a terminal (Unity must be closed): `powershell -File Tools\unity.ps1 Number
 ## 7. Use of AI
 
 The Unity scripts, the setup script, the Blender export scripts, the cannon and crate model, the juice effects (`build_juice.py`) and the placeholder sounds were created with
-Claude (AI) from the team's concept and Blender assets. Sound effects and voice lines are generated with ElevenLabs from the prompts in
+Claude (AI) from the team's concept and Blender assets. Sound effects, voice lines and both music tracks are generated with ElevenLabs from the prompts in
 `AUDIO_ELEVENLABS.md`. Adjust this section so it matches what your team actually did before you hand the project in.

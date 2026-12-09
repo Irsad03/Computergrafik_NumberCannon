@@ -9,12 +9,83 @@ using UnityEngine.UI;
 ///     Juice.Freeze(0.08f);                       // the game stops for a moment (hit stop)
 ///     Juice.Flash(new Color(1f, 0.6f, 0.1f, 0.4f), 0.25f);   // the screen lights up
 ///
-/// "Intensity" scales all of it at once (1 = as designed, 0 = off).
+/// The player chooses how much of it they want (Settings > Effects, also in
+/// the pause menu). That one setting is "Level":
+///
+///     0 Off ...... no shake, no flash, no freeze, no smoke, no cinema effects
+///     1 Light .... gentle shakes and short freezes, NO flashes, no slow motion
+///     2 Normal ... as designed
+///     3 Max ...... everything stronger
+///
+/// "Intensity" is the matching strength factor that the other scripts use.
 /// </summary>
 public static class Juice
 {
-    /// <summary>Global strength of shakes and flashes. 1 = as designed.</summary>
-    public static float Intensity = 1f;
+    public const int Off = 0, Light = 1, Normal = 2, Max = 3;
+
+    public static readonly string[] LevelNames = { "Off", "Light", "Normal", "Max" };
+    static readonly float[] LevelStrength = { 0f, 0.45f, 1f, 1.5f };
+
+    const string PrefKey = "nc_effects";
+    static int level = -1;
+
+    /// <summary>The effects level chosen in the settings (0 .. 3). Saved.</summary>
+    public static int Level
+    {
+        get
+        {
+            if (level < 0)
+                level = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, Normal), Off, Max);
+            return level;
+        }
+        set
+        {
+            level = Mathf.Clamp(value, Off, Max);
+            PlayerPrefs.SetInt(PrefKey, level);
+        }
+    }
+
+    /// <summary>Strength of all effects: 0 = off, 1 = as designed, 1.5 = max.</summary>
+    public static float Intensity
+    {
+        get { return LevelStrength[Level]; }
+    }
+
+    /// <summary>Intensity, but never more than "cap" (for effects that must not grow without end).</summary>
+    public static float Capped(float cap)
+    {
+        return Mathf.Min(Intensity, cap);
+    }
+
+    /// <summary>Screen flashes are only used from "Normal" up (kinder to sensitive eyes).</summary>
+    public static bool FlashesOn
+    {
+        get { return Level >= Normal; }
+    }
+
+    /// <summary>Cinema effects and slow motion are only used from "Normal" up.</summary>
+    public static bool CinemaOn
+    {
+        get { return Level >= Normal; }
+    }
+
+    /// <summary>Smoke, dust, flames and other extra particles. Off only at level "Off".</summary>
+    public static bool ParticlesOn
+    {
+        get { return Level > Off; }
+    }
+
+    /// <summary>The name of the current level, for the menus.</summary>
+    public static string LevelName
+    {
+        get { return LevelNames[Level]; }
+    }
+
+    /// <summary>Next / previous level, wrapping around (for LEFT / RIGHT in the menus).</summary>
+    public static void Step(int step)
+    {
+        Level = (Level + step + LevelNames.Length) % LevelNames.Length;
+    }
 
     static JuiceRunner runner;
 
@@ -44,16 +115,17 @@ public static class Juice
         if (Intensity <= 0f || seconds <= 0f || Time.timeScale <= 0f)
             return;
 
-        Runner.Freeze(seconds);
+        // Light: half as long, Max: a quarter longer.
+        Runner.Freeze(seconds * Capped(1.25f));
     }
 
     /// <summary>The whole screen lights up in "color" (its alpha = how strong) and fades out.</summary>
     public static void Flash(Color color, float seconds)
     {
-        if (Intensity <= 0f)
+        if (!FlashesOn)
             return;
 
-        color.a = Mathf.Clamp01(color.a * Intensity);
+        color.a = Mathf.Clamp01(color.a * Capped(1.3f));
         Runner.Flash(color, seconds);
     }
 }

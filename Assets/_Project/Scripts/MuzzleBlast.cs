@@ -113,6 +113,7 @@ public class MuzzleBlast : MonoBehaviour
 
     public void Fire(float power)
     {
+        power *= Juice.Capped(1.3f);   // Settings > Effects (Off = no blast at all)
         if (power <= 0f)
             return;
         Build();

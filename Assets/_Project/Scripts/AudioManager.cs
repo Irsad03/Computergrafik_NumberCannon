@@ -58,6 +58,14 @@ public class AudioManager : MonoBehaviour
         GameSession.ApplyAudio();
         BuildMuteUI();
         RefreshMute();
+        RefreshMusic();
+    }
+
+    /// <summary>Settings > Music: the music keeps playing silently, so switching it on again needs no restart.</summary>
+    public void RefreshMusic()
+    {
+        if (musicSource != null)
+            musicSource.mute = !GameSession.MusicOn;
     }
 
     // ---------------------------------------------------------------- mute mode
@@ -158,6 +166,35 @@ public class AudioManager : MonoBehaviour
         source.pitch = pitch + Random.Range(-pitchRange, pitchRange);
         source.PlayOneShot(clip, volume);
     }
+
+    /// <summary>
+    /// Plays one of "prefix_1" ... "prefix_count" (chosen at random, never the
+    /// same one twice in a row). If none of them exists, "fallback" is played.
+    /// Used for the brick sounds: every material has its own set.
+    /// </summary>
+    public void PlayVariant(string prefix, int count, string fallback, float volume = 1f, float pitchRange = 0.06f, float pitch = 1f)
+    {
+        lastVariant.TryGetValue(prefix, out int last);
+
+        int start = Random.Range(1, count + 1);
+        if (count > 1 && start == last)
+            start = start % count + 1;
+
+        for (int i = 0; i < count; i++)
+        {
+            int n = (start + i - 1) % count + 1;
+            if (Has(prefix + "_" + n))
+            {
+                lastVariant[prefix] = n;
+                Play(prefix + "_" + n, volume, pitchRange, pitch);
+                return;
+            }
+        }
+
+        Play(fallback, volume, pitchRange, pitch);
+    }
+
+    readonly Dictionary<string, int> lastVariant = new Dictionary<string, int>();
 
     /// <summary>Plays a spoken line. A new line replaces the one that is still talking.</summary>
     public bool PlayVoice(string id, float volume = 1f)

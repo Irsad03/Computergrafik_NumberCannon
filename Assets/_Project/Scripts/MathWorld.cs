@@ -22,14 +22,16 @@ public class MathWorld
     public string subtitle;
     public int[] brickStyles;
     public int kind;
+    /// <summary>Material of the bricks, for their sound: Audio/brick_burst_&lt;sound&gt;_1, _2.</summary>
+    public string sound;
 
     public static readonly MathWorld[] All =
     {
-        new MathWorld { name = "Sandstone Gate", subtitle = "2, 5 and 10 times tables", brickStyles = new[] { 0 }, kind = 0 },
-        new MathWorld { name = "Brick Keep", subtitle = "3, 4 and 6 to 9 times tables", brickStyles = new[] { 1 }, kind = 1 },
-        new MathWorld { name = "Division Docks", subtitle = "Division in both directions", brickStyles = new[] { 2, 3 }, kind = 2 },
-        new MathWorld { name = "Big Gun Bay", subtitle = "Up to 12 × 12", brickStyles = new[] { 4 }, kind = 3 },
-        new MathWorld { name = "Term Tower", subtitle = "Short terms like 3 × 4 + 2", brickStyles = new[] { 5 }, kind = 4 },
+        new MathWorld { name = "Sandstone Gate", subtitle = "2, 5 and 10 times tables", brickStyles = new[] { 0 }, kind = 0, sound = "sandstone" },
+        new MathWorld { name = "Brick Keep", subtitle = "3, 4 and 6 to 9 times tables", brickStyles = new[] { 1 }, kind = 1, sound = "brick" },
+        new MathWorld { name = "Division Docks", subtitle = "Division in both directions", brickStyles = new[] { 2, 3 }, kind = 2, sound = "wood" },
+        new MathWorld { name = "Big Gun Bay", subtitle = "Up to 12 × 12", brickStyles = new[] { 4 }, kind = 3, sound = "fieldstone" },
+        new MathWorld { name = "Term Tower", subtitle = "Short terms like 3 × 4 + 2", brickStyles = new[] { 5 }, kind = 4, sound = "basalt" },
     };
 
     /// <summary>Every task that may appear in this world.</summary>

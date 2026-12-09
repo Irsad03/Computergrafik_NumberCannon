@@ -101,6 +101,16 @@ public class BallController : MonoBehaviour
 
         if (squashAnimation != null)
             squashAnimation.playAutomatically = false;
+
+        // The ball glows (Hot Shot, streak) through its emission. Unity's material
+        // check removes the emission switch from a material whose glow is black,
+        // so it is switched on here, on this ball's own copy of the material.
+        if (ballRenderer != null)
+        {
+            Material own = ballRenderer.material;
+            own.EnableKeyword("_EMISSION");
+            own.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        }
     }
 
     public bool Launched
@@ -331,16 +341,42 @@ public class BallController : MonoBehaviour
     public void SetHot(bool hot)
     {
         isHot = hot;
-
-        if (ballRenderer != null)
-        {
-            ballRenderer.GetPropertyBlock(block);
-            block.SetColor("_EmissionColor", hot ? new Color(3.2f, 0.9f, 0.1f) : Color.black);
-            ballRenderer.SetPropertyBlock(block);
-        }
+        ApplyGlow();
 
         if (numberLabel != null)
             numberLabel.SetGlow(hot ? 4.5f : 2.4f);
+    }
+
+    int streakGlow = -1;
+
+    /// <summary>
+    /// The ball glows with the streak: from 2 correct first shots in a row it
+    /// starts to smoulder, at 5 it is red hot. (The Hot Shot glows brighter still.)
+    /// </summary>
+    public void SetStreakGlow(int streak)
+    {
+        streak = Mathf.Clamp(streak, 0, 5);
+        if (streak == streakGlow)
+            return;
+
+        streakGlow = streak;
+        ApplyGlow();
+    }
+
+    void ApplyGlow()
+    {
+        if (ballRenderer == null)
+            return;
+
+        Color glow = Color.black;
+        if (isHot)
+            glow = new Color(3.2f, 0.9f, 0.1f);
+        else if (streakGlow >= 2)
+            glow = Color.Lerp(new Color(0.7f, 0.16f, 0.02f), new Color(2.4f, 0.7f, 0.1f), (streakGlow - 2) / 3f);
+
+        ballRenderer.GetPropertyBlock(block);
+        block.SetColor("_EmissionColor", glow);
+        ballRenderer.SetPropertyBlock(block);
     }
 
     void OnCollisionEnter(Collision collision)

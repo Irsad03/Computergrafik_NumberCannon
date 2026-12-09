@@ -209,16 +209,29 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        // The ember rings of the cannon glow hotter with the streak.
+        // The cannon glows hotter with the streak (rings, runes, barrel, flames)
+        // and wears the attachment of the active power-up.
         if (cannon != null && cannon.rig != null)
+        {
             cannon.rig.SetHeat(Streak / 5f);
+            cannon.rig.SetAttachment(HasPowerUp ? (int)ActivePowerUp : -1);
+        }
 
         // Readable number: ice blue while the cannon glows (streak 2+) or the ball is a Hot Shot.
+        // The cannonball glows with the streak too.
         if (ball != null)
+        {
             ball.SetIceNumber(Streak >= 2 || ball.isHot);
+            ball.SetStreakGlow(Streak);
+        }
         foreach (BallController extra in extraBalls)
+        {
             if (extra != null)
+            {
                 extra.SetIceNumber(Streak >= 2);
+                extra.SetStreakGlow(Streak);
+            }
+        }
 
         if (State != GameState.Ready || Paused)
         {
@@ -298,9 +311,14 @@ public class GameManager : MonoBehaviour
 
         if (AudioManager.Instance != null)
         {
-            // Two layers: the shot and a deep boom under it.
+            // Three layers: the shot, a deep boom under it and the ball rushing off.
             AudioManager.Instance.Play("cannon_fire", 0.9f);
-            AudioManager.Instance.Play("cannon_fire", 0.6f, 0f, 0.55f);
+            AudioManager.Instance.Play("cannon_fire", 0.5f, 0f, 0.6f);
+            AudioManager.Instance.Play("ball_whoosh", 0.45f, 0.08f);
+
+            // A hot cannon (streak 3+) or a Hot Shot fires with a roar of flames.
+            if (streak >= 3 || ball.isHot)
+                AudioManager.Instance.Play("hot_fire", 0.55f, 0.05f);
         }
     }
 
@@ -401,10 +419,17 @@ public class GameManager : MonoBehaviour
 
             if (AudioManager.Instance != null)
             {
-                AudioManager.Instance.Play("brick_burst", 0.85f);
+                // Every world has its own material sound; it gets a little
+                // brighter with the streak.
+                float pitch = 1f + 0.025f * Mathf.Clamp(Streak, 0, 5);
+                AudioManager.Instance.PlayVariant("brick_burst_" + World.sound, 2, "brick_burst", 0.85f, 0.05f, pitch);
 
                 if (first && Streak >= 2)
-                    AudioManager.Instance.Play("streak_up", 0.5f, 0f);
+                    AudioManager.Instance.Play("streak_up", 0.5f, 0f, 1f + 0.06f * Mathf.Clamp(Streak - 2, 0, 4));
+
+                // Streak 3: the cannon catches fire.
+                if (first && Streak == 3)
+                    AudioManager.Instance.Play("streak_ignite", 0.7f, 0f);
 
                 if (first && Streak > 0 && Streak % powerUpEvery == 0)
                     AudioManager.Instance.PlayVoice("voice_streak");
@@ -806,6 +831,7 @@ public class GameManager : MonoBehaviour
 
         if (AudioManager.Instance != null)
         {
+            AudioManager.Instance.Play("crate_open", 0.7f);
             AudioManager.Instance.Play("powerup_collect", 0.8f);
             AudioManager.Instance.PlayVoice(PowerUp.VoiceId(crate.type));
         }
