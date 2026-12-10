@@ -92,12 +92,16 @@ The concept rule is "calm while you aim", so keep the game music quiet and even.
 
 | File name | What it is | Played by |
 |---|---|---|
-| `brick_burst_sandstone_1`, `_2` | soft sandstone crumbling | correct brick, world 1 |
-| `brick_burst_brick_1`, `_2` | clay bricks cracking and tumbling | correct brick, world 2 |
-| `brick_burst_wood_1`, `_2` | wooden planks splintering | correct brick, world 3 |
-| `brick_burst_fieldstone_1`, `_2` | heavy field stone breaking | correct brick, world 4 |
-| `brick_burst_basalt_1`, `_2` | volcanic rock shattering with a hiss | correct brick, world 5 |
-| `brick_wrong_<world>_1`, `_2` | the ball bounces off the brick, which stays whole (same materials as above: sandstone, brick, wood, fieldstone, basalt) | wrong brick |
+| `brick_burst_sandstone_1` | Exaggerated cartoon game sound, loud and close: a giant sandcastle block bursts and collapses, a big gritty crunch then a huge avalanche of dry sand pouring, hissing and raining down in waves, dust whooshing, 1.5 seconds, no voice, no music | correct brick, world 1 |
+| `brick_wrong_sandstone_1` | Exaggerated cartoon game sound, loud and close: a heavy iron ball slams into a packed sand block and bounces off, a fat soft WHUMP like punching a huge sandbag, followed by a clear trickle of sand pouring down, 1 second, no voice, no music | wrong brick, world 1 |
+| `brick_burst_brick_1` | Exaggerated cartoon game sound, loud and close: a stack of red clay bricks explodes like a giant flower pot smashing, a sharp ceramic CRACK, then dozens of brick pieces and clay shards clattering, bouncing and tinkling all over cobblestones, 1.5 seconds, no voice, no music | correct brick, world 2 |
+| `brick_wrong_brick_1` | Exaggerated cartoon game sound, loud and close: a heavy iron ball bounces off a solid clay brick, a hard ringing ceramic TOCK like hitting a big clay pot with a hammer, the pot rings and wobbles, 1 second, no voice, no music | wrong brick, world 2 |
+| `brick_burst_wood_1` | Exaggerated cartoon game sound, loud and close: a thick wooden crate is smashed to pieces, a huge splintering CRACK of breaking timber, wood fibers ripping and tearing, splinters snapping, then many wooden planks clattering and knocking on a wooden dock, 1.5 seconds, no voice, no music | correct brick, world 3 |
+| `brick_wrong_wood_1` | Exaggerated cartoon game sound, loud and close: a heavy iron ball bounces off a thick wooden barrel, a big deep hollow wooden BONK with a wobbly resonance and a long creaky groan of wood, 1 second, no voice, no music | wrong brick, world 3 |
+| `brick_burst_fieldstone_1` | Exaggerated cartoon game sound, loud and close: a giant granite boulder is blasted apart, a massive deep BOOM that shakes the ground, heavy rock cracking, huge stones crashing down and rolling with thunderous thuds, long low rumble, 1.5 seconds, no voice, no music | correct brick, world 4 |
+| `brick_wrong_fieldstone_1` | Exaggerated cartoon game sound, loud and close: a heavy iron ball clonks against a massive granite boulder and bounces off, a huge deep dull THUNK like hitting a mountain, very heavy and solid, a few pebbles rattling down, 1 second, no voice, no music | wrong brick, world 4 |
+| `brick_burst_basalt_1` | Exaggerated cartoon game sound, loud and close: a glowing lava rock bursts open, a sharp volcanic crack then a big pot of thick molten lava bubbling and blubbing, gooey BLOOP BLOOP bubbles popping, loud hissing steam and fiery sizzling, 1.5 seconds, no voice, no music | correct brick, world 5 |
+| `brick_wrong_basalt_1` | Exaggerated cartoon game sound, loud and close: a heavy iron ball bounces off a hot lava rock without breaking it, a hard rock CLANK, then a loud hot TSSS sizzle and a few thick gooey lava bubbles bloop and pop, 1 second, no voice, no music (trimmed to 1.4 s) | wrong brick, world 5 |
 | `brick_land` | stone block thudding down | each brick of the level-intro drop |
 | `ball_whoosh` | cannonball flying off | every shot, with `cannon_fire` |
 | `hot_fire` | fiery roar | shot during a streak of 3+ or a Hot Shot |
@@ -105,8 +109,8 @@ The concept rule is "calm while you aim", so keep the game music quiet and even.
 | `crate_open` | treasure crate bursting open | power-up caught |
 
 Which brick sound a world uses is `MathWorld.sound` (for both the burst and the wrong hit). Each world has its own clear character:
-sandstone soft and trickling, brick bright and rattly, wood splintering and hollow, field stone deep and heavy, basalt glassy with a lava hiss. The game picks one of the two variants at random and never plays the same one twice in a row
-(`AudioManager.PlayVariant`). If a world's file is missing it falls back to `brick_burst`.
+sand pouring, clay pot smashing, wood splintering, a deep boulder boom, and bubbling lava. The prompts are deliberately exaggerated so each material is recognisable at once.
+`AudioManager.PlayVariant` can also pick between several variants (`_1`, `_2`, ...); right now each world has one. If a world's file is missing it falls back to `brick_burst`.
 
 All files were trimmed (no silence at the start, so they hit exactly on the frame) and peak-normalized to −1 dB with ffmpeg.
 The voice lines use the ElevenLabs voice **Riley** (model `eleven_v4`).
@@ -114,8 +118,8 @@ The voice lines use the ElevenLabs voice **Riley** (model `eleven_v4`).
 ## 4. Where each sound is played
 
 - **Fire** (`cannon_fire`, `ball_whoosh`, `hot_fire`) → `GameManager.Fire()` / `PlayShotJuice()`, `TitleMenu.FireAt()`
-- **Correct brick** (`brick_burst_<world>_1/2`, `streak_up`, `streak_ignite`, `voice_correct_*`, `voice_streak`) → `GameManager.OnBrickHit()`
-- **Wrong brick** (`brick_wrong_<world>_1/2`, falls back to `brick_wrong`; `voice_wrong_*`) → `GameManager.OnBrickHit()`
+- **Correct brick** (`brick_burst_<world>_1`, `streak_up`, `streak_ignite`, `voice_correct_*`, `voice_streak`) → `GameManager.OnBrickHit()`
+- **Wrong brick** (`brick_wrong_<world>_1`, falls back to `brick_wrong`; `voice_wrong_*`) → `GameManager.OnBrickHit()`
 - **Catch / lost** (`ball_catch`, `ball_lost`) → `GameManager.OnBallCaught()` / `OnBallLost()`
 - **Wall** (`wall_bounce`) → `BallController.OnCollisionEnter()`
 - **Power-ups** (`powerup_drop`, `powerup_collect`, `voice_powerup_*`) → `GameManager.SpawnPowerUp()` / `CollectPowerUp()`

@@ -422,7 +422,7 @@ public class GameManager : MonoBehaviour
                 // Every world has its own material sound; it gets a little
                 // brighter with the streak.
                 float pitch = 1f + 0.025f * Mathf.Clamp(Streak, 0, 5);
-                AudioManager.Instance.PlayVariant("brick_burst_" + World.sound, 2, "brick_burst", 0.85f, 0.05f, pitch);
+                AudioManager.Instance.PlayVariant("brick_burst_" + World.sound, 1, "brick_burst", 0.85f, 0.05f, pitch);
 
                 if (first && Streak >= 2)
                     AudioManager.Instance.Play("streak_up", 0.5f, 0f, 1f + 0.06f * Mathf.Clamp(Streak - 2, 0, 4));
@@ -450,7 +450,7 @@ public class GameManager : MonoBehaviour
             brick.WrongHit();
 
             if (AudioManager.Instance != null)
-                AudioManager.Instance.PlayVariant("brick_wrong_" + World.sound, 2, "brick_wrong", 0.6f, 0.05f);
+                AudioManager.Instance.PlayVariant("brick_wrong_" + World.sound, 1, "brick_wrong", 0.6f, 0.05f);
 
             if (!hitBall.isExtra)
             {
