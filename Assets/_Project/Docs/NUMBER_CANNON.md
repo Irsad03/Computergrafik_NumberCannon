@@ -23,7 +23,7 @@ Rewards are tied to the math, never to speed:
 - **Stars** — 1 for clearing the wall, 2 for at least 80 % first-shot hits, 3 if no ball bounced off a wrong brick.
 - **Worlds** — five worlds with five walls each. 10 of 15 stars open the next world.
 - **Adapting** — the aim help fades (full trajectory → short line → none) as first shots get better; after a lost ball the rebound is slower.
-- **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. Settings → Teacher report.
+- **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. Settings → Teacher report. **Open dashboard** there opens the teacher dashboard in the browser (class overview, calculating vs. guessing, multiplication grid, progress, reflections; English / German).
 
 ### Controls
 
@@ -80,7 +80,8 @@ Game
 - **`MathTask.cs`** — one task (`7 × 8`, result 56) and the `TaskGenerator`, which makes sure every result is on at least two bricks.
 - **`MathWorld.cs`** — the five worlds and which tasks and brick textures belong to them.
 - **`LevelBuilder.cs`** — builds a new wall every round.
-- **`TeacherLog.cs`** — the click stream for the teacher, saved as JSON, export as CSV.
+- **`TeacherLog.cs`** — the click stream for the teacher, saved as JSON, export as CSV and as the HTML dashboard.
+- **`Resources/Teacher/TeacherDashboard.html`** — the teacher dashboard. The game copies it to `%USERPROFILE%\AppData\LocalLow\Team GraphiX\Number Cannon\TeacherDashboard\` with the student's data inside, plus `NumberCannon_<student>.json`. Import several of these JSON files in the dashboard to compare a class. Opened directly, it starts empty and offers a demo class.
 
 ### Actors
 - **`CannonController.cs`** — moving, aiming and catching.

@@ -13,6 +13,8 @@ using UnityEngine.UI;
 ///   - the last reflection answers
 ///
 /// "Export CSV" writes the full table to a file for Excel.
+/// "Open dashboard" opens the same data as a web page for the teacher
+/// (TeacherLog.OpenDashboard).
 /// </summary>
 public class TeacherPanel : MonoBehaviour
 {
@@ -106,15 +108,22 @@ public class TeacherPanel : MonoBehaviour
         }
 
         // ---- buttons ---------------------------------------------------------------------
-        exportText = UIKit.Label(panel, "Export Path", "", 20, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, -338f), new Vector2(1500f, 30f));
+        exportText = UIKit.Label(panel, "Export Path", "Student:  " + TeacherLog.StudentName, 20, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, -338f), new Vector2(1500f, 30f));
 
         menu = new MenuList();
-        menu.Add(panel, "Export CSV", new Vector2(-230f, -404f), new Vector2(420f, 70f), () =>
+        menu.Add(panel, "Export CSV", new Vector2(-510f, -404f), new Vector2(440f, 70f), () =>
         {
             exportText.text = "Saved:  " + TeacherLog.ExportCsv();
         }, 32);
-        menu.Add(panel, "Back", new Vector2(230f, -404f), new Vector2(420f, 70f), Back, 32);
-        menu.Open(1);
+        menu.Add(panel, "Open dashboard", new Vector2(0f, -404f), new Vector2(440f, 70f), () =>
+        {
+            string page = TeacherLog.OpenDashboard();
+            exportText.text = page != null
+                ? "Opened in the browser:  " + page
+                : "The dashboard template is missing (Resources/Teacher/TeacherDashboard.html).";
+        }, 32);
+        menu.Add(panel, "Back", new Vector2(510f, -404f), new Vector2(440f, 70f), Back, 32);
+        menu.Open(2);
     }
 
     void Back()
@@ -149,9 +158,9 @@ public class TeacherPanel : MonoBehaviour
             return;
         }
 
-        // The two buttons sit side by side, so Left / Right also move.
-        if (InputCompat.LeftPressed()) menu.index = 0;
-        if (InputCompat.RightPressed()) menu.index = 1;
+        // The three buttons sit side by side, so Left / Right also move.
+        if (InputCompat.LeftPressed()) menu.index = Mathf.Max(0, menu.index - 1);
+        if (InputCompat.RightPressed()) menu.index = Mathf.Min(menu.items.Count - 1, menu.index + 1);
 
         menu.Update();
     }
