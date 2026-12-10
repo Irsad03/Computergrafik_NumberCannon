@@ -188,6 +188,10 @@ public class GameManager : MonoBehaviour
             Instance = null;
 
         Time.timeScale = 1f;
+
+        // Leaving a wall in the middle (pause menu, restart): the hits recorded
+        // so far are only written at the end of a wall, so save them now.
+        TeacherLog.Save();
     }
 
     // =====================================================================

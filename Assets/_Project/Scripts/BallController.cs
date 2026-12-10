@@ -34,6 +34,9 @@ public class BallController : MonoBehaviour
     [Tooltip("How fast the Blender squash animation is played.")]
     public float squashSpeed = 1.6f;
 
+    [Tooltip("Seconds the ball may stay up among the bricks before every wall bounce steers it back down.")]
+    public float stuckSeconds = 5f;
+
     [Header("Parts of the model")]
     public Transform visual;            // turned towards the impact
     public Transform squashNode;        // animated scale (Ball_Squash)
@@ -66,6 +69,11 @@ public class BallController : MonoBehaviour
     float lastVerticalSign = 1f;        // +1 = was flying up, -1 = down
     bool launched;
     float catchAllowedAt;
+
+    // Below this height the ball is clear of every brick (3 rows at most:
+    // the lowest brick ends at about y = 1.0).
+    const float ClearOfBricksY = 0.5f;
+    float upSince;                      // last time the ball was below the bricks
 
     void Awake()
     {
@@ -135,14 +143,46 @@ public class BallController : MonoBehaviour
             GameManager.Instance.OnBallLost(this);
     }
 
+    /// <summary>
+    /// Safety net: should the ball ever slip through a wall (a very long frame,
+    /// a hitch), it is put back into the field instead of flying away for good.
+    /// Nothing below the parapet is touched - that is a lost ball.
+    /// </summary>
+    void KeepInsideField()
+    {
+        Vector3 p = rb.position;
+        Vector3 v = rb.linearVelocity;
+        float maxX = PlayArea.HalfWidth - radius;
+        float maxY = PlayArea.HalfHeight - radius;
+        bool outside = false;
+
+        if (p.x > maxX) { p.x = maxX; v.x = -Mathf.Abs(v.x); outside = true; }
+        if (p.x < -maxX) { p.x = -maxX; v.x = Mathf.Abs(v.x); outside = true; }
+        if (p.y > maxY) { p.y = maxY; v.y = -Mathf.Abs(v.y); outside = true; }
+
+        if (outside)
+        {
+            rb.position = p;
+            rb.linearVelocity = v;
+        }
+    }
+
     void FixedUpdate()
     {
         if (!launched)
             return;
 
+        KeepInsideField();
+
+        if (rb.position.y < ClearOfBricksY)
+            upSince = Time.time;
+
         Vector3 v = rb.linearVelocity;
         if (v.sqrMagnitude < 0.0001f)
-            return;
+        {
+            // Stopped dead (two contacts cancelled each other out): send it down again.
+            v = new Vector3(Random.value < 0.5f ? 0.4f : -0.4f, -1f, 0f);
+        }
 
         float currentSpeed = speed * speedFactor;
 
@@ -273,6 +313,7 @@ public class BallController : MonoBehaviour
         rb.linearVelocity = direction * speed * speedFactor;
         velocityBeforeHit = rb.linearVelocity;
         lastVerticalSign = direction.y < 0f ? -1f : 1f;
+        upSince = Time.time;
 
         // The ball starts inside the barrel: do not let it collide with the
         // cannon (or be caught again) in the first moment.
@@ -396,29 +437,72 @@ public class BallController : MonoBehaviour
             return;
         }
 
-        // Bricks report the hit themselves (see Brick.cs).
-        if (collision.collider.GetComponentInParent<Brick>() != null)
-            return;
-
-        // Everything else is a wall. The bounce is calculated here instead of
-        // trusting the physics engine: Unity does not bounce at all when the
-        // speed towards the wall is below its "Bounce Threshold" (2 units/s).
-        // A slowed ball (lost life, Slow Rebound) that hit the ceiling at a
-        // flat angle was then simply stuck to it and slid from wall to wall.
+        // The bounce is calculated here instead of trusting the physics
+        // engine: Unity does not bounce at all when the speed towards a surface
+        // is below its "Bounce Threshold" (2 units/s). A slowed ball (lost
+        // life, Slow Rebound) that hit the ceiling at a flat angle then stuck
+        // to it and slid from wall to wall. On the SIDE of a brick it lost its
+        // sideways speed and went straight up and down for ever between the
+        // ceiling and the top of the brick.
         Vector3 normal = collision.GetContact(0).normal;
         normal.z = 0f;
-        if (normal.sqrMagnitude > 0.0001f)
-        {
-            normal.Normalize();
-            if (Vector3.Dot(velocityBeforeHit, normal) < 0f)
-            {
-                rb.linearVelocity = Vector3.Reflect(velocityBeforeHit, normal);
-                lastVerticalSign = rb.linearVelocity.y < 0f ? -1f : 1f;
-            }
-        }
+        if (normal.sqrMagnitude < 0.0001f)
+            return;
+        normal.Normalize();
+
+        // Bricks report the hit themselves (see Brick.cs). A brick that was
+        // just solved has switched its collider off: a Hot Shot flies on
+        // through it (GameManager calls KeepFlyingStraight), so no bounce here.
+        bool brick = collision.collider.GetComponentInParent<Brick>() != null;
+        if (brick && !collision.collider.enabled)
+            return;
+
+        Vector3 bounced = rb.linearVelocity;
+        if (Vector3.Dot(velocityBeforeHit, normal) < 0f)
+            bounced = Vector3.Reflect(velocityBeforeHit, normal);
+
+        // Caught in a loop up among the bricks (ceiling, side wall, brick and
+        // back again, or the same wrong brick over and over): the angles of a
+        // perfect bounce repeat exactly, so the ball could circle for ever.
+        // After a few seconds without coming down, every wall bounce turns it
+        // a little further towards the cannon.
+        if (!brick && Time.time - upSince > stuckSeconds)
+            bounced = SteerDown(bounced, normal);
+
+        rb.linearVelocity = bounced;
+        lastVerticalSign = bounced.y < 0f ? -1f : 1f;
+
+        if (brick)
+            return;
+
+        // A ball that hits ceiling and side wall in the same step (a corner)
+        // must bounce off both, so the second wall starts from this result.
+        // (Not after a brick: a Hot Shot needs the speed from before the hit.)
+        velocityBeforeHit = bounced;
 
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("wall_bounce", 0.35f);
+    }
+
+    /// <summary>
+    /// Turns the bounce 20 - 35 degrees towards the bottom of the field, but
+    /// never back into the wall that was just hit.
+    /// </summary>
+    static Vector3 SteerDown(Vector3 velocity, Vector3 normal)
+    {
+        float angle = Random.Range(20f, 35f);
+        Vector3 a = Quaternion.Euler(0f, 0f, angle) * velocity;
+        Vector3 b = Quaternion.Euler(0f, 0f, -angle) * velocity;
+
+        float speed = velocity.magnitude;
+        bool aOk = Vector3.Dot(a, normal) > 0.2f * speed;
+        bool bOk = Vector3.Dot(b, normal) > 0.2f * speed;
+
+        if (aOk && (!bOk || a.y <= b.y))
+            return a;
+        if (bOk)
+            return b;
+        return velocity;
     }
 
     /// <summary>
