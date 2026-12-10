@@ -1025,17 +1025,11 @@ public class GameManager : MonoBehaviour
     {
         Time.timeScale = 1f;
 
-        if (LevelIndex + 1 < GameSession.LevelsPerWorld)
+        // the next wall that may be played (in a class: that the teacher opened)
+        if (GameSession.NextOpenWall(WorldIndex, LevelIndex, out int nextWorld, out int nextLevel))
         {
-            GameSession.Level = LevelIndex + 1;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            return;
-        }
-
-        if (WorldIndex + 1 < GameSession.WorldCount && GameSession.IsUnlocked(WorldIndex + 1))
-        {
-            GameSession.World = WorldIndex + 1;
-            GameSession.Level = 0;
+            GameSession.World = nextWorld;
+            GameSession.Level = nextLevel;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             return;
         }

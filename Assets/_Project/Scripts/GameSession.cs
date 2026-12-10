@@ -33,8 +33,8 @@ public static class GameSession
     /// <summary>The adaptive step: 0 = full trajectory, 1 = short line, 2 = none.</summary>
     public static int AimHelpLevel
     {
-        get { return PlayerPrefs.GetInt("nc_aimLevel", 0); }
-        set { PlayerPrefs.SetInt("nc_aimLevel", Mathf.Clamp(value, 0, 2)); }
+        get { return PlayerPrefs.GetInt(Key("nc_aimLevel"), 0); }
+        set { PlayerPrefs.SetInt(Key("nc_aimLevel"), Mathf.Clamp(value, 0, 2)); }
     }
 
     /// <summary>The aim help that is actually used right now (0, 1 or 2).</summary>
@@ -97,16 +97,23 @@ public static class GameSession
     }
 
     // ---- progress --------------------------------------------------------
+    // Stars, best scores and the adaptive aim help belong to the child who
+    // plays (PlayerProfile), so several children can share one computer.
+    static string Key(string key)
+    {
+        return PlayerProfile.HasName ? key + "@" + PlayerProfile.Name.ToLowerInvariant() : key;
+    }
+
     public static int GetStars(int world, int level)
     {
-        return PlayerPrefs.GetInt("nc_stars_" + world + "_" + level, 0);
+        return PlayerPrefs.GetInt(Key("nc_stars_" + world + "_" + level), 0);
     }
 
     /// <summary>Stores the stars of a wall. Stars never go down again.</summary>
     public static void SetStars(int world, int level, int stars)
     {
         if (stars > GetStars(world, level))
-            PlayerPrefs.SetInt("nc_stars_" + world + "_" + level, stars);
+            PlayerPrefs.SetInt(Key("nc_stars_" + world + "_" + level), stars);
     }
 
     public static int WorldStars(int world)
@@ -117,17 +124,66 @@ public static class GameSession
         return sum;
     }
 
+    // ---- which walls may be played --------------------------------------
+    //
+    // In a class (PlayerProfile.InClass) the TEACHER decides: every wall is
+    // opened or locked in the dashboard, stars do not unlock anything.
+    // Without a class the old rule holds: 10 of 15 stars open the next world.
+
+    /// <summary>True when the teacher opens and locks the walls.</summary>
+    public static bool TeacherControlled
+    {
+        get { return PlayerProfile.InClass; }
+    }
+
+    /// <summary>May this wall be played?</summary>
+    public static bool IsWallOpen(int world, int level)
+    {
+        if (TeacherControlled)
+            return PlayerProfile.IsWallOpen(world * LevelsPerWorld + level);
+
+        return IsUnlocked(world);
+    }
+
+    /// <summary>A world is open when at least one of its walls may be played.</summary>
     public static bool IsUnlocked(int world)
     {
+        if (TeacherControlled)
+        {
+            for (int l = 0; l < LevelsPerWorld; l++)
+                if (PlayerProfile.IsWallOpen(world * LevelsPerWorld + l))
+                    return true;
+            return false;
+        }
+
         if (world <= 0 || UnlockAll)
             return true;
 
         return WorldStars(world - 1) >= StarsToUnlock;
     }
 
+    /// <summary>The next wall after this one that may be played (also in the next worlds).</summary>
+    public static bool NextOpenWall(int world, int level, out int nextWorld, out int nextLevel)
+    {
+        for (int i = world * LevelsPerWorld + level + 1; i < WorldCount * LevelsPerWorld; i++)
+        {
+            int w = i / LevelsPerWorld, l = i % LevelsPerWorld;
+            if (IsWallOpen(w, l))
+            {
+                nextWorld = w;
+                nextLevel = l;
+                return true;
+            }
+        }
+
+        nextWorld = world;
+        nextLevel = level;
+        return false;
+    }
+
     public static int GetBest(int world, int level)
     {
-        return PlayerPrefs.GetInt("nc_best_" + world + "_" + level, 0);
+        return PlayerPrefs.GetInt(Key("nc_best_" + world + "_" + level), 0);
     }
 
     /// <summary>Returns true when this is a new personal best.</summary>
@@ -136,15 +192,19 @@ public static class GameSession
         if (score <= GetBest(world, level))
             return false;
 
-        PlayerPrefs.SetInt("nc_best_" + world + "_" + level, score);
+        PlayerPrefs.SetInt(Key("nc_best_" + world + "_" + level), score);
         return true;
     }
 
-    /// <summary>The first wall of a world that has no star yet.</summary>
+    /// <summary>The first open wall of a world that has no star yet (else the first open wall).</summary>
     public static int NextOpenLevel(int world)
     {
         for (int l = 0; l < LevelsPerWorld; l++)
-            if (GetStars(world, l) == 0)
+            if (IsWallOpen(world, l) && GetStars(world, l) == 0)
+                return l;
+
+        for (int l = 0; l < LevelsPerWorld; l++)
+            if (IsWallOpen(world, l))
                 return l;
 
         return 0;
@@ -162,12 +222,12 @@ public static class GameSession
         {
             for (int l = 0; l < LevelsPerWorld; l++)
             {
-                PlayerPrefs.DeleteKey("nc_stars_" + w + "_" + l);
-                PlayerPrefs.DeleteKey("nc_best_" + w + "_" + l);
+                PlayerPrefs.DeleteKey(Key("nc_stars_" + w + "_" + l));
+                PlayerPrefs.DeleteKey(Key("nc_best_" + w + "_" + l));
             }
         }
 
-        PlayerPrefs.DeleteKey("nc_aimLevel");
+        PlayerPrefs.DeleteKey(Key("nc_aimLevel"));
         TeacherLog.Clear();
         PlayerPrefs.Save();
     }

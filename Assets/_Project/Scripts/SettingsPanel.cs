@@ -10,7 +10,9 @@ using UnityEngine;
 ///                          shakes, flashes and smokes (the children choose)
 ///   Aim help ............. Adaptive (fades as the child gets better),
 ///                          Always on (the teacher locks it on), or Off
-///   All worlds open ...... teacher option, ignores the star requirement
+///   (Which worlds and walls are open is decided by the teacher in the
+///    dashboard, not here - see GameSession.IsWallOpen.)
+///   Player ............... who is playing (name + class code), LoginPanel
 ///   Teacher report ....... what the game logged about the math
 ///   Reset progress ....... stars, best scores and the log (asks twice)
 /// </summary>
@@ -61,8 +63,7 @@ public class SettingsPanel : MonoBehaviour
         MenuList.Item aim = menu.Add(panel, "", new Vector2(0f, top - 4f * gap), size, null, 34);
         aim.onAdjust = step => { GameSession.AimHelpMode = (GameSession.AimHelpMode + step + 3) % 3; Refresh(); };
 
-        MenuList.Item unlock = menu.Add(panel, "", new Vector2(0f, top - 5f * gap), size, null, 34);
-        unlock.onAdjust = step => { GameSession.UnlockAll = !GameSession.UnlockAll; Refresh(); };
+        menu.Add(panel, "", new Vector2(0f, top - 5f * gap), size, () => owner.OpenLogin(), 34);
 
         menu.Add(panel, "Teacher report", new Vector2(0f, top - 6f * gap), size, () => owner.OpenTeacher(), 34);
 
@@ -96,7 +97,7 @@ public class SettingsPanel : MonoBehaviour
         menu.items[2].label.text = "Music      <  " + (GameSession.MusicOn ? "On" : "Off") + "  >";
         menu.items[3].label.text = "Effects      <  " + Juice.LevelName + "  >";
         menu.items[4].label.text = "Aim help      <  " + AimModes[GameSession.AimHelpMode] + "  >";
-        menu.items[5].label.text = "All worlds open      <  " + (GameSession.UnlockAll ? "Yes" : "No") + "  >";
+        menu.items[5].label.text = "Player      " + (PlayerProfile.HasName ? PlayerProfile.Summary : "nobody yet");
         menu.items[7].label.text = confirmReset ? "Really reset?  Press again" : "Reset progress";
     }
 

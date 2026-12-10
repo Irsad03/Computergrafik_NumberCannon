@@ -24,6 +24,12 @@ public class AutoTest : MonoBehaviour
     static string folder;
     int counter;
 
+    /// <summary>True when the game was started with -autotest (no login screen then).</summary>
+    public static bool IsRunning
+    {
+        get { return folder != null; }
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {

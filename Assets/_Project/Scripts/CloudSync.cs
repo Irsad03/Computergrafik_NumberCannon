@@ -1,0 +1,367 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+
+/// <summary>
+/// Who is playing: the name the child typed and the class code from the
+/// teacher. Saved with PlayerPrefs on this computer.
+///
+/// Every child has an own progress (stars, best scores) and an own teacher
+/// log, so several children can share one computer.
+///
+/// In a class the TEACHER decides which walls are open (dashboard → level
+/// access). The game keeps the last list it got, so it also works offline.
+/// </summary>
+public static class PlayerProfile
+{
+    public static string Name
+    {
+        get { return PlayerPrefs.GetString("nc_playerName", ""); }
+    }
+
+    /// <summary>The class code, e.g. "7K2QXP". Empty = playing without a class.</summary>
+    public static string ClassCode
+    {
+        get { return PlayerPrefs.GetString("nc_classCode", ""); }
+    }
+
+    /// <summary>The class name the server returned for the code, e.g. "4B".</summary>
+    public static string ClassName
+    {
+        get { return PlayerPrefs.GetString("nc_className", ""); }
+    }
+
+    public static bool HasName
+    {
+        get { return Name.Length > 0; }
+    }
+
+    /// <summary>True when the child plays in a class: then the teacher opens and locks the walls.</summary>
+    public static bool InClass
+    {
+        get { return ClassCode.Length > 0; }
+    }
+
+    // ---- walls the teacher opened (0..24 = world * 5 + wall) -------------
+    const string DefaultOpenWalls = "0,1,2,3,4";   // a new class: world 1
+    static string cachedRaw;
+    static HashSet<int> cachedWalls;
+
+    public static bool IsWallOpen(int index)
+    {
+        string raw = PlayerPrefs.GetString("nc_openWalls", DefaultOpenWalls);
+        if (raw != cachedRaw)
+        {
+            cachedRaw = raw;
+            cachedWalls = new HashSet<int>();
+            foreach (string part in raw.Split(','))
+                if (int.TryParse(part, out int n))
+                    cachedWalls.Add(n);
+        }
+        return cachedWalls.Contains(index);
+    }
+
+    /// <summary>Stores the open walls from the server. Returns true when something changed.</summary>
+    public static bool SetOpenWalls(int[] walls)
+    {
+        if (walls == null)
+            return false;
+
+        int[] sorted = (int[])walls.Clone();
+        Array.Sort(sorted);
+        string raw = string.Join(",", Array.ConvertAll(sorted, x => x.ToString()));
+        if (raw == PlayerPrefs.GetString("nc_openWalls", DefaultOpenWalls))
+            return false;
+
+        PlayerPrefs.SetString("nc_openWalls", raw);
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    /// <summary>Saves who is playing. Switches the teacher log to this child.</summary>
+    public static void Set(string name, string classCode, string className, int[] openWalls = null)
+    {
+        // Write the log of the child who played before, then switch.
+        TeacherLog.Save();
+
+        string code = classCode.Trim().ToUpperInvariant();
+        if (code != ClassCode)
+        {
+            // another class: forget the walls of the old one until the server answers
+            PlayerPrefs.SetString("nc_openWalls", DefaultOpenWalls);
+            PlayerPrefs.SetString("nc_className", "");
+        }
+
+        PlayerPrefs.SetString("nc_playerName", name.Trim());
+        PlayerPrefs.SetString("nc_classCode", code);
+        if (!string.IsNullOrEmpty(className))
+            PlayerPrefs.SetString("nc_className", className);
+        PlayerPrefs.Save();
+        SetOpenWalls(openWalls);
+
+        TeacherLog.SwitchPlayer();
+    }
+
+    /// <summary>One line for the title screen: "Ali  ·  Class 4B".</summary>
+    public static string Summary
+    {
+        get
+        {
+            if (!HasName)
+                return "";
+
+            if (ClassCode.Length == 0)
+                return Name + "  ·  no class";
+
+            return Name + "  ·  Class " + (ClassName.Length > 0 ? ClassName : ClassCode);
+        }
+    }
+}
+
+/// <summary>
+/// Sends the teacher log of the child to Supabase, so the teacher sees the
+/// whole class in the dashboard (after logging in).
+///
+/// The game only uses the PUBLISHABLE key and can only call these database
+/// functions (see Tools/supabase_setup.sql):
+///   class_info(code) ............... class name + the walls the teacher opened
+///   submit_log(code, name, data) ... save the log of this child
+/// It can never read anything. Without a class code, or when the computer is
+/// offline, everything works as before; the upload is tried again later.
+///
+/// SETUP: paste the two values of your Supabase project below
+/// (Supabase → Project Settings → API Keys). Never put the secret /
+/// service_role key into the game.
+/// </summary>
+public static class CloudSync
+{
+    // ------------------------------------------------------------------ 1. your project
+    public const string SupabaseUrl = "https://tdhvuhaqprhkynkqprks.supabase.co";
+    public const string PublishableKey = "sb_publishable_skQdVR6vaT5TgV9X2T9eaw_LdGDZJLi";   // publishable = public, never the secret key
+    // ------------------------------------------------------------------
+
+    public enum Result { Ok, UnknownCode, Offline }
+
+    /// <summary>What class_info returns: {"name":"4B","open_walls":[0,1,2,3,4]}</summary>
+    [Serializable]
+    public class ClassInfo
+    {
+        public string name;
+        public int[] open_walls;
+    }
+
+    /// <summary>Short status for the screens, e.g. "Sent online 16:32".</summary>
+    public static string Status { get; private set; } = "";
+
+    public static bool IsConfigured
+    {
+        get { return SupabaseUrl.Length > 0 && PublishableKey.Length > 0; }
+    }
+
+    static bool Pending
+    {
+        get { return PlayerPrefs.GetInt("nc_cloudPending", 0) == 1; }
+        set { PlayerPrefs.SetInt("nc_cloudPending", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    // ------------------------------------------------------------------ check a class code
+
+    /// <summary>Asks the server for a class: name and open walls. done(result, info).</summary>
+    public static void CheckClass(string code, Action<Result, ClassInfo> done)
+    {
+        if (!IsConfigured)
+        {
+            done(Result.Offline, null);
+            return;
+        }
+
+        string body = "{\"p_code\":" + Quote(code) + "}";
+        Runner.Instance.StartCoroutine(Post("class_info", body, (status, text) =>
+        {
+            if (status != 200)
+            {
+                done(Result.Offline, null);
+                return;
+            }
+
+            ClassInfo info = null;
+            string trimmed = (text ?? "").Trim();
+            if (trimmed.StartsWith("{"))
+            {
+                try { info = JsonUtility.FromJson<ClassInfo>(trimmed); }
+                catch (Exception) { info = null; }
+            }
+
+            done(info == null ? Result.UnknownCode : Result.Ok, info);
+        }));
+    }
+
+    /// <summary>
+    /// Fetches the class again (name and open walls), e.g. when the title
+    /// screen or the world map opens. done(changed): true when the teacher
+    /// opened or locked walls since the last time.
+    /// </summary>
+    public static void RefreshClass(Action<bool> done = null)
+    {
+        if (!IsConfigured || !PlayerProfile.InClass)
+            return;
+
+        CheckClass(PlayerProfile.ClassCode, (result, info) =>
+        {
+            bool changed = false;
+            if (result == Result.Ok)
+            {
+                if (!string.IsNullOrEmpty(info.name) && info.name != PlayerProfile.ClassName)
+                {
+                    PlayerPrefs.SetString("nc_className", info.name);
+                    PlayerPrefs.Save();
+                }
+                changed = PlayerProfile.SetOpenWalls(info.open_walls);
+            }
+
+            if (done != null)
+                done(changed);
+        });
+    }
+
+    // ------------------------------------------------------------------ upload
+
+    /// <summary>
+    /// Called after every wall (TeacherLog). Waits a moment, so the wall and
+    /// the two reflection answers go out in one request.
+    /// </summary>
+    public static void RequestUpload()
+    {
+        if (!IsConfigured || PlayerProfile.ClassCode.Length == 0 || !PlayerProfile.HasName)
+            return;
+
+        Pending = true;
+        Runner.Instance.UploadSoon(1.5f);
+    }
+
+    /// <summary>Called at the start of the game: sends what could not be sent last time.</summary>
+    public static void RetryPending()
+    {
+        if (Pending)
+            RequestUpload();
+    }
+
+    internal static IEnumerator Upload()
+    {
+        string body = "{\"p_code\":" + Quote(PlayerProfile.ClassCode)
+                      + ",\"p_student\":" + Quote(PlayerProfile.Name)
+                      + ",\"p_data\":" + TeacherLog.ToJson() + "}";
+
+        Status = "Sending ...";
+        yield return Post("submit_log", body, (status, text) =>
+        {
+            if (status >= 200 && status < 300)
+            {
+                Pending = false;
+                Status = "Sent online  " + DateTime.Now.ToString("HH:mm");
+            }
+            else if (status >= 400 && status < 500 && text.Contains("unknown class code"))
+            {
+                Pending = false;   // trying again would not help
+                Status = "Class code not valid any more - ask your teacher";
+                Debug.LogWarning("CloudSync: the class code " + PlayerProfile.ClassCode + " does not exist.");
+            }
+            else
+            {
+                Status = "Offline - will be sent later";
+                Debug.LogWarning("CloudSync: upload failed (" + status + ") " + text);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ HTTP
+
+    /// <summary>POST to a database function: {url}/rest/v1/rpc/{function}. done(httpStatus, body); 0 = no connection.</summary>
+    static IEnumerator Post(string function, string json, Action<long, string> done)
+    {
+        string url = SupabaseUrl.TrimEnd('/') + "/rest/v1/rpc/" + function;
+
+        using (UnityWebRequest req = new UnityWebRequest(url, "POST"))
+        {
+            req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
+            req.downloadHandler = new DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+            req.SetRequestHeader("apikey", PublishableKey);
+
+            // The old "anon" keys are JWTs and also go into Authorization.
+            // The new sb_publishable_ keys must only be sent as apikey.
+            if (PublishableKey.StartsWith("eyJ"))
+                req.SetRequestHeader("Authorization", "Bearer " + PublishableKey);
+
+            req.timeout = 10;
+            yield return req.SendWebRequest();
+
+            long status = req.result == UnityWebRequest.Result.ConnectionError ? 0 : req.responseCode;
+            string text = req.downloadHandler != null ? req.downloadHandler.text ?? "" : "";
+            done(status, text);
+        }
+    }
+
+    /// <summary>"Ali \"the\" Great" → a JSON string literal.</summary>
+    static string Quote(string s)
+    {
+        StringBuilder sb = new StringBuilder("\"");
+        foreach (char c in s ?? "")
+        {
+            switch (c)
+            {
+                case '"': sb.Append("\\\""); break;
+                case '\\': sb.Append("\\\\"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                default:
+                    if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4"));
+                    else sb.Append(c);
+                    break;
+            }
+        }
+        return sb.Append('"').ToString();
+    }
+
+    // ------------------------------------------------------------------ coroutine host
+
+    /// <summary>An invisible object that survives scene changes and runs the requests.</summary>
+    internal class Runner : MonoBehaviour
+    {
+        static Runner instance;
+        Coroutine waiting;
+
+        public static Runner Instance
+        {
+            get
+            {
+                if (instance == null)
+                {
+                    GameObject go = new GameObject("Cloud Sync");
+                    go.hideFlags = HideFlags.HideInHierarchy;
+                    DontDestroyOnLoad(go);
+                    instance = go.AddComponent<Runner>();
+                }
+                return instance;
+            }
+        }
+
+        public void UploadSoon(float delay)
+        {
+            if (waiting != null)
+                StopCoroutine(waiting);
+            waiting = StartCoroutine(UploadAfter(delay));
+        }
+
+        IEnumerator UploadAfter(float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            waiting = null;
+            yield return Upload();
+        }
+    }
+}

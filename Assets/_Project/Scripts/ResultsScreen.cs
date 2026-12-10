@@ -217,11 +217,16 @@ public class ResultsScreen : MonoBehaviour
 
         if (cleared)
         {
-            bool lastWall = game.LevelIndex + 1 >= GameSession.LevelsPerWorld;
-            bool nextWorldOpen = game.WorldIndex + 1 < GameSession.WorldCount && GameSession.IsUnlocked(game.WorldIndex + 1);
-
-            string next = !lastWall ? "Next wall"
-                : (nextWorldOpen ? "Next world:  " + MathWorld.All[game.WorldIndex + 1].name : "World map");
+            string next = "World map";
+            if (GameSession.NextOpenWall(game.WorldIndex, game.LevelIndex, out int nextWorld, out int nextLevel))
+            {
+                if (nextWorld != game.WorldIndex)
+                    next = "Next world:  " + MathWorld.All[nextWorld].name;
+                else if (nextLevel == game.LevelIndex + 1)
+                    next = "Next wall";
+                else
+                    next = "Next open wall:  " + (nextLevel + 1);
+            }
 
             menu.Add(panel, next, new Vector2(0f, y), new Vector2(620f, 68f), game.NextLevel, 36);
             y -= 80f;

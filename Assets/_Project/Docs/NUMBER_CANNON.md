@@ -21,7 +21,7 @@ Rewards are tied to the math, never to speed:
 - **Streak** — correct first shots in a row multiply the score (×1 … ×5) and heat up the cannon's ember rings.
 - **Power-ups** — after three correct first shots in a row a crate drops: Scatter Shot, Slow Rebound, Aim Line, Hot Shot. The Hot Shot flies through the bricks it solves and reloads in flight: after each solved brick the NEXT number goes onto the ball at once.
 - **Stars** — 1 for clearing the wall, 2 for at least 80 % first-shot hits, 3 if no ball bounced off a wrong brick.
-- **Worlds** — five worlds with five walls each. 10 of 15 stars open the next world.
+- **Worlds** — five worlds with five walls each. In a class the teacher opens and locks the walls in the dashboard; without a class 10 of 15 stars open the next world.
 - **Adapting** — the aim help fades (full trajectory → short line → none) as first shots get better; after a lost ball the rebound is slower.
 - **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. Settings → Teacher report. **Open dashboard** there opens the teacher dashboard in the browser (class overview, calculating vs. guessing, multiplication grid, progress, reflections; English / German).
 
@@ -81,6 +81,8 @@ Game
 - **`MathWorld.cs`** — the five worlds and which tasks and brick textures belong to them.
 - **`LevelBuilder.cs`** — builds a new wall every round.
 - **`TeacherLog.cs`** — the click stream for the teacher, saved as JSON, export as CSV and as the HTML dashboard.
+- **`CloudSync.cs`** — `PlayerProfile` (name + class code of the child) and the upload of the teacher log to Supabase after every wall.
+- **`LoginPanel.cs`** — "Who is playing?": the child types a name and the class code (title screen, Settings → Player).
 - **`Resources/Teacher/TeacherDashboard.html`** — the teacher dashboard. The game copies it to `%USERPROFILE%\AppData\LocalLow\Team GraphiX\Number Cannon\TeacherDashboard\` with the student's data inside, plus `NumberCannon_<student>.json`. Import several of these JSON files in the dashboard to compare a class. Opened directly, it starts empty and offers a demo class.
 
 ### Actors
@@ -253,3 +255,26 @@ From a terminal (Unity must be closed): `powershell -File Tools\unity.ps1 Number
 The Unity scripts, the setup script, the Blender export scripts, the cannon and crate model, the juice effects (`build_juice.py`) and the placeholder sounds were created with
 Claude (AI) from the team's concept and Blender assets. Sound effects, voice lines and both music tracks are generated with ElevenLabs from the prompts in
 `AUDIO_ELEVENLABS.md`. Adjust this section so it matches what your team actually did before you hand the project in.
+
+---
+
+## 8. Online class (Supabase)
+
+The teacher logs in on the dashboard and sees the whole class; the children only type their name and a class code.
+
+```
+Game (child)                        Supabase                         Dashboard (teacher)
+name + class code  ── after every wall ──▶  submit_log(code, name, log)
+                                            player_logs  ◀── login (e-mail + password) ── classes, codes
+```
+
+1. Supabase → SQL Editor: run `Tools/supabase_setup.sql` once (tables, row level security, the two functions for the game).
+2. Authentication → Sign In / Providers → Email: switch off "Confirm email" for the demo (otherwise every new teacher confirms by e-mail first).
+3. Project URL and publishable key are in `CloudSync.cs` (`SupabaseUrl`, `PublishableKey`) and at the top of `Resources/Teacher/TeacherDashboard.html` (`window.NC_CLOUD`). The publishable key is public on purpose; never put the secret key into the game.
+4. Dashboard → Teacher login → create account → create a class → give the children the 6-letter code.
+
+Rules (in the SQL file): the game can only call `class_name(code)` and `submit_log(code, name, data)` and never read anything. A teacher reads and deletes only the data of their own classes. Without a class code or without internet the game works as before; the upload is retried at the next start.
+
+**Level access:** in a class the teacher opens and locks every wall (dashboard → class overview → Level access). The walls are stored in `classes.open_walls` (0..24 = world × 5 + wall); the game asks for them with `class_info(code)` when the title screen or the world map opens and every 20 s (`TitleMenu.RefreshClass`), and keeps the last list for offline play. Stars no longer unlock worlds in a class (`GameSession.IsWallOpen`); without a class the star rule still holds. The old "All worlds open" setting is gone, so children cannot open worlds themselves.
+
+Each child has an own progress on a shared computer: stars, best scores and the teacher log are stored per player name (`GameSession.Key`, `teacher_log_<name>.json`).

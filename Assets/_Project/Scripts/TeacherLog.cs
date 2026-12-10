@@ -81,9 +81,26 @@ public static class TeacherLog
 
     static Data data;
 
+    // One log per child: teacher_log_<name>.json (without a name: teacher_log.json)
     static string FilePath
     {
-        get { return Path.Combine(Application.persistentDataPath, "teacher_log.json"); }
+        get
+        {
+            string file = PlayerProfile.HasName ? "teacher_log_" + SafeFileName(PlayerProfile.Name) + ".json" : "teacher_log.json";
+            return Path.Combine(Application.persistentDataPath, file);
+        }
+    }
+
+    /// <summary>Called when another child logs in: the next access loads that child's log.</summary>
+    public static void SwitchPlayer()
+    {
+        data = null;
+    }
+
+    /// <summary>The whole log as JSON (for the upload).</summary>
+    public static string ToJson()
+    {
+        return JsonUtility.ToJson(Current);
     }
 
     public static Data Current
@@ -113,7 +130,9 @@ public static class TeacherLog
             data = new Data();
         }
 
-        if (string.IsNullOrEmpty(data.student))
+        if (PlayerProfile.HasName)
+            data.student = PlayerProfile.Name;
+        else if (string.IsNullOrEmpty(data.student))
             data.student = DefaultStudentName();
     }
 
@@ -156,7 +175,7 @@ public static class TeacherLog
 
     public static void Clear()
     {
-        data = new Data { student = DefaultStudentName() };
+        data = new Data { student = PlayerProfile.HasName ? PlayerProfile.Name : DefaultStudentName() };
         Save();
     }
 
@@ -206,6 +225,7 @@ public static class TeacherLog
         run.date = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
         Current.runs.Add(run);
         Save();
+        CloudSync.RequestUpload();
     }
 
     public static void RecordReflection(int world, int level, string hardTask, string trick)
@@ -219,6 +239,7 @@ public static class TeacherLog
             trick = trick
         });
         Save();
+        CloudSync.RequestUpload();
     }
 
     // ---------------------------------------------------------------- reading

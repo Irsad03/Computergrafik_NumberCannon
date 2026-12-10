@@ -18,8 +18,8 @@ using UnityEngine.UI;
 /// from Blender. The buttons, the cannon and the cannonball are real 3D
 /// objects in front of it.
 ///
-/// This script also owns the three panels that open from here:
-/// world map, settings and teacher report.
+/// This script also owns the panels that open from here:
+/// world map, settings, teacher report and "who is playing?" (LoginPanel).
 /// </summary>
 public class TitleMenu : MonoBehaviour
 {
@@ -54,6 +54,9 @@ public class TitleMenu : MonoBehaviour
     WorldMapPanel worldMap;
     SettingsPanel settings;
     TeacherPanel teacher;
+    LoginPanel login;
+    Text playerLine;
+    float classRefresh;    // seconds until the open walls are asked for again
 
     Transform[] dots;
     Vector3[] buttonRestScale;
@@ -71,6 +74,7 @@ public class TitleMenu : MonoBehaviour
         worldMap = gameObject.AddComponent<WorldMapPanel>();
         settings = gameObject.AddComponent<SettingsPanel>();
         teacher = gameObject.AddComponent<TeacherPanel>();
+        login = gameObject.AddComponent<LoginPanel>();
 
         buttonRestScale = new Vector3[buttons.Length];
         buttonHalfSize = new Vector2[buttons.Length];
@@ -116,6 +120,16 @@ public class TitleMenu : MonoBehaviour
             OpenWorldMap();
         }
 
+        // Nobody logged in on this computer yet: ask who is playing.
+        if (!PlayerProfile.HasName && !AutoTest.IsRunning)
+            OpenLogin();
+
+        // Games that could not be sent last time (offline) go out now.
+        CloudSync.RetryPending();
+
+        // Which walls did the teacher open? (also every 20 s, see Update)
+        RefreshClass();
+
         SnapAim();
     }
 
@@ -131,17 +145,33 @@ public class TitleMenu : MonoBehaviour
         UIKit.Label(root, "Hint", "UP / DOWN   SELECT          ENTER   FIRE", 24, UIKit.Dim, TextAnchor.LowerCenter,
             new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1200f, 34f));
 
+        playerLine = UIKit.Label(root, "Player", "", 26, UIKit.Cream, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(30f, -24f), new Vector2(1000f, 70f));
+
         UIKit.Label(root, "Credits", "Team GraphiX  ·  Esma Canbaz  ·  Irsad Celik  ·  Ali Kilci", 20, UIKit.Dim, TextAnchor.LowerRight,
             new Vector2(1f, 0f), new Vector2(-30f, 22f), new Vector2(800f, 30f));
     }
 
     bool PanelOpen
     {
-        get { return worldMap.IsOpen || settings.IsOpen || teacher.IsOpen; }
+        get { return worldMap.IsOpen || settings.IsOpen || teacher.IsOpen || login.IsOpen; }
     }
 
     void Update()
     {
+        if (playerLine != null)
+        {
+            string line = PlayerProfile.Summary;
+            if (line.Length > 0 && CloudSync.Status.Length > 0)
+                line += "\n<size=20><color=#a59cc2>" + CloudSync.Status + "</color></size>";
+            playerLine.text = line;
+        }
+
+        // The teacher may open a wall during the lesson: ask again now and then.
+        classRefresh -= Time.unscaledDeltaTime;
+        if (classRefresh <= 0f)
+            RefreshClass();
+
         bool main = !PanelOpen;
 
         // The 3D menu rests while a panel is open,
@@ -474,6 +504,21 @@ public class TitleMenu : MonoBehaviour
     {
         CloseAll();
         worldMap.Open(this);
+        RefreshClass();
+    }
+
+    /// <summary>Asks the server which walls are open; rebuilds the world map when that changed.</summary>
+    void RefreshClass()
+    {
+        classRefresh = 20f;
+        CloudSync.RefreshClass(changed =>
+        {
+            if (changed && this != null && worldMap != null && worldMap.IsOpen)
+            {
+                worldMap.Close();
+                worldMap.Open(this);
+            }
+        });
     }
 
     public void OpenSettings()
@@ -488,6 +533,13 @@ public class TitleMenu : MonoBehaviour
         teacher.Open(this);
     }
 
+    /// <summary>"Who is playing?" - name and class code.</summary>
+    public void OpenLogin()
+    {
+        CloseAll();
+        login.Open(this);
+    }
+
     /// <summary>Called by a panel when it closes: ignore input for the rest of this frame.</summary>
     public void BlockInput()
     {
@@ -499,6 +551,7 @@ public class TitleMenu : MonoBehaviour
         worldMap.Close();
         settings.Close();
         teacher.Close();
+        login.Close();
     }
 
     /// <summary>Starts a wall: world 0 - 4, wall 0 - 4.</summary>

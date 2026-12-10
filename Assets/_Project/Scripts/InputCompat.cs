@@ -20,6 +20,12 @@ using UnityEngine.InputSystem;
 /// </summary>
 public static class InputCompat
 {
+    /// <summary>
+    /// True while the child types a name (LoginPanel). Letter shortcuts such
+    /// as M (mute) and T (teacher) are switched off, so "Emma" stays a name.
+    /// </summary>
+    public static bool TextInputActive;
+
     /// <summary>True on the frame the player clicks or taps.</summary>
     public static bool PointerPressed()
     {
@@ -55,6 +61,7 @@ public static class InputCompat
     /// <summary>True on the frame the M key goes down (sound on / off).</summary>
     public static bool MutePressed()
     {
+        if (TextInputActive) return false;
         return Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame;
     }
 
@@ -91,6 +98,7 @@ public static class InputCompat
     /// <summary>T opens the teacher report.</summary>
     public static bool TeacherPressed()
     {
+        if (TextInputActive) return false;
         return Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame;
     }
 

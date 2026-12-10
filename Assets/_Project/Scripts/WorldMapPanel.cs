@@ -9,9 +9,10 @@ using UnityEngine.UI;
 ///   Enter .......... play
 ///   Esc ............ back to the title
 ///
-/// A world opens when the one before it has 10 of its 15 stars - children
-/// move forward by mastery, not by minutes. (A teacher can open all worlds
-/// in the settings.)
+/// In a class the teacher opens and locks every wall in the dashboard; only
+/// open walls can be chosen. Without a class a world opens when the one
+/// before it has 10 of its 15 stars - children move forward by mastery,
+/// not by minutes.
 /// </summary>
 public class WorldMapPanel : MonoBehaviour
 {
@@ -69,7 +70,13 @@ public class WorldMapPanel : MonoBehaviour
             item.enabled = unlocked;
             item.onAdjust = step =>
             {
-                wall[world] = (wall[world] + step + GameSession.LevelsPerWorld) % GameSession.LevelsPerWorld;
+                // step over walls the teacher locked
+                for (int tries = 0; tries < GameSession.LevelsPerWorld; tries++)
+                {
+                    wall[world] = (wall[world] + step + GameSession.LevelsPerWorld) % GameSession.LevelsPerWorld;
+                    if (GameSession.IsWallOpen(world, wall[world]))
+                        break;
+                }
                 RefreshRow(world);
             };
 
@@ -80,7 +87,9 @@ public class WorldMapPanel : MonoBehaviour
 
             string sub = unlocked
                 ? info.subtitle
-                : "Locked  ·  earn " + GameSession.StarsToUnlock + " stars in " + MathWorld.All[w - 1].name;
+                : GameSession.TeacherControlled
+                    ? "Locked  ·  your teacher opens this world"
+                    : "Locked  ·  earn " + GameSession.StarsToUnlock + " stars in " + MathWorld.All[w - 1].name;
 
             subTexts[w] = UIKit.Label(item.rect, "Subtitle", sub, 22, UIKit.Dim, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(118f, -26f), new Vector2(800f, 30f), false);
@@ -112,7 +121,11 @@ public class WorldMapPanel : MonoBehaviour
     void RefreshRow(int w)
     {
         bool unlocked = GameSession.IsUnlocked(w);
-        wallTexts[w].text = unlocked ? "<  WALL " + (wall[w] + 1) + " / " + GameSession.LevelsPerWorld + "  >" : "";
+        int open = 0;
+        for (int l = 0; l < GameSession.LevelsPerWorld; l++)
+            if (GameSession.IsWallOpen(w, l)) open++;
+        string arrows = open > 1 ? "<  " : "";
+        wallTexts[w].text = unlocked ? arrows + "WALL " + (wall[w] + 1) + " / " + GameSession.LevelsPerWorld + (open > 1 ? "  >" : "") : "";
 
         int earned = GameSession.GetStars(w, wall[w]);
         for (int s = 0; s < 3; s++)

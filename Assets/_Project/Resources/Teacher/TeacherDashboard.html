@@ -8,6 +8,13 @@
 // The game (TeacherLog.ExportDashboard) puts the student's teacher_log.json between the two markers.
 // Opened straight from the project, there is no data here and the page starts empty.
 window.NC_EMBED = /*NC_DATA_START*/null/*NC_DATA_END*/;
+
+// ---- Online class (Supabase): the same two values as in Assets/_Project/Scripts/CloudSync.cs ----
+// Empty = no teacher login, the page works with files only.
+window.NC_CLOUD = {
+  url: "https://tdhvuhaqprhkynkqprks.supabase.co",
+  key: "sb_publishable_skQdVR6vaT5TgV9X2T9eaw_LdGDZJLi"    // the publishable key "sb_publishable_..." (or the legacy "anon public" key) - NEVER the secret key
+};
 </script>
 <style>
 :root {
@@ -210,6 +217,53 @@ table.data th.n { text-align: right; }
 .svg-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .svg-chart text { font-family: var(--font-body); }
 
+/* ---------- teacher login / classes ---------- */
+.login-card { max-width: 440px; margin: 60px auto; }
+.login-card h1 { font-size: 28px; color: var(--cream); margin: 0 0 6px; }
+.field { display: grid; gap: 6px; margin: 14px 0; }
+.field label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+.field input, .side select {
+  width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line);
+  background: #120e27; color: var(--text); font-size: 15px;
+}
+.field input:focus, .side select:focus { outline: 2px solid var(--orange); outline-offset: 1px; }
+.form-actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+.msg { margin-top: 12px; font-size: 13.5px; }
+.msg.err { color: #ff9a7a; }
+.msg.ok { color: var(--good); }
+.class-box > * { min-width: 0; max-width: 100%; }
+.class-box { margin: 0 0 18px; padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 10px; }
+.code-pill { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,148,36,.1); border: 1px dashed rgba(255,148,36,.5); }
+.code-pill b { font-family: var(--font); font-size: 20px; letter-spacing: .12em; color: var(--orange); }
+.code-pill small { display: block; font-size: 11px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
+.mini { padding: 5px 9px; font-size: 12.5px; border-radius: 8px; }
+.sync { font-size: 12px; color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.big-code { font-family: var(--font); font-size: 56px; letter-spacing: .14em; color: var(--orange); margin: 10px 0; }
+.who-chip { font-size: 13px; color: var(--dim); white-space: nowrap; }
+table.data th.sort { cursor: pointer; user-select: none; }
+table.data th.sort:hover { color: var(--cream); }
+table.data th .arr { color: var(--orange); margin-left: 4px; }
+
+/* ---------- level access ---------- */
+.access { display: grid; gap: 8px; }
+.access-row { display: grid; grid-template-columns: 190px repeat(5, minmax(0, 1fr)) 150px; gap: 6px; align-items: center; }
+.access-row .wn { font-weight: 700; font-size: 13.5px; line-height: 1.2; }
+.access-row .wn small { display: block; color: var(--dim); font-weight: 600; font-size: 11.5px; }
+.wbtn {
+  height: 50px; border-radius: 10px; cursor: pointer; border: 1px solid var(--line);
+  background: var(--panel); color: var(--faint); display: grid; place-items: center; line-height: 1.15;
+  font-family: var(--font); font-size: 13px; padding: 2px;
+}
+.wbtn small { font-family: var(--font-body); font-size: 10.5px; font-weight: 600; }
+.wbtn.open { background: rgba(255,148,36,.16); border-color: var(--orange); color: var(--cream); }
+.wbtn.open small { color: var(--orange); }
+.wbtn:hover { border-color: var(--cream); }
+.wbtn:disabled { opacity: .6; cursor: wait; }
+.row-acts { display: flex; gap: 4px; justify-content: flex-end; }
+.access-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+.access-tools .grow { flex: 1; }
+.saved { font-size: 12.5px; color: var(--good); }
+
 /* ---------- empty state ---------- */
 .empty-state { max-width: 760px; margin: 50px auto; text-align: center; }
 .empty-state h1 { font-size: 34px; color: var(--cream); margin: 18px 0 8px; }
@@ -283,6 +337,8 @@ footer { margin-top: 34px; color: var(--faint); font-size: 12px; text-align: cen
   <button class="btn ghost no-print" id="btnDemo"><span data-t="demo">Demo class</span></button>
   <button class="btn ghost no-print" id="btnSave"><span data-t="saveClass">Save class file</span></button>
   <button class="btn ghost no-print" id="btnPrint"><span data-t="print">Print</span></button>
+  <span class="who-chip no-print" id="whoChip" style="display:none"></span>
+  <button class="btn primary no-print" id="btnCloud" style="display:none"></button>
   <div class="seg" role="group" aria-label="Language">
     <button data-lang="de">DE</button><button data-lang="en">EN</button>
   </div>
@@ -362,9 +418,28 @@ const TEXT = {
     tableWord: "{n}× table", terms: "Terms", noneOfThem: "None of them",
     tricks: { "Swapping the factors": "Swapping the factors", "Splitting the task": "Splitting the task", "Counting in steps": "Counting in steps", "I just knew it": "I just knew it" },
     footer: "Number Cannon · Team GraphiX · The data stays on this computer.",
+    footerCloud: "Number Cannon · Team GraphiX · Data of your online class (Supabase).",
     thresholds: "Thresholds: {a} % first-shot hits, {s} s aiming time.",
     students1: "student", studentsN: "students",
-    weakStudents: "Weakest here: {list}"
+    weakStudents: "Weakest here: {list}",
+    colPoints: "Points", kPoints: "Points", kPointsFoot: "best score of every wall, added up",
+    teacherLogin: "Teacher login", logout: "Log out",
+    loginTitle: "Teacher login", loginSub: "Log in to see your classes. The children only type their name and the class code in the game.",
+    email: "E-mail", password: "Password", doLogin: "Log in", doSignup: "Create account",
+    signupDone: "Account created. If Supabase asks for it, confirm the e-mail first, then log in.",
+    loginFail: "Login failed: {m}", offlineWork: "Without login: use \"Import student data\" or the demo class.",
+    classLabel: "Class", newClass: "+ New class", copy: "Copy", copied: "Code copied", refresh: "Refresh", updatedAt: "updated {t}",
+    codeLabel: "Class code",
+    newClassTitle: "Create a class", newClassSub: "Give the class a name. You get a code that the children type in the game.",
+    className: "Name of the class", create: "Create", cancel: "Cancel", classPh: "e.g. 4B Maths",
+    noStudentsTitle: "No data in {c} yet",
+    noStudentsText: "Give the children this code. In the game they type their name and the code – after every wall their results appear here.",
+    removeCloudConfirm: "Delete all data of {n} in this class? This cannot be undone.",
+    netError: "No connection to the server: {m}", sessionGone: "Please log in again.",
+    access: "Level access", accessEx: "You decide which walls the class may play – click a wall to open 🔓 or lock 🔒 it. The games pick it up within 20 seconds. Stars no longer unlock anything in a class.",
+    openAll: "Open everything", lockAll: "Only world 1, wall 1", worldAll: "all", worldNone: "none",
+    wallOpen: "open", wallLocked: "locked", savedOk: "Saved ✓", minOne: "At least one wall must stay open.",
+    clearedBy: "{n}/{m} cleared", wallTip: "{w} · wall {l}: {state}"
   },
   de: {
     brandSmall: "Lehrer-Dashboard", import: "Schülerdaten importieren", demo: "Demo-Klasse", saveClass: "Klassendatei speichern", print: "Drucken",
@@ -423,9 +498,28 @@ const TEXT = {
     tableWord: "{n}er-Reihe", terms: "Terme", noneOfThem: "Keine davon",
     tricks: { "Swapping the factors": "Faktoren tauschen", "Splitting the task": "Aufgabe zerlegen", "Counting in steps": "In Schritten zählen", "I just knew it": "Wusste ich einfach" },
     footer: "Number Cannon · Team GraphiX · Die Daten bleiben auf diesem Computer.",
+    footerCloud: "Number Cannon · Team GraphiX · Daten deiner Online-Klasse (Supabase).",
     thresholds: "Grenzen: {a} % Treffer beim ersten Schuss, {s} s Zielzeit.",
     students1: "Kind", studentsN: "Kinder",
-    weakStudents: "Am schwächsten: {list}"
+    weakStudents: "Am schwächsten: {list}",
+    colPoints: "Punkte", kPoints: "Punkte", kPointsFoot: "beste Punkte je Mauer, zusammengezählt",
+    teacherLogin: "Lehrer-Login", logout: "Abmelden",
+    loginTitle: "Lehrer-Login", loginSub: "Melde dich an, um deine Klassen zu sehen. Die Kinder geben im Spiel nur ihren Namen und den Klassencode ein.",
+    email: "E-Mail", password: "Passwort", doLogin: "Anmelden", doSignup: "Konto erstellen",
+    signupDone: "Konto erstellt. Falls Supabase eine Bestätigung verlangt, zuerst die E-Mail bestätigen, dann anmelden.",
+    loginFail: "Anmelden fehlgeschlagen: {m}", offlineWork: "Ohne Login: „Schülerdaten importieren“ oder die Demo-Klasse nutzen.",
+    classLabel: "Klasse", newClass: "+ Neue Klasse", copy: "Kopieren", copied: "Code kopiert", refresh: "Aktualisieren", updatedAt: "aktualisiert {t}",
+    codeLabel: "Klassencode",
+    newClassTitle: "Klasse anlegen", newClassSub: "Gib der Klasse einen Namen. Du bekommst einen Code, den die Kinder im Spiel eingeben.",
+    className: "Name der Klasse", create: "Anlegen", cancel: "Abbrechen", classPh: "z. B. 4B Mathe",
+    noStudentsTitle: "Noch keine Daten in {c}",
+    noStudentsText: "Gib den Kindern diesen Code. Im Spiel geben sie ihren Namen und den Code ein – nach jeder Mauer erscheinen ihre Ergebnisse hier.",
+    removeCloudConfirm: "Alle Daten von {n} in dieser Klasse löschen? Das kann nicht rückgängig gemacht werden.",
+    netError: "Keine Verbindung zum Server: {m}", sessionGone: "Bitte melde dich erneut an.",
+    access: "Level-Freigabe", accessEx: "Du bestimmst, welche Mauern die Klasse spielen darf – klicke eine Mauer an, um sie zu öffnen 🔓 oder zu sperren 🔒. Die Spiele übernehmen das innerhalb von 20 Sekunden. Sterne schalten in einer Klasse nichts mehr frei.",
+    openAll: "Alles öffnen", lockAll: "Nur Welt 1, Mauer 1", worldAll: "alle", worldNone: "keine",
+    wallOpen: "offen", wallLocked: "gesperrt", savedOk: "Gespeichert ✓", minOne: "Mindestens eine Mauer muss offen bleiben.",
+    clearedBy: "{n}/{m} geschafft", wallTip: "{w} · Mauer {l}: {state}"
   }
 };
 
@@ -474,7 +568,7 @@ function loadStore() {
 function saveStore() {
   try {
     const keep = students.filter(s => s.source === "file").map(s => ({ id: s.id, data: s.data }));
-    localStorage.setItem("numbercannon-teacher", JSON.stringify({ lang, students: keep, aliases: store.aliases || {} }));
+    localStorage.setItem("numbercannon-teacher", JSON.stringify({ lang, students: keep, aliases: store.aliases || {}, classId: store.classId || null }));
   } catch (e) { /* private mode or file:// without storage – the page still works */ }
 }
 
@@ -589,7 +683,10 @@ function stats(s) {
     const b = best[key] || (best[key] = { stars: 0, cleared: false, tried: true });
     if (r.cleared) { b.cleared = true; b.stars = Math.max(b.stars, r.stars); }
   }
-  let walls = 0, stars = 0;
+  let walls = 0, stars = 0, points = 0;
+  const bestScore = {};
+  for (const r of runs) { const key = r.world + "-" + r.level; bestScore[key] = Math.max(bestScore[key] || 0, r.score); }
+  for (const k in bestScore) points += bestScore[k];
   for (const k in best) { if (best[k].cleared) walls++; stars += best[k].stars; }
 
   const dates = [].concat(d.runs.map(r => r.date), d.reflections.map(r => r.date), [d.exported]).filter(Boolean).sort();
@@ -601,7 +698,7 @@ function stats(s) {
   const weakest = ranked.length && ranked[0].acc < 0.9 ? ranked[0] : null;
 
   return {
-    hits, misses, total, acc, aim, bounces, runs, best, walls, stars, last,
+    hits, misses, total, acc, aim, bounces, runs, best, walls, stars, points, last,
     tables: tableList, ranked, weakest, facts,
     profile: profileOf(acc, aim, total)
   };
@@ -797,9 +894,10 @@ function heatmap(st) {
    ===================================================================== */
 function renderSide() {
   const side = document.getElementById("side");
-  if (!students.length) { side.innerHTML = `<h3>${esc(t("students"))}</h3><p class="hint">${esc(t("sideHint"))}</p>`; return; }
-  let h = "";
-  if (students.length > 1) {
+  const top = session ? `<h3>${esc(t("classLabel"))}</h3>` + renderClassBox() : "";
+  if (!students.length) { side.innerHTML = top + `<h3>${esc(t("students"))}</h3>` + (session ? "" : `<p class="hint">${esc(t("sideHint"))}</p>`); return; }
+  let h = top;
+  if (students.length > 1 || session) {
     h += `<button class="nav-item ${view === "class" ? "on" : ""}" data-go="class"><span class="avatar" style="background:var(--orange)">∑</span><span class="nm">${esc(t("classNav"))}</span><span class="pc">${students.length}</span></button>`;
   }
   h += `<h3>${esc(t("students"))}</h3>`;
@@ -807,7 +905,7 @@ function renderSide() {
     const st = s._st;
     h += `<button class="nav-item ${view === s.id ? "on" : ""}" data-go="${esc(s.id)}">${avatarFor(s)}<span class="nm">${esc(displayName(s))}</span><span class="pc">${st.total ? pct(st.acc) + " %" : "–"}</span></button>`;
   }
-  h += `<p class="hint">${esc(t("sideHint"))}</p>`;
+  if (!session) h += `<p class="hint">${esc(t("sideHint"))}</p>`;
   side.innerHTML = h;
 }
 function sortedStudents() { return students.slice().sort((a, b) => displayName(a).localeCompare(displayName(b), lang)); }
@@ -828,6 +926,33 @@ function renderEmpty() {
       <div class="card"><span class="n">2</span><div>${t("emptyStep2")}</div></div>
       <div class="card"><span class="n">3</span><div>${esc(t("emptyStep3"))}</div></div>
     </div></div>`;
+}
+
+let sortKey = "name", sortDir = 1;
+function sortTh(key, label, cls) {
+  const on = sortKey === key;
+  return `<th class="sort ${cls}" data-sort="${key}">${esc(t(label))}${on ? `<span class="arr">${sortDir > 0 ? "▲" : "▼"}</span>` : ""}</th>`;
+}
+function sortForTable(list) {
+  const order = { support: 0, guess: 1, calc: 2, fluent: 3, none: 4 };
+  const val = s => {
+    const st = s._st;
+    switch (sortKey) {
+      case "points": return st.points;
+      case "acc": return st.total ? st.acc : -1;
+      case "aim": return st.total ? st.aim : 999;
+      case "walls": return st.walls;
+      case "stars": return st.stars;
+      case "last": return st.last || "";
+      case "profile": return order[st.profile];
+      default: return displayName(s).toLowerCase();
+    }
+  };
+  return list.slice().sort((a, b) => {
+    const x = val(a), y = val(b);
+    const c = typeof x === "string" ? x.localeCompare(y, lang) : x - y;
+    return c * sortDir || displayName(a).localeCompare(displayName(b), lang);
+  });
 }
 
 function renderClass() {
@@ -867,6 +992,7 @@ function renderClass() {
     ${kpi(t("kAim"), aimN ? fmt1(aimT / aimN) : "–", aimN ? "s" : "", esc(t("kAimFoot")))}
     ${kpi(t("kWalls"), walls, "", esc(t("kWallsFoot", { s: stars })))}
   </div>`;
+  if (session) h += renderAccess();
 
   h += `<div class="grid g-2 section">
     <div class="card"><h2>${esc(t("weakTables"))}</h2><p class="explain">${esc(t("weakTablesEx", { m: MIN_TABLE }))}</p>
@@ -880,13 +1006,14 @@ function renderClass() {
 
   h += `<div class="card section"><h2>${esc(t("studentList"))}</h2>
     <div style="overflow-x:auto"><table class="data"><thead><tr>
-      <th>${esc(t("colStudent"))}</th><th>${esc(t("colProfile"))}</th><th class="n">${esc(t("colHit"))}</th><th class="n">${esc(t("colAim"))}</th>
-      <th class="n">${esc(t("colWalls"))}</th><th class="n">${esc(t("colStars"))}</th><th>${esc(t("colWeak"))}</th><th>${esc(t("colLast"))}</th></tr></thead><tbody>`;
-  for (const s of list) {
+      ${sortTh("name", "colStudent", "")}${sortTh("profile", "colProfile", "")}${sortTh("points", "colPoints", "n")}${sortTh("acc", "colHit", "n")}${sortTh("aim", "colAim", "n")}
+      ${sortTh("walls", "colWalls", "n")}${sortTh("stars", "colStars", "n")}<th>${esc(t("colWeak"))}</th>${sortTh("last", "colLast", "")}</tr></thead><tbody>`;
+  for (const s of sortForTable(list)) {
     const st = s._st;
     h += `<tr class="click" data-go="${esc(s.id)}">
       <td><div class="who">${avatarFor(s)}${esc(displayName(s))}</div></td>
       <td>${chip(st.profile)}</td>
+      <td class="n">${st.points}</td>
       <td class="n">${st.total ? pct(st.acc) + " %" : "–"} <span class="muted" style="font-family:var(--font-body);font-size:12px">${st.total ? st.hits + "/" + st.total : ""}</span></td>
       <td class="n">${st.total ? fmt1(st.aim) + " s" : "–"}</td>
       <td class="n">${st.walls}</td><td class="n">${st.stars} ★</td>
@@ -899,7 +1026,7 @@ function renderClass() {
 
 function renderStudent(s) {
   const st = s._st, d = s.data, name = displayName(s);
-  const srcText = s.source === "game" ? t("srcGame") : s.source === "demo" ? t("srcDemo") : t("srcFile");
+  const srcText = s.source === "game" ? t("srcGame") : s.source === "demo" ? t("srcDemo") : s.source === "cloud" ? (currentClass() ? (lang === "de" ? "der Online-Klasse " : "the online class ") + currentClass().name : "") : t("srcFile");
 
   let h = `<div class="page-head">${avatarFor(s, 52)}
     <div class="grow"><h1>${esc(name)} ${chip(st.profile)}${demoMode ? `<span class="demo-flag">Demo</span>` : ""}</h1>
@@ -910,7 +1037,7 @@ function renderStudent(s) {
     ${kpi(t("kHit"), st.total ? pct(st.acc) : "–", st.total ? "%" : "", esc(t("kHitFoot", { h: st.hits, t: st.total })))}
     ${kpi(t("kAim"), st.total ? fmt1(st.aim) : "–", st.total ? "s" : "", esc(t("kAimFoot")))}
     ${kpi(t("kWalls"), st.walls, "", esc(t("kWallsFoot", { s: st.stars })))}
-    ${kpi(t("kStars"), st.stars, "★", esc(t("kStarsFoot", { m: WORLDS * WALLS * 3 })))}
+    ${kpi(t("kPoints"), st.points, "", esc(t("kPointsFoot")))}
   </div>`;
 
   // profile explanation + next steps
@@ -992,18 +1119,31 @@ function render() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.getAttribute("data-t")); });
   document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
-  document.getElementById("btnSave").style.display = students.length > 1 && !demoMode ? "" : "none";
+  document.getElementById("btnSave").style.display = students.length > 1 && !demoMode && !session ? "" : "none";
+  document.getElementById("btnImport").style.display = session ? "none" : "";
+  document.getElementById("btnDemo").style.display = session ? "none" : "";
+  const bc = document.getElementById("btnCloud"), who = document.getElementById("whoChip");
+  bc.style.display = cloudOn ? "" : "none";
+  bc.textContent = session ? t("logout") : t("teacherLogin");
+  bc.className = session ? "btn ghost no-print" : "btn primary no-print";
+  who.style.display = session ? "" : "none";
+  who.textContent = session ? session.email : "";
   for (const s of students) s._st = stats(s);
   if (view !== "class" && !students.find(s => s.id === view)) view = "class";
-  if (view === "class" && students.length === 1) view = students[0].id;
+  if (view === "class" && students.length === 1 && !session) view = students[0].id;
 
   renderSide();
   const main = document.getElementById("main");
   let h;
-  if (!students.length) h = renderEmpty();
+  if (pageMode === "login" && !session) h = renderLogin();
+  else if (session && (pageMode === "newclass" || !classes.length)) h = renderNewClass();
+  else if (session && !students.length) h = renderNoStudents();
+  else if (!students.length) h = renderEmpty();
   else if (view === "class") h = renderClass();
   else h = renderStudent(students.find(s => s.id === view));
-  main.innerHTML = h + `<footer>${esc(t("footer"))}</footer>`;
+  main.innerHTML = h + `<footer>${esc(t(session ? "footerCloud" : "footer"))}</footer>`;
+  const f = document.getElementById(pageMode === "login" ? (lastEmail ? "pw" : "em") : "cn");
+  if (f && !f.value) f.focus();
 }
 
 /* =====================================================================
@@ -1135,6 +1275,228 @@ function loadDemo() {
   window.scrollTo(0, 0);
 }
 
+
+/* =====================================================================
+   Online class (Supabase): teacher login, classes, the children's data.
+   Talks to Supabase with plain fetch() - no library needed.
+   ===================================================================== */
+const CLOUD = window.NC_CLOUD || {};
+const cloudOn = !!(CLOUD.url && CLOUD.key);
+const CLOUD_URL = (CLOUD.url || "").replace(/\/+$/, "");
+let session = null;          // { access_token, refresh_token, expires_at, email }
+let classes = [];            // [{ id, name, join_code }]
+let classId = null;
+let cloudMsg = "";           // last error / info for the login form
+let lastLoad = null;
+let busy = false;
+let lastEmail = "";
+let pageMode = "";           // "" | "login" | "newclass"
+
+function loadSession() {
+  try { return JSON.parse(localStorage.getItem("numbercannon-session") || "null"); } catch (e) { return null; }
+}
+function saveSession(s) {
+  session = s;
+  try { s ? localStorage.setItem("numbercannon-session", JSON.stringify(s)) : localStorage.removeItem("numbercannon-session"); } catch (e) {}
+}
+function sessionFrom(r) {
+  return { access_token: r.access_token, refresh_token: r.refresh_token,
+           expires_at: r.expires_at || Math.floor(Date.now() / 1000) + (r.expires_in || 3600),
+           email: (r.user && r.user.email) || (session && session.email) || "" };
+}
+function errText(j, status) {
+  return (j && (j.msg || j.message || j.error_description || j.error)) || ("HTTP " + status);
+}
+async function authCall(path, body) {
+  const res = await fetch(CLOUD_URL + "/auth/v1/" + path, {
+    method: "POST", headers: { "apikey": CLOUD.key, "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  let j = null; try { j = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(errText(j, res.status));
+  return j || {};
+}
+async function ensureFresh() {
+  if (!session) throw new Error(t("sessionGone"));
+  if (session.expires_at - 60 > Date.now() / 1000) return;
+  try { saveSession(sessionFrom(await authCall("token?grant_type=refresh_token", { refresh_token: session.refresh_token }))); }
+  catch (e) { saveSession(null); throw new Error(t("sessionGone")); }
+}
+async function rest(method, path, body, prefer) {
+  await ensureFresh();
+  const headers = { "apikey": CLOUD.key, "Authorization": "Bearer " + session.access_token, "Content-Type": "application/json" };
+  if (prefer) headers["Prefer"] = prefer;
+  const res = await fetch(CLOUD_URL + "/rest/v1/" + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await res.json(); } catch (e) {}
+  if (res.status === 401) { saveSession(null); throw new Error(t("sessionGone")); }
+  if (!res.ok) throw new Error(errText(j, res.status));
+  return j;
+}
+function isoToStamp(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function cloudLogin(email, password, signup) {
+  busy = true; cloudMsg = ""; lastEmail = email;
+  document.querySelectorAll("#loginForm button").forEach(b => b.disabled = true);
+  try {
+    if (signup) {
+      const r = await authCall("signup", { email, password });
+      if (!r.access_token) { cloudMsg = "ok:" + t("signupDone"); busy = false; render(); return; }
+      saveSession(sessionFrom(r));
+    } else {
+      saveSession(sessionFrom(await authCall("token?grant_type=password", { email, password })));
+    }
+    if (!session.email) session.email = email;
+    saveSession(session);
+    pageMode = "";
+    await loadClasses();
+  } catch (e) {
+    cloudMsg = "err:" + t("loginFail", { m: e.message });
+  }
+  busy = false;
+  render();
+}
+function cloudLogout() {
+  if (session) fetch(CLOUD_URL + "/auth/v1/logout", { method: "POST", headers: { "apikey": CLOUD.key, "Authorization": "Bearer " + session.access_token } }).catch(() => {});
+  saveSession(null);
+  classes = []; classId = null; students = []; pageMode = ""; view = "class";
+  startLocal();
+}
+async function loadClasses() {
+  classes = await rest("GET", "classes?select=id,name,join_code,open_walls,created_at&order=created_at.asc");
+  const remembered = store.classId;
+  classId = classes.find(c => c.id === remembered) ? remembered : (classes[0] && classes[0].id) || null;
+  if (!classes.length) pageMode = "newclass";
+  await loadClassData();
+}
+async function loadClassData() {
+  students = []; demoMode = false;
+  if (!classId) { render(); return; }
+  const rows = await rest("GET", "player_logs?select=student,data,updated_at&class_id=eq." + encodeURIComponent(classId));
+  for (const r of rows) {
+    const d = Object.assign({}, r.data || {}, { student: r.student, exported: isoToStamp(r.updated_at) });
+    addStudent(d, "cloud");
+  }
+  if (view !== "class" && !students.find(s => s.id === view)) view = "class";
+  lastLoad = new Date();
+  render();
+}
+async function createClass(name) {
+  busy = true; render();
+  try {
+    const rows = await rest("POST", "classes", { name }, "return=representation");
+    const created = rows[0];
+    if (!Array.isArray(created.open_walls)) created.open_walls = [0, 1, 2, 3, 4];
+    classes.push(created); classId = created.id; store.classId = classId; saveStore();
+    pageMode = ""; view = "class";
+    await loadClassData();
+  } catch (e) { toast(t("netError", { m: e.message })); }
+  busy = false; render();
+}
+async function cloudRemoveStudent(s) {
+  await rest("DELETE", "player_logs?class_id=eq." + encodeURIComponent(classId) + "&student=eq." + encodeURIComponent(s.data.student));
+  await loadClassData();
+}
+async function cloudRefresh(quiet) {
+  if (!session || !classId || busy) return;
+  try { await loadClassData(); } catch (e) { if (!quiet) toast(t("netError", { m: e.message })); if (!session) render(); }
+}
+setInterval(() => { if (document.visibilityState === "visible") cloudRefresh(true); }, 30000);
+
+function currentClass() { return classes.find(c => c.id === classId) || null; }
+
+/* ---------- level access: which walls the class may play ---------- */
+let accessSaved = false;
+function renderAccess() {
+  const c = currentClass();
+  if (!c) return "";
+  const open = new Set(c.open_walls || []);
+  const total = students.length;
+  let h = `<div class="card section" id="access"><h2>${esc(t("access"))}</h2><p class="explain">${esc(t("accessEx"))}</p>
+    <div class="access-tools no-print"><button class="btn mini" data-act="walls-all">🔓 ${esc(t("openAll"))}</button>
+      <button class="btn mini ghost" data-act="walls-first">🔒 ${esc(t("lockAll"))}</button><span class="grow"></span>
+      ${accessSaved ? `<span class="saved">${esc(t("savedOk"))}</span>` : ""}</div><div class="access">`;
+  for (let w = 0; w < WORLDS; w++) {
+    h += `<div class="access-row"><div class="wn"><span style="color:${WORLD_COLORS[w]}">■</span> ${esc(WORLD_NAMES[w])}<small>${esc(t("worldNames")[w])}</small></div>`;
+    for (let l = 0; l < WALLS; l++) {
+      const i = w * WALLS + l, on = open.has(i);
+      const done = students.filter(st => st._st && st._st.best[w + "-" + l] && st._st.best[w + "-" + l].cleared).length;
+      const tip = `<b>${esc(t("wallTip", { w: WORLD_NAMES[w], l: l + 1, state: on ? t("wallOpen") : t("wallLocked") }))}</b>` +
+        (total ? `<br><span class='d'>${esc(t("clearedBy", { n: done, m: total }))}</span>` : "");
+      h += `<button class="wbtn ${on ? "open" : ""}" data-act="wall" data-i="${i}" data-tip="${esc(tip)}" aria-pressed="${on}">
+        <span>${on ? "✓" : "🔒"} ${l + 1}</span><small>${esc(on ? t("wallOpen") : t("wallLocked"))}${total ? " · " + esc(t("clearedBy", { n: done, m: total })) : ""}</small></button>`;
+    }
+    h += `<div class="row-acts no-print"><button class="btn mini ghost" data-act="world-all" data-w="${w}">${esc(t("worldAll"))}</button>
+      <button class="btn mini ghost" data-act="world-none" data-w="${w}">${esc(t("worldNone"))}</button></div></div>`;
+  }
+  return h + `</div></div>`;
+}
+async function saveWalls(list) {
+  const c = currentClass();
+  if (!c) return;
+  list = Array.from(new Set(list)).filter(i => i >= 0 && i < WORLDS * WALLS).sort((a, b) => a - b);
+  if (!list.length) { toast(t("minOne")); return; }
+  const before = c.open_walls;
+  c.open_walls = list; accessSaved = false; render();
+  try {
+    await rest("PATCH", "classes?id=eq." + encodeURIComponent(c.id), { open_walls: list }, "return=minimal");
+    accessSaved = true; render();
+    setTimeout(() => { accessSaved = false; if (document.getElementById("access")) render(); }, 2500);
+  } catch (e) {
+    c.open_walls = before; render();
+    toast(t("netError", { m: e.message }));
+  }
+}
+function wallsAction(a, el) {
+  const c = currentClass();
+  if (!c) return;
+  const cur = new Set(c.open_walls || []);
+  if (a === "wall") { const i = +el.getAttribute("data-i"); cur.has(i) ? cur.delete(i) : cur.add(i); return saveWalls([...cur]); }
+  if (a === "walls-all") return saveWalls([...Array(WORLDS * WALLS).keys()]);
+  if (a === "walls-first") return saveWalls([0]);
+  const w = +el.getAttribute("data-w");
+  for (let l = 0; l < WALLS; l++) a === "world-all" ? cur.add(w * WALLS + l) : cur.delete(w * WALLS + l);
+  return saveWalls([...cur]);
+}
+
+function renderLogin() {
+  const m = cloudMsg.startsWith("err:") ? `<p class="msg err">${esc(cloudMsg.slice(4))}</p>` : cloudMsg.startsWith("ok:") ? `<p class="msg ok">${esc(cloudMsg.slice(3))}</p>` : "";
+  return `<div class="card login-card">
+    <h1>${esc(t("loginTitle"))}</h1><p class="explain">${esc(t("loginSub"))}</p>
+    <form id="loginForm" autocomplete="on">
+      <div class="field"><label for="em">${esc(t("email"))}</label><input id="em" type="email" required autocomplete="username" value="${esc(lastEmail)}"></div>
+      <div class="field"><label for="pw">${esc(t("password"))}</label><input id="pw" type="password" required minlength="6" autocomplete="current-password"></div>
+      <div class="form-actions"><button class="btn primary" type="submit" ${busy ? "disabled" : ""}>${esc(t("doLogin"))}</button>
+        <button class="btn ghost" type="button" data-act="signup" ${busy ? "disabled" : ""}>${esc(t("doSignup"))}</button></div>
+    </form>${m}
+    <p class="muted" style="font-size:12.5px;margin-top:18px">${esc(t("offlineWork"))}</p></div>`;
+}
+function renderNewClass() {
+  return `<div class="card login-card">
+    <h1>${esc(t("newClassTitle"))}</h1><p class="explain">${esc(t("newClassSub"))}</p>
+    <form id="classForm"><div class="field"><label for="cn">${esc(t("className"))}</label><input id="cn" maxlength="60" required placeholder="${esc(t("classPh"))}"></div>
+    <div class="form-actions"><button class="btn primary" type="submit" ${busy ? "disabled" : ""}>${esc(t("create"))}</button>
+    ${classes.length ? `<button class="btn ghost" type="button" data-act="cancelclass">${esc(t("cancel"))}</button>` : ""}</div></form></div>`;
+}
+function renderNoStudents() {
+  const c = currentClass();
+  return `<div class="empty-state"><h1>${esc(t("noStudentsTitle", { c: c ? c.name : "" }))}</h1>
+    <div class="big-code">${esc(c ? c.join_code : "")}</div><p>${esc(t("noStudentsText"))}</p></div>` + `<div style="max-width:1100px;margin:0 auto">${renderAccess()}</div>`;
+}
+function renderClassBox() {
+  const c = currentClass();
+  if (!c) return `<div class="class-box"><button class="btn primary" data-act="newclass">${esc(t("newClass"))}</button></div>`;
+  return `<div class="class-box">
+    <select id="classSel" aria-label="${esc(t("classLabel"))}">${classes.map(x => `<option value="${esc(x.id)}" ${x.id === classId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+    <div class="code-pill"><div><small>${esc(t("codeLabel"))}</small><b>${esc(c.join_code)}</b></div><button class="btn mini" data-act="copycode">${esc(t("copy"))}</button></div>
+    <div class="sync"><span>${lastLoad ? esc(t("updatedAt", { t: lastLoad.toLocaleTimeString(lang === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit" }) })) : ""}</span>
+      <button class="btn mini ghost" data-act="refresh">↻ ${esc(t("refresh"))}</button></div>
+    <button class="btn mini ghost" data-act="newclass">${esc(t("newClass"))}</button></div>`;
+}
+
 /* =====================================================================
    Events
    ===================================================================== */
@@ -1144,15 +1506,44 @@ fileInput.addEventListener("change", () => { importFiles(Array.from(fileInput.fi
 document.getElementById("btnDemo").addEventListener("click", loadDemo);
 document.getElementById("btnSave").addEventListener("click", saveClassFile);
 document.getElementById("btnPrint").addEventListener("click", () => window.print());
+document.getElementById("btnCloud").addEventListener("click", () => {
+  if (session) cloudLogout();
+  else { pageMode = "login"; cloudMsg = ""; render(); }
+});
+document.addEventListener("submit", e => {
+  e.preventDefault();
+  if (e.target.id === "loginForm") cloudLogin(document.getElementById("em").value.trim(), document.getElementById("pw").value, false);
+  if (e.target.id === "classForm") { const n = document.getElementById("cn").value.trim(); if (n) createClass(n); }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "classSel") {
+    classId = e.target.value; store.classId = classId; saveStore(); view = "class";
+    loadClassData().catch(err => toast(t("netError", { m: err.message })));
+  }
+});
 document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; saveStore(); render(); }));
 
 document.addEventListener("click", e => {
   const go = e.target.closest("[data-go]");
   if (go) { view = go.getAttribute("data-go"); hideTip(); render(); window.scrollTo(0, 0); return; }
+  const th = e.target.closest("th[data-sort]");
+  if (th) { const k = th.getAttribute("data-sort"); if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = ["name", "aim"].includes(k) ? 1 : -1; } render(); return; }
   const act = e.target.closest("[data-act]");
   if (!act) return;
   const a = act.getAttribute("data-act");
-  if (a === "import") fileInput.click();
+  if (a === "signup") {
+    const em = document.getElementById("em"), pw = document.getElementById("pw");
+    if (em.reportValidity() && pw.reportValidity()) cloudLogin(em.value.trim(), pw.value, true);
+  }
+  else if (["wall", "walls-all", "walls-first", "world-all", "world-none"].includes(a)) wallsAction(a, act);
+  else if (a === "newclass") { pageMode = "newclass"; render(); }
+  else if (a === "cancelclass") { pageMode = ""; render(); }
+  else if (a === "refresh") cloudRefresh(false);
+  else if (a === "copycode") {
+    const c = currentClass();
+    if (c && navigator.clipboard) navigator.clipboard.writeText(c.join_code).then(() => toast(t("copied")), () => {});
+  }
+  else if (a === "import") fileInput.click();
   else if (a === "demo") loadDemo();
   else if (a === "rename") {
     const s = students.find(x => x.id === view); if (!s) return;
@@ -1160,7 +1551,9 @@ document.addEventListener("click", e => {
     if (v && v.trim()) { store.aliases = store.aliases || {}; store.aliases[s.id] = v.trim(); saveStore(); render(); }
   } else if (a === "remove") {
     const s = students.find(x => x.id === view); if (!s) return;
-    if (confirm(t("removeConfirm", { n: displayName(s) }))) { students = students.filter(x => x !== s); view = "class"; saveStore(); render(); }
+    if (s.source === "cloud") {
+      if (confirm(t("removeCloudConfirm", { n: displayName(s) }))) { view = "class"; cloudRemoveStudent(s).catch(err => toast(t("netError", { m: err.message }))); }
+    } else if (confirm(t("removeConfirm", { n: displayName(s) }))) { students = students.filter(x => x !== s); view = "class"; saveStore(); render(); }
   }
 });
 
@@ -1190,13 +1583,24 @@ document.addEventListener("scroll", hideTip, true);
 /* =====================================================================
    Start
    ===================================================================== */
-for (const x of (store.students || [])) { try { if (looksLikeLog(x.data)) addStudent(x.data, "file"); } catch (e) {} }
-if (window.NC_EMBED && looksLikeLog(window.NC_EMBED)) {
-  const e = addStudent(window.NC_EMBED, "game");
-  view = e.id;
+function startLocal() {
+  students = [];
+  for (const x of (store.students || [])) { try { if (looksLikeLog(x.data)) addStudent(x.data, "file"); } catch (e) {} }
+  if (window.NC_EMBED && looksLikeLog(window.NC_EMBED)) {
+    const e = addStudent(window.NC_EMBED, "game");
+    view = e.id;
+  }
+  if (/[?&#]demo\b/.test(location.search + location.hash) && !students.length) loadDemo();
+  else render();
 }
-if (/[?&#]demo\b/.test(location.search + location.hash) && !students.length) loadDemo();
-else render();
+
+session = cloudOn ? loadSession() : null;
+if (session) {
+  render();
+  loadClasses().catch(e => { toast(t("netError", { m: e.message })); if (!session) startLocal(); else render(); });
+} else {
+  startLocal();
+}
 })();
 </script>
 </body>
