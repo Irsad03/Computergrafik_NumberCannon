@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Number Cannon – Teacher Dashboard</title>
+<script>
+// The game (TeacherLog.ExportDashboard) puts the student's teacher_log.json between the two markers.
+// Opened straight from the project, there is no data here and the page starts empty.
+window.NC_EMBED = /*NC_DATA_START*/null/*NC_DATA_END*/;
+</script>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #110d24;
+  --panel: #1c1736;
+  --panel-2: #241e45;
+  --line: #352c60;
+  --grid: #2b2450;
+  --cream: #f5e3b8;
+  --text: #ece4f7;
+  --dim: #a59cc2;
+  --faint: #6f6690;
+  --orange: #ff9424;
+  --ember: #ff5c14;
+  --green: #6bdb8f;
+  --blue: #6ba8ff;
+  --violet: #4d3870;
+  --good: #6bdb8f;
+  --ok: #ffb54a;
+  --weak: #ff6a3d;
+  --radius: 14px;
+  --font: "Arial Rounded MT Bold", "Arial Rounded MT", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(255,148,36,.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(107,168,255,.07), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  min-height: 100vh;
+}
+button, select, input { font: inherit; color: inherit; }
+h1, h2, h3, .num, .brand { font-family: var(--font); font-weight: 700; letter-spacing: .01em; }
+
+/* ---------- top bar ---------- */
+.top {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 16px;
+  padding: 12px 28px;
+  background: rgba(17,13,36,.88);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 12px; font-size: 20px; color: var(--cream); white-space: nowrap; }
+.brand small { display: block; font-family: var(--font-body); font-weight: 600; font-size: 11px; letter-spacing: .14em; color: var(--orange); text-transform: uppercase; }
+.brand svg { flex: none; }
+.top .spacer { flex: 1; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line);
+  cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap;
+}
+.btn:hover { border-color: var(--orange); }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #1a1022; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 7px 10px; cursor: pointer; font-weight: 700; font-size: 13px; color: var(--dim); }
+.seg button.on { background: var(--panel-2); color: var(--cream); }
+
+/* ---------- layout ---------- */
+.layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 62px); }
+.side { border-right: 1px solid var(--line); padding: 20px 14px; background: rgba(28,23,54,.45); }
+.side h3 { margin: 6px 10px 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 10px; border-radius: 10px; border: 1px solid transparent;
+  background: transparent; cursor: pointer; text-align: left;
+}
+.nav-item:hover { background: var(--panel); }
+.nav-item.on { background: var(--panel-2); border-color: var(--line); }
+.nav-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.nav-item .pc { font-family: var(--font); font-size: 13px; color: var(--dim); }
+.avatar {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--font); font-size: 13px; color: #1a1022;
+}
+.side .hint { margin: 18px 10px 0; font-size: 12.5px; color: var(--dim); }
+main { padding: 26px 32px 60px; max-width: 1320px; width: 100%; }
+
+.page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.page-head h1 { margin: 0; font-size: 30px; color: var(--cream); }
+.page-head .sub { color: var(--dim); font-size: 14px; margin-top: 2px; }
+.page-head .grow { flex: 1; }
+.demo-flag {
+  display: inline-block; padding: 3px 9px; border-radius: 999px; margin-left: 10px; vertical-align: middle;
+  background: rgba(107,168,255,.15); color: var(--blue); border: 1px solid rgba(107,168,255,.4);
+  font-family: var(--font-body); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+}
+
+/* ---------- cards ---------- */
+.grid { display: grid; gap: 16px; }
+.g-4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.g-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.g-3-2 { grid-template-columns: 3fr 2fr; }
+.card {
+  background: linear-gradient(180deg, rgba(36,30,69,.9), rgba(28,23,54,.9));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  min-width: 0;
+}
+.card h2 { margin: 0 0 4px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--orange); }
+.card .explain { margin: 0 0 14px; font-size: 13px; color: var(--dim); }
+.section { margin-top: 16px; }
+
+.kpi .label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+.kpi .num { font-size: 34px; color: var(--cream); line-height: 1.1; margin-top: 6px; }
+.kpi .num small { font-size: 16px; color: var(--dim); margin-left: 4px; }
+.kpi .foot { font-size: 12.5px; color: var(--dim); margin-top: 4px; }
+
+/* status chip: colour + symbol + word, never colour alone */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px 3px 4px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  background: rgba(255,255,255,.04); border: 1px solid var(--line);
+}
+.chip i { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #1a1022; }
+.chip.fluent i { background: var(--good); }
+.chip.calc i { background: var(--blue); }
+.chip.guess i { background: var(--ok); }
+.chip.support i { background: var(--weak); }
+.chip.none i { background: var(--faint); }
+
+/* ---------- bar list ---------- */
+.bars { display: grid; gap: 9px; }
+.bar-row { display: grid; grid-template-columns: 110px 1fr 120px; align-items: center; gap: 12px; }
+.bar-row .lbl { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track { position: relative; height: 16px; border-radius: 8px; background: var(--grid); }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; min-width: 8px; }
+.track .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--dim); opacity: .55; }
+.bar-row .val { font-family: var(--font); font-size: 14px; }
+.bar-row .val small { font-family: var(--font-body); color: var(--dim); font-weight: 600; font-size: 12px; margin-left: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12px; color: var(--dim); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend b { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+
+/* ---------- tables ---------- */
+table.data { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.data th { text-align: left; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.data td { padding: 10px; border-bottom: 1px solid rgba(53,44,96,.55); vertical-align: middle; }
+table.data tr.click { cursor: pointer; }
+table.data tr.click:hover td { background: rgba(255,148,36,.06); }
+table.data td.n { font-family: var(--font); text-align: right; white-space: nowrap; }
+table.data th.n { text-align: right; }
+.who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+
+/* ---------- heatmap ---------- */
+.heat-wrap { overflow-x: auto; }
+.heat { border-collapse: separate; border-spacing: 3px; margin: 0 auto; }
+.heat th { font-family: var(--font); color: var(--dim); font-size: 13px; width: 40px; height: 30px; text-align: center; }
+.heat th.corner { color: var(--orange); }
+.heat td {
+  width: 44px; height: 36px; border-radius: 7px; text-align: center;
+  font-family: var(--font); font-size: 12.5px; cursor: default;
+}
+.heat td.empty { background: transparent; border: 1px dashed var(--grid); color: var(--faint); }
+.scale { display: flex; align-items: center; gap: 10px; justify-content: center; margin-top: 14px; font-size: 12px; color: var(--dim); }
+.scale .ramp { display: flex; gap: 2px; }
+.scale .ramp b { width: 26px; height: 12px; border-radius: 3px; display: block; }
+
+/* ---------- world map ---------- */
+.worlds { display: grid; gap: 10px; }
+.world { display: grid; grid-template-columns: 170px repeat(5, 1fr); gap: 6px; align-items: center; }
+.world .wn { font-weight: 700; font-size: 13.5px; line-height: 1.2; }
+.world .wn small { display: block; color: var(--dim); font-weight: 600; font-size: 11.5px; }
+.wall {
+  height: 40px; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 2px;
+  border: 1px solid var(--line); background: var(--panel); font-size: 15px; letter-spacing: 1px;
+}
+.wall.played { background: rgba(255,148,36,.10); border-color: rgba(255,148,36,.35); }
+.wall.failed { background: rgba(255,106,61,.07); border-style: dashed; }
+.star { color: var(--orange); }
+.star.off { color: #3d3466; }
+
+/* ---------- misc ---------- */
+.list { display: grid; gap: 8px; }
+.li { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(53,44,96,.6); }
+.li .task { font-family: var(--font); font-size: 17px; color: var(--cream); min-width: 92px; }
+.li .meta { color: var(--dim); font-size: 13px; flex: 1; }
+.li .badge { font-family: var(--font); font-size: 13px; padding: 2px 8px; border-radius: 6px; background: rgba(255,106,61,.16); color: #ffb39a; white-space: nowrap; }
+.quote { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.03); border-left: 3px solid var(--orange); }
+.quote .q { font-size: 13.5px; }
+.quote .when { font-size: 12px; color: var(--dim); margin-top: 2px; }
+.advice { display: grid; gap: 10px; }
+.advice .row { display: flex; gap: 12px; align-items: flex-start; }
+.advice .ic { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,148,36,.14); color: var(--orange); font-family: var(--font); }
+.pill { display: inline-block; padding: 2px 9px; margin: 2px 4px 2px 0; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-family: var(--font); font-size: 13px; color: var(--cream); }
+.muted { color: var(--dim); }
+.svg-chart { width: 100%; height: auto; display: block; overflow: visible; }
+.svg-chart text { font-family: var(--font-body); }
+
+/* ---------- empty state ---------- */
+.empty-state { max-width: 760px; margin: 50px auto; text-align: center; }
+.empty-state h1 { font-size: 34px; color: var(--cream); margin: 18px 0 8px; }
+.empty-state p { color: var(--dim); font-size: 16px; }
+.empty-state .actions { display: flex; gap: 12px; justify-content: center; margin: 26px 0; flex-wrap: wrap; }
+.steps { text-align: left; display: grid; gap: 10px; margin-top: 30px; }
+.steps .card { display: flex; gap: 14px; align-items: flex-start; }
+.steps .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--orange); color: #1a1022; display: grid; place-items: center; font-family: var(--font); }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 5px; color: var(--cream); word-break: break-all; }
+
+.drop-hint {
+  position: fixed; inset: 0; z-index: 50; display: none; place-items: center;
+  background: rgba(17,13,36,.86); border: 3px dashed var(--orange); font-family: var(--font); font-size: 26px; color: var(--cream);
+}
+body.dragging .drop-hint { display: grid; }
+
+#tip {
+  position: fixed; z-index: 60; pointer-events: none; display: none;
+  max-width: 300px; padding: 9px 12px; border-radius: 10px;
+  background: #0c0a1b; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  font-size: 13px; line-height: 1.4;
+}
+#tip b { font-family: var(--font); color: var(--cream); font-weight: 700; }
+#tip .d { color: var(--dim); }
+.toast {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 70;
+  background: var(--panel-2); border: 1px solid var(--orange); padding: 10px 16px; border-radius: 10px; font-weight: 600;
+}
+footer { margin-top: 34px; color: var(--faint); font-size: 12px; text-align: center; }
+
+@media (max-width: 1100px) {
+  .g-4 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .g-2, .g-3-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; }
+  .side { border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 20px 16px 50px; }
+  .world { grid-template-columns: 110px repeat(5, 1fr); }
+  .top { padding: 10px 14px; flex-wrap: wrap; }
+}
+
+/* ---------- print: light, no controls ---------- */
+@media print {
+  :root { --bg: #fff; --panel: #fff; --panel-2: #f3f1f7; --line: #d9d3e6; --grid: #ebe7f2; --cream: #1b1530; --text: #1b1530; --dim: #5a5270; --faint: #8b84a3; }
+  body { background: #fff; }
+  .top, .side, .no-print, footer { display: none !important; }
+  .layout { display: block; }
+  main { padding: 0; max-width: none; }
+  .card { background: #fff; break-inside: avoid; }
+  .heat td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .track .fill, .chip i, .avatar, .wall { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="19" fill="#241e45" stroke="#ff9424" stroke-width="2"/>
+      <rect x="15" y="7" width="10" height="17" rx="3" fill="#3b3560" stroke="#ff9424" stroke-width="1.6" transform="rotate(18 20 20)"/>
+      <rect x="9" y="23" width="22" height="7" rx="2" fill="#8a5a2b"/>
+      <circle cx="13" cy="31" r="4" fill="#5b3a1c" stroke="#f5e3b8" stroke-width="1.2"/>
+      <circle cx="27" cy="31" r="4" fill="#5b3a1c" stroke="#f5e3b8" stroke-width="1.2"/>
+    </svg>
+    <div><small data-t="brandSmall">Teacher dashboard</small>Number Cannon</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn" id="btnImport" title=""><span aria-hidden="true">⤒</span> <span data-t="import">Import student data</span></button>
+  <button class="btn ghost no-print" id="btnDemo"><span data-t="demo">Demo class</span></button>
+  <button class="btn ghost no-print" id="btnSave"><span data-t="saveClass">Save class file</span></button>
+  <button class="btn ghost no-print" id="btnPrint"><span data-t="print">Print</span></button>
+  <div class="seg" role="group" aria-label="Language">
+    <button data-lang="de">DE</button><button data-lang="en">EN</button>
+  </div>
+  <input type="file" id="file" accept=".json,.html,.htm" multiple hidden>
+</header>
+
+<div class="layout" id="layout">
+  <aside class="side" id="side"></aside>
+  <main id="main"></main>
+</div>
+
+<div class="drop-hint" data-t="dropHere">Drop student files here</div>
+<div id="tip"></div>
+
+<script>
+(function () {
+"use strict";
+
+/* =====================================================================
+   Texts (English / German)
+   ===================================================================== */
+const TEXT = {
+  en: {
+    brandSmall: "Teacher dashboard", import: "Import student data", demo: "Demo class", saveClass: "Save class file", print: "Print",
+    dropHere: "Drop student files here",
+    classTitle: "Class overview", classSub: "{n} students · last activity {d}",
+    students: "Students", classNav: "Whole class",
+    sideHint: "Each student's game writes its own file. Import several files to compare the class.",
+    kStudents: "Students", kHit: "First-shot hits", kAim: "Average aiming time", kWalls: "Walls cleared",
+    kHitFoot: "{h} of {t} first shots", kAimFoot: "from loading to firing", kWallsFoot: "{s} stars collected",
+    kStars: "Stars", kStarsFoot: "of {m} possible",
+    weakTables: "Where does the class need practice?", weakTablesEx: "First-shot hits per task type, weakest first. Only task types with at least {m} first shots are shown.",
+    weakTablesExOne: "First-shot hits per task type, weakest first.",
+    calcVsGuess: "Calculating or guessing?", calcVsGuessEx: "Each dot is a student: right = aims longer, up = hits more often on the first shot.",
+    calcVsGuessExOne: "Each dot is a task type of this student: right = aims longer, up = hits more often on the first shot.",
+    qFluent: "Fluent", qCalc: "Calculating", qGuess: "Guessing?", qSupport: "Needs support", qNone: "Not enough data",
+    qFluentEx: "Hits quickly and reliably – the facts are automated.",
+    qCalcEx: "Hits reliably but takes time – works the facts out instead of recalling them.",
+    qGuessEx: "Fires fast and misses often – probably guessing instead of calculating.",
+    qSupportEx: "Takes long and still misses often – needs help with the basics.",
+    qNoneEx: "Fewer than {m} first shots so far.",
+    studentList: "All students", colStudent: "Student", colProfile: "Profile", colHit: "First-shot hits", colAim: "Aim time", colWalls: "Walls", colStars: "Stars", colWeak: "Weakest", colLast: "Last played",
+    hit: "hit", hits: "hits", firstShots: "first shots", seconds: "s", none: "–",
+    studentSub: "Last played {d} · data from {src}",
+    srcGame: "the game on this computer", srcFile: "imported file", srcDemo: "demo data",
+    rename: "Rename", remove: "Remove", renamePrompt: "Name shown for this student:",
+    removeConfirm: "Remove {n} from the dashboard?",
+    progressWorlds: "Progress through the worlds", progressWorldsEx: "Best stars per wall. Dashed = tried, not cleared yet. 10 of 15 stars open the next world.",
+    heat: "Multiplication facts", heatEx: "First-shot hits for every task the student met. Row × column, e.g. row 7, column 8 = “7 × 8”.",
+    heatScaleLow: "missed", heatScaleHigh: "hit", heatNotSeen: "not met yet",
+    swapHint: "Swapping the factors is not used yet: {pairs}",
+    tables: "Task types", tablesEx: "First-shot hits per times table, division and terms – weakest first.",
+    hardTasks: "Balls bounced off most", hardTasksEx: "The tasks this student got wrong most often.",
+    bounced: "{n}× bounced", onlyRebound: "only hit by rebounds", aimedAvg: "aimed {s} s on average", firstOk: "{h}/{t} first shots",
+    timeline: "Development over the walls", timelineEx: "First-shot hit rate in every wall played, in order.",
+    cleared: "cleared", notCleared: "not cleared",
+    reflections: "What the student said", reflectionsEx: "After every wall the student answers two questions.",
+    hardQ: "Hard", trickQ: "Trick", tricksUsed: "Tricks the student uses",
+    noReflections: "No answers yet – they appear after the first cleared wall.",
+    nextSteps: "Suggested next steps",
+    stepPractice: "Practise next: {list}", stepTasks: "Single facts to repeat: {list}",
+    stepFluent: "Ready for harder walls – the next world is a good challenge.",
+    stepCalc: "Knows the facts but works them out. Short daily recall practice (flash cards, 2 minutes) helps to automate them.",
+    stepGuess: "Ask the student to say the task out loud before firing. Speed brings no points in Number Cannon – only right first shots do.",
+    stepSupport: "Go back to the weakest times table with concrete material (arrays, counting in steps) before the next wall.",
+    stepNone: "Let the student play one or two more walls – then the picture becomes clear.",
+    stepSwap: "Show that {pair} – the student is secure in one direction only.",
+    runs: "Walls played", world: "World", wall: "Wall", score: "Score", shots: "Shots", wrong: "Wrong bricks",
+    emptyTitle: "No student data yet", emptyText: "Open this page from the game – or import the files the game writes for every student.",
+    emptyStep1: "In the game: <b>Settings → Teacher report → Open dashboard</b>. The page opens with this student's data.",
+    emptyStep2: "To compare the class, collect the file <code>NumberCannon_&lt;name&gt;.json</code> from every computer and import them all here (or drag them onto the page).",
+    emptyStep3: "Files are read only in this browser. Nothing is uploaded.",
+    emptyDemo: "Try the demo class", emptyImport: "Import student files",
+    demoBanner: "Demo data – invented students to show what the dashboard can do.",
+    imported: "{n} student(s) imported", importFail: "Could not read {f}", saved: "Class file saved",
+    worldNames: ["2, 5 and 10 times tables", "3, 4 and 6 to 9 times tables", "Division in both directions", "Up to 12 × 12", "Short terms like 3 × 4 + 2"],
+    tableWord: "{n}× table", terms: "Terms", noneOfThem: "None of them",
+    tricks: { "Swapping the factors": "Swapping the factors", "Splitting the task": "Splitting the task", "Counting in steps": "Counting in steps", "I just knew it": "I just knew it" },
+    footer: "Number Cannon · Team GraphiX · The data stays on this computer.",
+    thresholds: "Thresholds: {a} % first-shot hits, {s} s aiming time.",
+    students1: "student", studentsN: "students",
+    weakStudents: "Weakest here: {list}"
+  },
+  de: {
+    brandSmall: "Lehrer-Dashboard", import: "Schülerdaten importieren", demo: "Demo-Klasse", saveClass: "Klassendatei speichern", print: "Drucken",
+    dropHere: "Schülerdateien hier ablegen",
+    classTitle: "Klassenübersicht", classSub: "{n} Schüler:innen · zuletzt aktiv {d}",
+    students: "Schüler:innen", classNav: "Ganze Klasse",
+    sideHint: "Das Spiel schreibt für jedes Kind eine eigene Datei. Importiere mehrere Dateien, um die Klasse zu vergleichen.",
+    kStudents: "Schüler:innen", kHit: "Treffer beim ersten Schuss", kAim: "Ø Zielzeit", kWalls: "Mauern geschafft",
+    kHitFoot: "{h} von {t} ersten Schüssen", kAimFoot: "vom Laden bis zum Feuern", kWallsFoot: "{s} Sterne gesammelt",
+    kStars: "Sterne", kStarsFoot: "von {m} möglichen",
+    weakTables: "Wo braucht die Klasse Übung?", weakTablesEx: "Treffer beim ersten Schuss je Aufgabentyp, schwächster zuerst. Nur Typen mit mindestens {m} ersten Schüssen.",
+    weakTablesExOne: "Treffer beim ersten Schuss je Aufgabentyp, schwächster zuerst.",
+    calcVsGuess: "Rechnen oder raten?", calcVsGuessEx: "Jeder Punkt ist ein Kind: rechts = zielt länger, oben = trifft öfter beim ersten Schuss.",
+    calcVsGuessExOne: "Jeder Punkt ist ein Aufgabentyp dieses Kindes: rechts = zielt länger, oben = trifft öfter beim ersten Schuss.",
+    qFluent: "Sicher", qCalc: "Rechnet", qGuess: "Rät?", qSupport: "Braucht Hilfe", qNone: "Zu wenig Daten",
+    qFluentEx: "Trifft schnell und zuverlässig – das Einmaleins sitzt.",
+    qCalcEx: "Trifft zuverlässig, braucht aber Zeit – rechnet aus, statt abzurufen.",
+    qGuessEx: "Schießt schnell und verfehlt oft – rät vermutlich, statt zu rechnen.",
+    qSupportEx: "Braucht lange und verfehlt trotzdem oft – braucht Hilfe bei den Grundlagen.",
+    qNoneEx: "Bisher weniger als {m} erste Schüsse.",
+    studentList: "Alle Schüler:innen", colStudent: "Name", colProfile: "Profil", colHit: "Erster Schuss", colAim: "Zielzeit", colWalls: "Mauern", colStars: "Sterne", colWeak: "Schwächste", colLast: "Zuletzt",
+    hit: "Treffer", hits: "Treffer", firstShots: "erste Schüsse", seconds: "s", none: "–",
+    studentSub: "Zuletzt gespielt {d} · Daten aus {src}",
+    srcGame: "dem Spiel auf diesem Computer", srcFile: "importierter Datei", srcDemo: "Demo-Daten",
+    rename: "Umbenennen", remove: "Entfernen", renamePrompt: "Angezeigter Name für dieses Kind:",
+    removeConfirm: "{n} aus dem Dashboard entfernen?",
+    progressWorlds: "Fortschritt durch die Welten", progressWorldsEx: "Beste Sterne je Mauer. Gestrichelt = versucht, noch nicht geschafft. 10 von 15 Sternen öffnen die nächste Welt.",
+    heat: "Einmaleins-Raster", heatEx: "Treffer beim ersten Schuss für jede Aufgabe, die vorkam. Zeile × Spalte, z. B. Zeile 7, Spalte 8 = „7 × 8“.",
+    heatScaleLow: "verfehlt", heatScaleHigh: "getroffen", heatNotSeen: "noch nicht vorgekommen",
+    swapHint: "Tauschaufgaben werden noch nicht genutzt: {pairs}",
+    tables: "Aufgabentypen", tablesEx: "Treffer beim ersten Schuss je Reihe, Division und Terme – schwächste zuerst.",
+    hardTasks: "Hier prallten die Kugeln ab", hardTasksEx: "Die Aufgaben, die dieses Kind am häufigsten falsch hatte.",
+    bounced: "{n}× abgeprallt", onlyRebound: "nur von Abprallern getroffen", aimedAvg: "Ø {s} s gezielt", firstOk: "{h}/{t} erste Schüsse",
+    timeline: "Entwicklung über die Mauern", timelineEx: "Trefferquote beim ersten Schuss in jeder gespielten Mauer, der Reihe nach.",
+    cleared: "geschafft", notCleared: "nicht geschafft",
+    reflections: "Was das Kind sagt", reflectionsEx: "Nach jeder Mauer beantwortet das Kind zwei Fragen.",
+    hardQ: "Schwer", trickQ: "Trick", tricksUsed: "Genutzte Rechentricks",
+    noReflections: "Noch keine Antworten – sie kommen nach der ersten geschafften Mauer.",
+    nextSteps: "Vorschläge für die nächsten Schritte",
+    stepPractice: "Als Nächstes üben: {list}", stepTasks: "Einzelne Aufgaben wiederholen: {list}",
+    stepFluent: "Bereit für schwierigere Mauern – die nächste Welt ist eine gute Herausforderung.",
+    stepCalc: "Kennt die Ergebnisse, rechnet sie aber aus. Kurzes tägliches Abrufen (Blitzkarten, 2 Minuten) hilft beim Automatisieren.",
+    stepGuess: "Das Kind die Aufgabe vor dem Schießen laut sagen lassen. Tempo bringt in Number Cannon keine Punkte – nur richtige erste Schüsse.",
+    stepSupport: "Vor der nächsten Mauer die schwächste Reihe mit Material wiederholen (Punktefelder, in Schritten zählen).",
+    stepNone: "Noch ein, zwei Mauern spielen lassen – dann wird das Bild klar.",
+    stepSwap: "Zeigen, dass {pair} – das Kind ist nur in einer Richtung sicher.",
+    runs: "Gespielte Mauern", world: "Welt", wall: "Mauer", score: "Punkte", shots: "Schüsse", wrong: "Falsche Steine",
+    emptyTitle: "Noch keine Schülerdaten", emptyText: "Öffne diese Seite aus dem Spiel – oder importiere die Dateien, die das Spiel für jedes Kind schreibt.",
+    emptyStep1: "Im Spiel: <b>Settings → Teacher report → Open dashboard</b>. Die Seite öffnet sich mit den Daten dieses Kindes.",
+    emptyStep2: "Zum Klassenvergleich von jedem Computer die Datei <code>NumberCannon_&lt;Name&gt;.json</code> holen und alle hier importieren (oder auf die Seite ziehen).",
+    emptyStep3: "Die Dateien werden nur in diesem Browser gelesen. Nichts wird hochgeladen.",
+    emptyDemo: "Demo-Klasse ansehen", emptyImport: "Schülerdateien importieren",
+    demoBanner: "Demo-Daten – erfundene Kinder, um zu zeigen, was das Dashboard kann.",
+    imported: "{n} Schüler:in(nen) importiert", importFail: "{f} konnte nicht gelesen werden", saved: "Klassendatei gespeichert",
+    worldNames: ["2er-, 5er- und 10er-Reihe", "3er-, 4er- und 6er- bis 9er-Reihe", "Division in beide Richtungen", "Bis 12 × 12", "Kurze Terme wie 3 × 4 + 2"],
+    tableWord: "{n}er-Reihe", terms: "Terme", noneOfThem: "Keine davon",
+    tricks: { "Swapping the factors": "Faktoren tauschen", "Splitting the task": "Aufgabe zerlegen", "Counting in steps": "In Schritten zählen", "I just knew it": "Wusste ich einfach" },
+    footer: "Number Cannon · Team GraphiX · Die Daten bleiben auf diesem Computer.",
+    thresholds: "Grenzen: {a} % Treffer beim ersten Schuss, {s} s Zielzeit.",
+    students1: "Kind", studentsN: "Kinder",
+    weakStudents: "Am schwächsten: {list}"
+  }
+};
+
+const WORLD_NAMES = ["Sandstone Gate", "Brick Keep", "Division Docks", "Big Gun Bay", "Term Tower"];
+const WORLD_COLORS = ["#e9b872", "#c46a4c", "#a8794d", "#8f8a7d", "#ff5c14"];
+const WORLDS = 5, WALLS = 5;
+const ACC_LINE = 0.75;     // first-shot hit rate that counts as "secure"
+const AIM_LINE = 2.5;      // seconds of aiming that count as "takes time"
+const MIN_SHOTS = 10;      // first shots needed before a profile is shown
+const MIN_TABLE = 3;       // first shots needed before a task type is ranked
+
+let lang = "en";
+const store = loadStore();
+lang = store.lang || ((navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en");
+
+function t(key, args) {
+  let s = (TEXT[lang] && TEXT[lang][key] !== undefined) ? TEXT[lang][key] : TEXT.en[key];
+  if (typeof s !== "string") return s;
+  if (args) for (const k in args) s = s.split("{" + k + "}").join(args[k]);
+  return s;
+}
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function pct(x) { return Math.round(x * 100); }
+function fmt1(x) { return (Math.round(x * 10) / 10).toLocaleString(lang === "de" ? "de-AT" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+function fmtDate(s) {
+  if (!s) return t("none");
+  const d = parseDate(s);
+  if (!d) return s;
+  return d.toLocaleDateString(lang === "de" ? "de-AT" : "en-GB", { day: "numeric", month: "short" }) + ", " +
+         d.toLocaleTimeString(lang === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+function parseDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+}
+
+/* =====================================================================
+   Local storage (imported students, names, language) – optional
+   ===================================================================== */
+function loadStore() {
+  try { return JSON.parse(localStorage.getItem("numbercannon-teacher") || "{}") || {}; }
+  catch (e) { return {}; }
+}
+function saveStore() {
+  try {
+    const keep = students.filter(s => s.source === "file").map(s => ({ id: s.id, data: s.data }));
+    localStorage.setItem("numbercannon-teacher", JSON.stringify({ lang, students: keep, aliases: store.aliases || {} }));
+  } catch (e) { /* private mode or file:// without storage – the page still works */ }
+}
+
+/* =====================================================================
+   Data
+   ===================================================================== */
+let students = [];     // { id, data, source: "game" | "file" | "demo" }
+let view = "class";    // "class" or a student id
+let demoMode = false;
+
+function normalize(d) {
+  d = d || {};
+  const num = v => (typeof v === "number" && isFinite(v)) ? v : (parseFloat(v) || 0);
+  return {
+    student: (d.student || "").trim(),
+    exported: d.exported || "",
+    tasks: (d.tasks || []).map(s => ({
+      task: String(s.task || ""), table: String(s.table || ""), world: num(s.world),
+      firstHits: num(s.firstHits), firstMisses: num(s.firstMisses), bursts: num(s.bursts),
+      bounces: num(s.bounces), aimCount: num(s.aimCount), aimTime: num(s.aimTime)
+    })),
+    reflections: (d.reflections || []).map(r => ({
+      date: r.date || "", world: num(r.world), level: num(r.level), hardTask: String(r.hardTask || ""), trick: String(r.trick || "")
+    })),
+    runs: (d.runs || []).map(r => ({
+      date: r.date || "", world: num(r.world), level: num(r.level), score: num(r.score), stars: num(r.stars),
+      shots: num(r.shots), firstShotHits: num(r.firstShotHits), wrongHits: num(r.wrongHits),
+      averageAimTime: num(r.averageAimTime), cleared: !!r.cleared
+    }))
+  };
+}
+function idFor(name) { return "s:" + (name || "student").toLowerCase(); }
+function displayName(s) {
+  return (store.aliases && store.aliases[s.id]) || s.data.student || "Student";
+}
+function looksLikeLog(o) { return o && typeof o === "object" && (Array.isArray(o.tasks) || Array.isArray(o.runs)); }
+
+function addStudent(raw, source, fallbackName) {
+  const data = normalize(raw);
+  if (!data.student) data.student = fallbackName || "Student " + (students.length + 1);
+  const id = idFor(data.student);
+  const existing = students.findIndex(s => s.id === id);
+  const entry = { id, data, source };
+  if (existing >= 0) {
+    // keep the newer export
+    const old = students[existing];
+    if (old.source === "game" && source === "file" && (old.data.exported || "") > (data.exported || "")) return old;
+    students[existing] = entry;
+  } else {
+    students.push(entry);
+  }
+  return entry;
+}
+
+/* ---------- statistics ---------- */
+function tableLabel(table) {
+  let m = /^(\d+)\s*× table$/.exec(table);
+  if (m) return t("tableWord", { n: m[1] });
+  m = /^Terms\s*([+-])$/.exec(table);
+  if (m) return t("terms") + " " + m[1];
+  return table;
+}
+function tableSortKey(table) {
+  let m = /^(\d+)\s*× table$/.exec(table); if (m) return +m[1];
+  m = /^÷\s*(\d+)$/.exec(table); if (m) return 100 + +m[1];
+  return 200;
+}
+function trickLabel(trick) {
+  const base = trick.split("  (")[0].trim();
+  const map = t("tricks");
+  return map[base] || base;
+}
+function hardLabel(h) { return h === "None of them" ? t("noneOfThem") : h; }
+
+function profileOf(acc, aim, shots) {
+  if (shots < MIN_SHOTS) return "none";
+  if (Math.round(acc * 100) >= ACC_LINE * 100) return aim <= AIM_LINE ? "fluent" : "calc";
+  return aim <= AIM_LINE ? "guess" : "support";
+}
+const PROFILE = {
+  fluent: { key: "qFluent", sym: "✓", color: "var(--good)" },
+  calc: { key: "qCalc", sym: "⏱", color: "var(--blue)" },
+  guess: { key: "qGuess", sym: "?", color: "var(--ok)" },
+  support: { key: "qSupport", sym: "!", color: "var(--weak)" },
+  none: { key: "qNone", sym: "…", color: "var(--faint)" }
+};
+function chip(p) {
+  const cls = { fluent: "fluent", calc: "calc", guess: "guess", support: "support", none: "none" }[p];
+  return `<span class="chip ${cls}"><i aria-hidden="true">${PROFILE[p].sym}</i>${esc(t(PROFILE[p].key))}</span>`;
+}
+
+function stats(s) {
+  const d = s.data;
+  let hits = 0, misses = 0, aimT = 0, aimN = 0, bounces = 0;
+  const tables = {};
+  const facts = {};
+  for (const k of d.tasks) {
+    hits += k.firstHits; misses += k.firstMisses; aimT += k.aimTime; aimN += k.aimCount; bounces += k.bounces;
+    const tb = tables[k.table] || (tables[k.table] = { table: k.table, hits: 0, total: 0, aimT: 0, aimN: 0, bounces: 0 });
+    tb.hits += k.firstHits; tb.total += k.firstHits + k.firstMisses; tb.aimT += k.aimTime; tb.aimN += k.aimCount; tb.bounces += k.bounces;
+    const f = facts[k.task] || (facts[k.task] = { task: k.task, table: k.table, hits: 0, total: 0, aimT: 0, aimN: 0, bounces: 0 });
+    f.hits += k.firstHits; f.total += k.firstHits + k.firstMisses; f.aimT += k.aimTime; f.aimN += k.aimCount; f.bounces += k.bounces;
+  }
+  const total = hits + misses;
+  const acc = total ? hits / total : 0;
+  const aim = aimN ? aimT / aimN : 0;
+
+  const runs = d.runs.slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const best = {};   // "w-l" -> { stars, cleared, tried }
+  for (const r of runs) {
+    const key = r.world + "-" + r.level;
+    const b = best[key] || (best[key] = { stars: 0, cleared: false, tried: true });
+    if (r.cleared) { b.cleared = true; b.stars = Math.max(b.stars, r.stars); }
+  }
+  let walls = 0, stars = 0;
+  for (const k in best) { if (best[k].cleared) walls++; stars += best[k].stars; }
+
+  const dates = [].concat(d.runs.map(r => r.date), d.reflections.map(r => r.date), [d.exported]).filter(Boolean).sort();
+  const last = dates.length ? dates[dates.length - 1] : "";
+
+  const tableList = Object.values(tables).filter(x => x.total > 0)
+    .map(x => Object.assign(x, { acc: x.hits / x.total, aim: x.aimN ? x.aimT / x.aimN : 0 }));
+  const ranked = tableList.filter(x => x.total >= MIN_TABLE).sort((a, b) => a.acc - b.acc || b.total - a.total);
+  const weakest = ranked.length && ranked[0].acc < 0.9 ? ranked[0] : null;
+
+  return {
+    hits, misses, total, acc, aim, bounces, runs, best, walls, stars, last,
+    tables: tableList, ranked, weakest, facts,
+    profile: profileOf(acc, aim, total)
+  };
+}
+
+/* =====================================================================
+   Colours
+   ===================================================================== */
+function accColor(a) { return a >= 0.8 ? "var(--good)" : a >= 0.6 ? "var(--ok)" : "var(--weak)"; }
+// diverging ramp for the heat map: ember (missed) – neutral – blue (hit)
+const HEAT = ["#ff5c14", "#e2683f", "#b8705f", "#7f6b86", "#5f78b3", "#5f8fe0", "#6ba8ff"];
+function heatColor(a) { return HEAT[Math.max(0, Math.min(HEAT.length - 1, Math.round(a * (HEAT.length - 1))))]; }
+function heatInk(a) { const i = Math.round(a * (HEAT.length - 1)); return (i === 3 || i === 4) ? "#f5e3b8" : "#12091f"; }
+const AVATAR = ["#ff9424", "#6ba8ff", "#6bdb8f", "#ee7fac", "#f2c14e", "#9887ef", "#4fd1c5", "#ff7a59"];
+function avatarFor(s, size) {
+  let h = 0; for (const c of s.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const name = displayName(s);
+  const init = name.split(/[\s._-]+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+  const big = size ? `width:${size}px;height:${size}px;font-size:${Math.round(size * .4)}px;` : "";
+  return `<span class="avatar" style="${big}background:${AVATAR[h % AVATAR.length]}">${esc(init)}</span>`;
+}
+
+/* =====================================================================
+   Rendering helpers
+   ===================================================================== */
+function kpi(label, value, unit, foot) {
+  return `<div class="card kpi"><div class="label">${esc(label)}</div><div class="num">${value}${unit ? `<small>${esc(unit)}</small>` : ""}</div>${foot ? `<div class="foot">${foot}</div>` : ""}</div>`;
+}
+
+function barList(rows, tipFor) {
+  if (!rows.length) return `<p class="muted">${esc(t("none"))}</p>`;
+  return `<div class="bars">` + rows.map(r => {
+    const tip = tipFor ? tipFor(r) : "";
+    return `<div class="bar-row" ${tip ? `data-tip="${esc(tip)}"` : ""}>
+      <div class="lbl">${esc(tableLabel(r.table))}</div>
+      <div class="track"><div class="fill" style="width:${Math.max(3, pct(r.acc))}%;background:${accColor(r.acc)}"></div>
+        <div class="mark" style="left:${ACC_LINE * 100}%"></div></div>
+      <div class="val">${pct(r.acc)} %<small>${r.hits}/${r.total}</small></div>
+    </div>`;
+  }).join("") + `</div>
+  <div class="legend"><span><b style="background:var(--good)"></b>≥ 80 %</span><span><b style="background:var(--ok)"></b>60–79 %</span><span><b style="background:var(--weak)"></b>&lt; 60 %</span>
+  <span><b style="background:var(--dim);width:2px;height:14px;border-radius:0"></b>${ACC_LINE * 100} %</span></div>`;
+}
+
+/* Scatter: x = aiming time, y = first-shot hit rate, with the four zones. */
+function scatter(points) {
+  const W = 620, H = 360, L = 52, R = 18, T = 18, B = 46;
+  const maxX = Math.max(5, Math.ceil(Math.max(0, ...points.map(p => p.x)) + 0.5));
+  const X = v => L + (W - L - R) * Math.min(v, maxX) / maxX;
+  const Y = v => T + (H - T - B) * (1 - v);
+  let g = "";
+  // zones
+  const zx = X(AIM_LINE), zy = Y(ACC_LINE);
+  const zone = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" opacity=".07"/>`;
+  g += zone(L, T, zx - L, zy - T, "#6bdb8f") + zone(zx, T, W - R - zx, zy - T, "#6ba8ff") +
+       zone(L, zy, zx - L, H - B - zy, "#ffb54a") + zone(zx, zy, W - R - zx, H - B - zy, "#ff6a3d");
+  // grid + axes
+  for (let v = 0; v <= 1.0001; v += 0.25) {
+    g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2b2450"/>`;
+    g += `<text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#a59cc2">${pct(v)} %</text>`;
+  }
+  for (let v = 0; v <= maxX; v++) {
+    g += `<text x="${X(v)}" y="${H - B + 18}" text-anchor="middle" font-size="11" fill="#a59cc2">${v} s</text>`;
+  }
+  g += `<line x1="${zx}" x2="${zx}" y1="${T}" y2="${H - B}" stroke="#a59cc2" stroke-dasharray="4 4" opacity=".6"/>`;
+  g += `<line x1="${L}" x2="${W - R}" y1="${zy}" y2="${zy}" stroke="#a59cc2" stroke-dasharray="4 4" opacity=".6"/>`;
+  const zl = (x, y, anchor, key, c) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12" font-weight="700" fill="${c}">${esc(t(key))}</text>`;
+  g += zl(L + 8, T + 16, "start", "qFluent", "#6bdb8f") + zl(W - R - 8, T + 16, "end", "qCalc", "#6ba8ff") +
+       zl(L + 8, H - B - 8, "start", "qGuess", "#ffb54a") + zl(W - R - 8, H - B - 8, "end", "qSupport", "#ff6a3d");
+  g += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#a59cc2">${esc(t("kAim"))} →</text>`;
+  g += `<text transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#a59cc2">${esc(t("kHit"))} →</text>`;
+  // dots (biggest first so small ones stay on top)
+  const sorted = points.slice().sort((a, b) => b.r - a.r);
+  // labels: try a few spots around the dot and take the first one that overlaps nothing
+  const boxes = sorted.map(p => ({ x: X(p.x) - p.r, y: Y(p.y) - p.r, w: 2 * p.r, h: 2 * p.r }));
+  const hitsBox = (b) => boxes.some(o => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
+  const labels = [];
+  for (const p of sorted.slice().sort((a, b) => Y(a.y) - Y(b.y))) {
+    const cx = X(p.x), cy = Y(p.y), w = p.label.length * 6.8 + 2, hgt = 13;
+    const tries = [[p.r + 5, 0], [p.r + 5, -13], [p.r + 5, 13], [-p.r - 5 - w, 0], [-w / 2, -p.r - 9], [-w / 2, p.r + 9], [p.r + 5, -26], [p.r + 5, 26]];
+    let chosen = tries[0];
+    for (const tr of tries) {
+      const b = { x: cx + tr[0], y: cy + tr[1] - hgt / 2, w, h: hgt };
+      if (b.x < L || b.x + w > W - R + 2) continue;
+      if (!hitsBox(b)) { chosen = tr; break; }
+    }
+    const b = { x: cx + chosen[0], y: cy + chosen[1] - hgt / 2, w, h: hgt };
+    boxes.push(b);
+    labels.push({ p, x: b.x, y: cy + chosen[1] + 4 });
+  }
+  for (const p of sorted) {
+    const cx = X(p.x), cy = Y(p.y);
+    g += `<g data-tip="${esc(p.tip)}" ${p.go ? `data-go="${esc(p.go)}" style="cursor:pointer"` : ""}>
+      <circle cx="${cx}" cy="${cy}" r="16" fill="transparent"/>
+      <circle cx="${cx}" cy="${cy}" r="${p.r}" fill="${p.color}" stroke="#110d24" stroke-width="2"/></g>`;
+  }
+  for (const lb of labels) {
+    g += `<text x="${lb.x}" y="${lb.y}" font-size="12" font-weight="700" fill="#ece4f7" stroke="#1c1736" stroke-width="3" paint-order="stroke" pointer-events="none">${esc(lb.p.label)}</text>`;
+  }
+  return `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("calcVsGuess"))}">${g}</svg>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">${esc(t("thresholds", { a: ACC_LINE * 100, s: fmt1(AIM_LINE) }))}</p>`;
+}
+
+/* Line: first-shot rate per wall played. */
+function timeline(runs) {
+  const pts = runs.filter(r => r.shots > 0).map((r, i) => ({ i, r, y: Math.min(1, r.firstShotHits / r.shots) }));
+  if (pts.length === 0) return `<p class="muted">${esc(t("none"))}</p>`;
+  const W = 1100, H = 250, L = 50, R = 16, T = 14, B = 40;
+  const n = Math.max(2, pts.length);
+  const X = i => L + (W - L - R) * (pts.length === 1 ? 0.5 : i / (n - 1));
+  const Y = v => T + (H - T - B) * (1 - v);
+  let g = "";
+  for (let v = 0; v <= 1.0001; v += 0.25) {
+    g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2b2450"/>`;
+    g += `<text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#a59cc2">${pct(v)} %</text>`;
+  }
+  g += `<line x1="${L}" x2="${W - R}" y1="${Y(ACC_LINE)}" y2="${Y(ACC_LINE)}" stroke="#a59cc2" stroke-dasharray="4 4" opacity=".5"/>`;
+  if (pts.length > 1) g += `<polyline fill="none" stroke="#ff9424" stroke-width="2" stroke-linejoin="round" points="${pts.map(p => X(p.i) + "," + Y(p.y)).join(" ")}"/>`;
+  const step = Math.ceil(pts.length / 12);
+  for (const p of pts) {
+    const r = p.r;
+    const tip = `<b>${esc(WORLD_NAMES[r.world] || "")} · ${esc(t("wall"))} ${r.level + 1}</b><br>${pct(p.y)} % (${r.firstShotHits}/${r.shots})<br>` +
+      `<span class="d">${esc(t("kAim"))}: ${fmt1(r.averageAimTime)} s · ${esc(t("wrong"))}: ${r.wrongHits} · ${esc(r.cleared ? t("cleared") : t("notCleared"))}<br>${esc(fmtDate(r.date))}</span>`;
+    g += `<g data-tip="${esc(tip)}"><circle cx="${X(p.i)}" cy="${Y(p.y)}" r="13" fill="transparent"/>` +
+      `<circle cx="${X(p.i)}" cy="${Y(p.y)}" r="5.5" fill="${r.cleared ? "#ff9424" : "#110d24"}" stroke="#ff9424" stroke-width="2"/></g>`;
+    if (p.i % step === 0) g += `<text x="${X(p.i)}" y="${H - B + 18}" text-anchor="middle" font-size="10.5" fill="#a59cc2">${r.world + 1}-${r.level + 1}</text>`;
+  }
+  g += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" fill="#a59cc2">${esc(t("world"))}-${esc(t("wall"))}</text>`;
+  return `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("timeline"))}">${g}</svg>
+    <div class="legend"><span><b style="background:#ff9424;border-radius:50%"></b>${esc(t("cleared"))}</span>
+    <span><b style="background:transparent;border:2px solid #ff9424;border-radius:50%"></b>${esc(t("notCleared"))}</span></div>`;
+}
+
+function worldMap(st) {
+  let h = `<div class="worlds">`;
+  for (let w = 0; w < WORLDS; w++) {
+    h += `<div class="world"><div class="wn"><span style="color:${WORLD_COLORS[w]}">■</span> ${esc(WORLD_NAMES[w])}<small>${esc(t("worldNames")[w])}</small></div>`;
+    for (let l = 0; l < WALLS; l++) {
+      const b = st.best[w + "-" + l];
+      if (!b) { h += `<div class="wall" aria-label="${esc(t("wall"))} ${l + 1}"><span class="star off">·</span></div>`; continue; }
+      const stars = [0, 1, 2].map(i => `<span class="star ${i < b.stars ? "" : "off"}">★</span>`).join("");
+      const tip = `<b>${esc(WORLD_NAMES[w])} · ${esc(t("wall"))} ${l + 1}</b><br>${esc(b.cleared ? t("cleared") : t("notCleared"))} · ${b.stars} ★`;
+      h += `<div class="wall ${b.cleared ? "played" : "failed"}" data-tip="${esc(tip)}">${stars}</div>`;
+    }
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+
+function heatmap(st) {
+  const cells = {};
+  let maxF = 10;
+  for (const f of Object.values(st.facts)) {
+    const m = /^(\d+)\s*×\s*(\d+)$/.exec(f.task);
+    if (!m || f.total === 0) continue;
+    const a = +m[1], b = +m[2];
+    cells[a + "x" + b] = f;
+    maxF = Math.max(maxF, a, b);
+  }
+  if (!Object.keys(cells).length) return null;
+  const nums = []; for (let i = 2; i <= Math.min(12, maxF); i++) nums.push(i);
+  let h = `<div class="heat-wrap"><table class="heat"><tr><th class="corner">×</th>${nums.map(n => `<th>${n}</th>`).join("")}</tr>`;
+  for (const a of nums) {
+    h += `<tr><th>${a}</th>`;
+    for (const b of nums) {
+      const f = cells[a + "x" + b];
+      if (!f) { h += `<td class="empty" data-tip="${esc(`<b>${a} × ${b} = ${a * b}</b><br><span class='d'>${esc(t("heatNotSeen"))}</span>`)}"></td>`; continue; }
+      const acc = f.hits / f.total;
+      const tip = `<b>${a} × ${b} = ${a * b}</b><br>${esc(t("firstOk", { h: f.hits, t: f.total }))}` +
+        (f.bounces ? `<br>${esc(t("bounced", { n: f.bounces }))}` : "") +
+        (f.aimN ? `<br><span class='d'>${esc(t("aimedAvg", { s: fmt1(f.aimT / f.aimN) }))}</span>` : "");
+      h += `<td style="background:${heatColor(acc)};color:${heatInk(acc)}" data-tip="${esc(tip)}">${f.hits}/${f.total}</td>`;
+    }
+    h += `</tr>`;
+  }
+  h += `</table></div><div class="scale"><span>${esc(t("heatScaleLow"))}</span><span class="ramp">${HEAT.map(c => `<b style="background:${c}"></b>`).join("")}</span><span>${esc(t("heatScaleHigh"))}</span>
+    <span style="margin-left:14px;display:inline-flex;align-items:center;gap:6px"><b style="display:inline-block;width:18px;height:12px;border:1px dashed #6f6690;border-radius:3px"></b>${esc(t("heatNotSeen"))}</span></div>`;
+
+  // a × b secure but b × a not: swapping the factors is not used yet
+  const pairs = [];
+  for (const k in cells) {
+    const [a, b] = k.split("x").map(Number);
+    if (a >= b) continue;
+    const p = cells[a + "x" + b], q = cells[b + "x" + a];
+    if (!p || !q || p.total < 2 || q.total < 2) continue;
+    if (Math.abs(p.hits / p.total - q.hits / q.total) >= 0.5) pairs.push(`${a} × ${b} / ${b} × ${a}`);
+  }
+  return { html: h, pairs };
+}
+
+/* =====================================================================
+   Views
+   ===================================================================== */
+function renderSide() {
+  const side = document.getElementById("side");
+  if (!students.length) { side.innerHTML = `<h3>${esc(t("students"))}</h3><p class="hint">${esc(t("sideHint"))}</p>`; return; }
+  let h = "";
+  if (students.length > 1) {
+    h += `<button class="nav-item ${view === "class" ? "on" : ""}" data-go="class"><span class="avatar" style="background:var(--orange)">∑</span><span class="nm">${esc(t("classNav"))}</span><span class="pc">${students.length}</span></button>`;
+  }
+  h += `<h3>${esc(t("students"))}</h3>`;
+  for (const s of sortedStudents()) {
+    const st = s._st;
+    h += `<button class="nav-item ${view === s.id ? "on" : ""}" data-go="${esc(s.id)}">${avatarFor(s)}<span class="nm">${esc(displayName(s))}</span><span class="pc">${st.total ? pct(st.acc) + " %" : "–"}</span></button>`;
+  }
+  h += `<p class="hint">${esc(t("sideHint"))}</p>`;
+  side.innerHTML = h;
+}
+function sortedStudents() { return students.slice().sort((a, b) => displayName(a).localeCompare(displayName(b), lang)); }
+
+function renderEmpty() {
+  return `<div class="empty-state">
+    <svg width="120" height="100" viewBox="0 0 120 100" aria-hidden="true">
+      <rect x="10" y="8" width="30" height="16" rx="4" fill="#e9b872" opacity=".9"/><rect x="45" y="8" width="30" height="16" rx="4" fill="#e9b872" opacity=".6"/><rect x="80" y="8" width="30" height="16" rx="4" fill="#e9b872" opacity=".35"/>
+      <circle cx="60" cy="46" r="8" fill="#3b3560" stroke="#ff9424" stroke-width="2"/>
+      <rect x="51" y="62" width="18" height="24" rx="4" fill="#3b3560" stroke="#ff9424" stroke-width="2"/>
+      <rect x="36" y="80" width="48" height="10" rx="3" fill="#8a5a2b"/><circle cx="44" cy="92" r="6" fill="#5b3a1c" stroke="#f5e3b8" stroke-width="1.5"/><circle cx="76" cy="92" r="6" fill="#5b3a1c" stroke="#f5e3b8" stroke-width="1.5"/>
+    </svg>
+    <h1>${esc(t("emptyTitle"))}</h1>
+    <p>${esc(t("emptyText"))}</p>
+    <div class="actions"><button class="btn primary" data-act="import">${esc(t("emptyImport"))}</button><button class="btn" data-act="demo">${esc(t("emptyDemo"))}</button></div>
+    <div class="steps">
+      <div class="card"><span class="n">1</span><div>${t("emptyStep1")}</div></div>
+      <div class="card"><span class="n">2</span><div>${t("emptyStep2")}</div></div>
+      <div class="card"><span class="n">3</span><div>${esc(t("emptyStep3"))}</div></div>
+    </div></div>`;
+}
+
+function renderClass() {
+  const list = sortedStudents();
+  let hits = 0, total = 0, aimT = 0, aimN = 0, walls = 0, stars = 0, last = "";
+  const tables = {};
+  for (const s of list) {
+    const st = s._st;
+    hits += st.hits; total += st.total; walls += st.walls; stars += st.stars;
+    for (const k of s.data.tasks) { aimT += k.aimTime; aimN += k.aimCount; }
+    if (st.last > last) last = st.last;
+    for (const tb of st.tables) {
+      const c = tables[tb.table] || (tables[tb.table] = { table: tb.table, hits: 0, total: 0, per: [] });
+      c.hits += tb.hits; c.total += tb.total; c.per.push({ name: displayName(s), acc: tb.acc, total: tb.total });
+    }
+  }
+  const acc = total ? hits / total : 0;
+  const classRows = Object.values(tables).filter(x => x.total >= MIN_TABLE)
+    .map(x => Object.assign(x, { acc: x.hits / x.total }))
+    .sort((a, b) => a.acc - b.acc || tableSortKey(a.table) - tableSortKey(b.table));
+
+  const points = list.filter(s => s._st.total > 0).map(s => {
+    const st = s._st;
+    return {
+      x: st.aim, y: st.acc, r: 6 + Math.min(6, st.total / 25), color: PROFILE[st.profile].color, label: displayName(s), go: s.id,
+      tip: `<b>${esc(displayName(s))}</b><br>${esc(t(PROFILE[st.profile].key))}<br>${pct(st.acc)} % · ${fmt1(st.aim)} s<br><span class='d'>${st.total} ${esc(t("firstShots"))}</span>`
+    };
+  });
+
+  let h = `<div class="page-head"><div class="grow"><h1>${esc(t("classTitle"))}${demoMode ? `<span class="demo-flag">Demo</span>` : ""}</h1>
+    <div class="sub">${esc(t("classSub", { n: list.length, d: fmtDate(last) }))}</div></div></div>`;
+  if (demoMode) h += `<p class="muted" style="margin:-8px 0 18px">${esc(t("demoBanner"))}</p>`;
+
+  h += `<div class="grid g-4">
+    ${kpi(t("kStudents"), list.length, "", "")}
+    ${kpi(t("kHit"), total ? pct(acc) : "–", total ? "%" : "", esc(t("kHitFoot", { h: hits, t: total })))}
+    ${kpi(t("kAim"), aimN ? fmt1(aimT / aimN) : "–", aimN ? "s" : "", esc(t("kAimFoot")))}
+    ${kpi(t("kWalls"), walls, "", esc(t("kWallsFoot", { s: stars })))}
+  </div>`;
+
+  h += `<div class="grid g-2 section">
+    <div class="card"><h2>${esc(t("weakTables"))}</h2><p class="explain">${esc(t("weakTablesEx", { m: MIN_TABLE }))}</p>
+      ${barList(classRows.slice(0, 10), r => {
+        const weak = r.per.filter(p => p.total >= 2).sort((a, b) => a.acc - b.acc).slice(0, 3).map(p => `${p.name} (${pct(p.acc)} %)`);
+        return `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % · ${r.hits}/${r.total} ${esc(t("firstShots"))}` +
+          (weak.length ? `<br><span class='d'>${esc(t("weakStudents", { list: weak.join(", ") }))}</span>` : "");
+      })}</div>
+    <div class="card"><h2>${esc(t("calcVsGuess"))}</h2><p class="explain">${esc(t("calcVsGuessEx"))}</p>${points.length ? scatter(points) : `<p class="muted">${esc(t("none"))}</p>`}</div>
+  </div>`;
+
+  h += `<div class="card section"><h2>${esc(t("studentList"))}</h2>
+    <div style="overflow-x:auto"><table class="data"><thead><tr>
+      <th>${esc(t("colStudent"))}</th><th>${esc(t("colProfile"))}</th><th class="n">${esc(t("colHit"))}</th><th class="n">${esc(t("colAim"))}</th>
+      <th class="n">${esc(t("colWalls"))}</th><th class="n">${esc(t("colStars"))}</th><th>${esc(t("colWeak"))}</th><th>${esc(t("colLast"))}</th></tr></thead><tbody>`;
+  for (const s of list) {
+    const st = s._st;
+    h += `<tr class="click" data-go="${esc(s.id)}">
+      <td><div class="who">${avatarFor(s)}${esc(displayName(s))}</div></td>
+      <td>${chip(st.profile)}</td>
+      <td class="n">${st.total ? pct(st.acc) + " %" : "–"} <span class="muted" style="font-family:var(--font-body);font-size:12px">${st.total ? st.hits + "/" + st.total : ""}</span></td>
+      <td class="n">${st.total ? fmt1(st.aim) + " s" : "–"}</td>
+      <td class="n">${st.walls}</td><td class="n">${st.stars} ★</td>
+      <td>${st.weakest ? `<span class="pill">${esc(tableLabel(st.weakest.table))}</span> <span class="muted">${pct(st.weakest.acc)} %</span>` : "–"}</td>
+      <td class="muted">${esc(fmtDate(st.last))}</td></tr>`;
+  }
+  h += `</tbody></table></div></div>`;
+  return h;
+}
+
+function renderStudent(s) {
+  const st = s._st, d = s.data, name = displayName(s);
+  const srcText = s.source === "game" ? t("srcGame") : s.source === "demo" ? t("srcDemo") : t("srcFile");
+
+  let h = `<div class="page-head">${avatarFor(s, 52)}
+    <div class="grow"><h1>${esc(name)} ${chip(st.profile)}${demoMode ? `<span class="demo-flag">Demo</span>` : ""}</h1>
+    <div class="sub">${esc(t("studentSub", { d: fmtDate(st.last), src: srcText }))}</div></div>
+    <div class="no-print" style="display:flex;gap:8px"><button class="btn ghost" data-act="rename">${esc(t("rename"))}</button>${s.source === "game" ? "" : `<button class="btn ghost" data-act="remove">${esc(t("remove"))}</button>`}</div></div>`;
+
+  h += `<div class="grid g-4">
+    ${kpi(t("kHit"), st.total ? pct(st.acc) : "–", st.total ? "%" : "", esc(t("kHitFoot", { h: st.hits, t: st.total })))}
+    ${kpi(t("kAim"), st.total ? fmt1(st.aim) : "–", st.total ? "s" : "", esc(t("kAimFoot")))}
+    ${kpi(t("kWalls"), st.walls, "", esc(t("kWallsFoot", { s: st.stars })))}
+    ${kpi(t("kStars"), st.stars, "★", esc(t("kStarsFoot", { m: WORLDS * WALLS * 3 })))}
+  </div>`;
+
+  // profile explanation + next steps
+  const steps = [];
+  const pk = { fluent: "stepFluent", calc: "stepCalc", guess: "stepGuess", support: "stepSupport", none: "stepNone" }[st.profile];
+  steps.push(["→", esc(t(pk))]);
+  const practice = st.ranked.filter(x => x.acc < ACC_LINE).slice(0, 3);
+  if (practice.length) steps.push(["#", esc(t("stepPractice", { list: "" })) + practice.map(x => `<span class="pill">${esc(tableLabel(x.table))}</span>`).join("")]);
+  const factList = Object.values(st.facts).filter(f => f.total - f.hits + f.bounces > 0)
+    .sort((a, b) => (b.total - b.hits + b.bounces) - (a.total - a.hits + a.bounces)).slice(0, 5);
+  if (factList.length) steps.push(["×", esc(t("stepTasks", { list: "" })) + factList.map(f => `<span class="pill">${esc(f.task)}</span>`).join("")]);
+  const heat = heatmap(st);
+  if (heat && heat.pairs.length) steps.push(["⇄", esc(t("stepSwap", { pair: heat.pairs[0].split(" / ").join(" = ") }))]);
+
+  const pEx = { fluent: "qFluentEx", calc: "qCalcEx", guess: "qGuessEx", support: "qSupportEx", none: "qNoneEx" }[st.profile];
+  h += `<div class="grid g-2 section">
+    <div class="card"><h2>${esc(t("nextSteps"))}</h2><p class="explain">${chip(st.profile)} &nbsp;${esc(t(pEx, { m: MIN_SHOTS }))}</p>
+      <div class="advice">${steps.map(x => `<div class="row"><span class="ic">${x[0]}</span><div>${x[1]}</div></div>`).join("")}</div></div>
+    <div class="card"><h2>${esc(t("calcVsGuess"))}</h2><p class="explain">${esc(t("calcVsGuessExOne"))}</p>
+      ${st.tables.length ? scatter(st.tables.filter(x => x.aimN > 0).map(x => ({
+        x: x.aim, y: x.acc, r: 5 + Math.min(5, x.total / 6), color: accColor(x.acc), label: tableLabel(x.table),
+        tip: `<b>${esc(tableLabel(x.table))}</b><br>${pct(x.acc)} % (${x.hits}/${x.total}) · ${fmt1(x.aim)} s`
+      }))) : `<p class="muted">${esc(t("none"))}</p>`}</div>
+  </div>`;
+
+  h += `<div class="card section"><h2>${esc(t("progressWorlds"))}</h2><p class="explain">${esc(t("progressWorldsEx"))}</p>${worldMap(st)}</div>`;
+
+  h += `<div class="grid g-2 section">`;
+  if (heat) {
+    h += `<div class="card"><h2>${esc(t("heat"))}</h2><p class="explain">${esc(t("heatEx"))}</p>${heat.html}
+      ${heat.pairs.length ? `<p class="muted" style="font-size:12.5px;margin:12px 0 0">⇄ ${esc(t("swapHint", { pairs: heat.pairs.slice(0, 4).join(", ") }))}</p>` : ""}</div>`;
+  }
+  const tableRows = st.tables.slice().sort((a, b) => a.acc - b.acc || tableSortKey(a.table) - tableSortKey(b.table));
+  h += `<div class="card"><h2>${esc(t("tables"))}</h2><p class="explain">${esc(t("tablesEx"))}</p>${barList(tableRows, r =>
+      `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % · ${r.hits}/${r.total} ${esc(t("firstShots"))}<br><span class='d'>${esc(t("aimedAvg", { s: fmt1(r.aim) }))} · ${esc(t("bounced", { n: r.bounces }))}</span>`)}</div>`;
+  if (!heat) h += `<div></div>`;
+  h += `</div>`;
+
+  // hardest tasks + reflections
+  const hard = Object.values(st.facts).filter(f => f.bounces > 0)
+    .sort((a, b) => b.bounces - a.bounces || (a.hits / Math.max(1, a.total)) - (b.hits / Math.max(1, b.total))).slice(0, 6);
+  const tricks = {};
+  for (const r of d.reflections) { const k = trickLabel(r.trick); tricks[k] = (tricks[k] || 0) + 1; }
+  const trickRows = Object.entries(tricks).sort((a, b) => b[1] - a[1]);
+  const maxTrick = Math.max(1, ...trickRows.map(x => x[1]));
+  const lastRef = d.reflections.slice(-4).reverse();
+
+  h += `<div class="grid g-2 section">
+    <div class="card"><h2>${esc(t("hardTasks"))}</h2><p class="explain">${esc(t("hardTasksEx"))}</p>
+      ${hard.length ? `<div class="list">${hard.map(f => `<div class="li"><span class="task">${esc(f.task)}</span>
+        <span class="meta">${[f.total ? esc(t("firstOk", { h: f.hits, t: f.total })) : esc(t("onlyRebound")), f.aimN ? esc(t("aimedAvg", { s: fmt1(f.aimT / f.aimN) })) : ""].filter(Boolean).join(" · ")}</span>
+        <span class="badge">${esc(t("bounced", { n: f.bounces }))}</span></div>`).join("")}</div>` : `<p class="muted">${esc(t("none"))}</p>`}</div>
+    <div class="card"><h2>${esc(t("reflections"))}</h2><p class="explain">${esc(t("reflectionsEx"))}</p>
+      ${d.reflections.length ? `
+        <div class="list">${lastRef.map(r => `<div class="quote"><div class="q"><b>${esc(t("hardQ"))}:</b> ${esc(hardLabel(r.hardTask))} &nbsp;·&nbsp; <b>${esc(t("trickQ"))}:</b> ${esc(trickLabel(r.trick))}</div>
+          <div class="when">${esc(WORLD_NAMES[r.world] || "")} · ${esc(t("wall"))} ${r.level + 1} · ${esc(fmtDate(r.date))}</div></div>`).join("")}</div>
+        <h2 style="margin-top:18px">${esc(t("tricksUsed"))}</h2>
+        <div class="bars" style="margin-top:10px">${trickRows.map(([k, n]) => `<div class="bar-row" style="grid-template-columns:170px 1fr 40px"><div class="lbl">${esc(k)}</div>
+          <div class="track"><div class="fill" style="width:${100 * n / maxTrick}%;background:var(--blue)"></div></div><div class="val">${n}×</div></div>`).join("")}</div>`
+        : `<p class="muted">${esc(t("noReflections"))}</p>`}</div>
+  </div>`;
+
+  // development + runs table
+  h += `<div class="card section"><h2>${esc(t("timeline"))}</h2><p class="explain">${esc(t("timelineEx"))}</p>${timeline(st.runs)}</div>`;
+  if (st.runs.length) {
+    h += `<div class="card section"><h2>${esc(t("runs"))}</h2><div style="overflow-x:auto"><table class="data"><thead><tr>
+      <th>${esc(t("colLast"))}</th><th>${esc(t("world"))}</th><th class="n">${esc(t("wall"))}</th><th></th><th class="n">${esc(t("colHit"))}</th>
+      <th class="n">${esc(t("wrong"))}</th><th class="n">${esc(t("colAim"))}</th><th class="n">${esc(t("score"))}</th><th class="n">${esc(t("colStars"))}</th></tr></thead><tbody>
+      ${st.runs.slice().reverse().slice(0, 15).map(r => `<tr><td class="muted">${esc(fmtDate(r.date))}</td><td>${esc(WORLD_NAMES[r.world] || r.world + 1)}</td>
+        <td class="n">${r.level + 1}</td><td>${r.cleared ? `<span style="color:var(--good)">✓ ${esc(t("cleared"))}</span>` : `<span class="muted">✗ ${esc(t("notCleared"))}</span>`}</td>
+        <td class="n">${r.shots ? pct(Math.min(1, r.firstShotHits / r.shots)) + " %" : "–"}</td><td class="n">${r.wrongHits}</td>
+        <td class="n">${fmt1(r.averageAimTime)} s</td><td class="n">${r.score}</td><td class="n">${r.stars} ★</td></tr>`).join("")}
+      </tbody></table></div></div>`;
+  }
+  return h;
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.getAttribute("data-t")); });
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
+  document.getElementById("btnSave").style.display = students.length > 1 && !demoMode ? "" : "none";
+  for (const s of students) s._st = stats(s);
+  if (view !== "class" && !students.find(s => s.id === view)) view = "class";
+  if (view === "class" && students.length === 1) view = students[0].id;
+
+  renderSide();
+  const main = document.getElementById("main");
+  let h;
+  if (!students.length) h = renderEmpty();
+  else if (view === "class") h = renderClass();
+  else h = renderStudent(students.find(s => s.id === view));
+  main.innerHTML = h + `<footer>${esc(t("footer"))}</footer>`;
+}
+
+/* =====================================================================
+   Import / export
+   ===================================================================== */
+const MARK_A = "/*NC_DATA_" + "START*/", MARK_B = "/*NC_DATA_" + "END*/";
+function parseFileText(text, fileName) {
+  const out = [];
+  let obj = null;
+  const a = text.indexOf(MARK_A), b = text.indexOf(MARK_B);
+  if (a >= 0 && b > a) {
+    const inner = text.slice(a + MARK_A.length, b).trim();
+    obj = inner && inner !== "null" ? JSON.parse(inner) : null;
+  } else {
+    obj = JSON.parse(text.replace(/^﻿/, ""));
+  }
+  const base = fileName.replace(/\.(json|html?)$/i, "").replace(/^NumberCannon_/i, "").replace(/^teacher_log$/i, "");
+  if (obj && Array.isArray(obj.numberCannonClass)) obj.numberCannonClass.forEach(x => looksLikeLog(x) && out.push([x, ""]));
+  else if (Array.isArray(obj)) obj.forEach(x => looksLikeLog(x) && out.push([x, ""]));
+  else if (looksLikeLog(obj)) out.push([obj, base]);
+  return out;
+}
+async function importFiles(files) {
+  let n = 0;
+  if (demoMode) { students = []; demoMode = false; }
+  for (const f of files) {
+    try {
+      const text = await f.text();
+      const found = parseFileText(text, f.name);
+      if (!found.length) throw new Error("no data");
+      for (const [obj, fallback] of found) { const e = addStudent(obj, "file", fallback); n++; view = students.length > 1 ? "class" : e.id; }
+    } catch (e) {
+      toast(t("importFail", { f: f.name }));
+    }
+  }
+  if (n) { if (students.length > 1) view = "class"; saveStore(); render(); toast(t("imported", { n })); }
+}
+function saveClassFile() {
+  const blob = new Blob([JSON.stringify({ numberCannonClass: students.map(s => Object.assign({}, s.data, { student: displayName(s) })) }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  const d = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = `NumberCannon_Class_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t("saved"));
+}
+function toast(msg) {
+  const el = document.createElement("div"); el.className = "toast"; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
+}
+
+/* =====================================================================
+   Demo class (invented, clearly marked)
+   ===================================================================== */
+function demoClass() {
+  let seed = 20261209;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+  const pick = arr => arr[Math.floor(rnd() * arr.length)];
+  const DIFF = { 2: .1, 5: .1, 10: .12, 3: 0, 4: .02, 6: -.06, 7: -.14, 8: -.12, 9: -.08, 11: .04, 12: -.1 };
+  const pools = [
+    () => tablesPool([2, 5, 10], 2, 10),
+    () => tablesPool([3, 4, 6, 7, 8, 9], 2, 10),
+    () => { const p = []; for (let a = 2; a <= 10; a++) for (let b = 2; b <= 10; b++) p.push({ task: `${a * b} ÷ ${a}`, table: `÷ ${a}`, d: (DIFF[a] || 0) - .06 }); return p.concat(tablesPool([3, 4, 6, 7, 8, 9], 2, 10)); },
+    () => tablesPool([11, 12], 2, 12).concat(tablesPool([6, 7, 8, 9], 6, 9)),
+    () => { const p = []; for (let i = 0; i < 60; i++) { const a = 2 + Math.floor(rnd() * 8), b = 2 + Math.floor(rnd() * 8), c = 1 + Math.floor(rnd() * 9), plus = rnd() < .5; p.push({ task: `${a} × ${b} ${plus ? "+" : "-"} ${c}`, table: plus ? "Terms +" : "Terms -", d: -.12 }); } return p; }
+  ];
+  function tablesPool(ts, from, to) { const p = []; for (const t of ts) for (let n = from; n <= to; n++) { p.push({ task: `${t} × ${n}`, table: `${t}× table`, d: DIFF[t] || 0 }); p.push({ task: `${n} × ${t}`, table: `${t}× table`, d: (DIFF[t] || 0) - (n > t ? .02 : 0) }); } return p; }
+  const TR = ["Swapping the factors  (7 × 8 = 8 × 7)", "Splitting the task  (7 × 8 = 7 × 7 + 7)", "Counting in steps  (8, 16, 24 ...)", "I just knew it"];
+  const kids = [
+    { n: "Lena", acc: .9, aim: 1.5, walls: 13, tr: [3, 0, 0] },
+    { n: "Jonas", acc: .86, aim: 3.6, walls: 9, tr: [1, 1, 2] },
+    { n: "Mia", acc: .55, aim: 1.0, walls: 7, tr: [3, 3, 0] },
+    { n: "Elias", acc: .5, aim: 4.3, walls: 4, tr: [2, 2, 1] },
+    { n: "Sophie", acc: .8, aim: 2.1, walls: 10, tr: [0, 1, 3] },
+    { n: "Noah", acc: .7, aim: 2.9, walls: 8, tr: [1, 2, 2] },
+    { n: "Emma", acc: .95, aim: 1.1, walls: 17, tr: [3, 3, 0] },
+    { n: "Paul", acc: .64, aim: 1.4, walls: 6, tr: [3, 2, 0] },
+    { n: "Hannah", acc: .78, aim: 3.1, walls: 9, tr: [0, 1, 1] },
+    { n: "Felix", acc: .58, aim: 3.4, walls: 5, tr: [2, 2, 2] }
+  ];
+  const now = new Date();
+  const stamp = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")} ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+  return kids.map(k => {
+    const tasks = {}, runs = [], refl = [];
+    const weakT = pick([7, 8, 6, 9, 3]);
+    const swapWeak = rnd() < .4;
+    let w = 0, l = 0, count = 0;
+    const start = new Date(now.getTime() - 16 * 864e5);
+    while (count < k.walls && w < WORLDS) {
+      const pool = pools[w]();
+      const shots = 10 + Math.floor(rnd() * 8);
+      const learn = Math.min(.12, count * .012);
+      let fh = 0, wrong = 0, aimSum = 0;
+      for (let i = 0; i < shots; i++) {
+        const tk = pick(pool);
+        const tnum = parseInt(tk.table, 10);
+        let p = k.acc + tk.d + learn + (tnum === weakT ? -.18 : 0) - (w * .03);
+        if (swapWeak && /^(\d+) × (\d+)$/.test(tk.task)) { const m = /^(\d+) × (\d+)$/.exec(tk.task); if (+m[1] > +m[2]) p -= .25; }
+        p = Math.max(.05, Math.min(.99, p));
+        const ok = rnd() < p;
+        const aim = Math.max(.3, k.aim * (.6 + rnd() * .8) * (ok ? 1 : 1.15) * (1 - learn));
+        const key = w + "|" + tk.task;
+        const s = tasks[key] || (tasks[key] = { task: tk.task, table: tk.table, world: w, firstHits: 0, firstMisses: 0, bursts: 0, bounces: 0, aimCount: 0, aimTime: 0 });
+        s.aimCount++; s.aimTime += aim; aimSum += aim;
+        if (ok) { s.firstHits++; s.bursts++; fh++; } else { s.firstMisses++; s.bounces += 1 + (rnd() < .3 ? 1 : 0); wrong++; s.bursts++; }
+      }
+      const rate = fh / shots;
+      const cleared = rate > .35 || rnd() < .6;
+      const stars = cleared ? 1 + (rate >= .8 ? 1 : 0) + (wrong === 0 ? 1 : 0) : 0;
+      const dt = new Date(start.getTime() + count * (14 * 864e5 / Math.max(1, k.walls)) + rnd() * 3e7);
+      runs.push({ date: stamp(dt), world: w, level: l, score: Math.round(fh * 10 * (1 + rate * 2) + shots * 2), stars, shots, firstShotHits: fh, wrongHits: wrong, averageAimTime: aimSum / shots, cleared });
+      if (cleared) {
+        const hardOnes = Object.values(tasks).filter(x => x.world === w && x.bounces > 0);
+        refl.push({ date: stamp(new Date(dt.getTime() + 6e4)), world: w, level: l, hardTask: hardOnes.length ? pick(hardOnes).task : "None of them", trick: TR[pick(k.tr)] });
+        l++; if (l >= WALLS) { l = 0; w++; }
+      }
+      count++;
+    }
+    return { student: k.n, exported: runs.length ? runs[runs.length - 1].date : "", tasks: Object.values(tasks), reflections: refl, runs };
+  });
+}
+function loadDemo() {
+  demoMode = true;
+  students = [];
+  demoClass().forEach(d => addStudent(d, "demo"));
+  view = "class";
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* =====================================================================
+   Events
+   ===================================================================== */
+const fileInput = document.getElementById("file");
+document.getElementById("btnImport").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => { importFiles(Array.from(fileInput.files)); fileInput.value = ""; });
+document.getElementById("btnDemo").addEventListener("click", loadDemo);
+document.getElementById("btnSave").addEventListener("click", saveClassFile);
+document.getElementById("btnPrint").addEventListener("click", () => window.print());
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; saveStore(); render(); }));
+
+document.addEventListener("click", e => {
+  const go = e.target.closest("[data-go]");
+  if (go) { view = go.getAttribute("data-go"); hideTip(); render(); window.scrollTo(0, 0); return; }
+  const act = e.target.closest("[data-act]");
+  if (!act) return;
+  const a = act.getAttribute("data-act");
+  if (a === "import") fileInput.click();
+  else if (a === "demo") loadDemo();
+  else if (a === "rename") {
+    const s = students.find(x => x.id === view); if (!s) return;
+    const v = prompt(t("renamePrompt"), displayName(s));
+    if (v && v.trim()) { store.aliases = store.aliases || {}; store.aliases[s.id] = v.trim(); saveStore(); render(); }
+  } else if (a === "remove") {
+    const s = students.find(x => x.id === view); if (!s) return;
+    if (confirm(t("removeConfirm", { n: displayName(s) }))) { students = students.filter(x => x !== s); view = "class"; saveStore(); render(); }
+  }
+});
+
+// drag & drop files anywhere on the page
+let dragDepth = 0;
+document.addEventListener("dragenter", e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) { dragDepth++; document.body.classList.add("dragging"); } });
+document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("dragging"); });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging"); if (e.dataTransfer.files.length) importFiles(Array.from(e.dataTransfer.files)); });
+
+// tooltips
+const tip = document.getElementById("tip");
+function hideTip() { tip.style.display = "none"; }
+document.addEventListener("mousemove", e => {
+  const el = e.target.closest && e.target.closest("[data-tip]");
+  if (!el) { hideTip(); return; }
+  tip.innerHTML = el.getAttribute("data-tip");
+  tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+});
+document.addEventListener("scroll", hideTip, true);
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+for (const x of (store.students || [])) { try { if (looksLikeLog(x.data)) addStudent(x.data, "file"); } catch (e) {} }
+if (window.NC_EMBED && looksLikeLog(window.NC_EMBED)) {
+  const e = addStudent(window.NC_EMBED, "game");
+  view = e.id;
+}
+if (/[?&#]demo\b/.test(location.search + location.hash) && !students.length) loadDemo();
+else render();
+})();
+</script>
+</body>
+</html>

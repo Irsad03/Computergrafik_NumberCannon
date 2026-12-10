@@ -15,6 +15,8 @@ using UnityEngine;
 ///
 /// That shows calculating versus guessing. Everything is stored in one JSON
 /// file and can be exported as CSV (Settings > Teacher report).
+/// "Open dashboard" writes an HTML page with the data inside and opens it in
+/// the browser (template: Resources/Teacher/TeacherDashboard.html).
 /// Nothing is sent anywhere - the file stays on this computer.
 /// </summary>
 public static class TeacherLog
@@ -61,6 +63,8 @@ public static class TeacherLog
     [Serializable]
     public class Data
     {
+        public string student;    // who played - the Windows user name by default
+        public string exported;   // when the dashboard was last written
         public List<TaskStat> tasks = new List<TaskStat>();
         public List<Reflection> reflections = new List<Reflection>();
         public List<LevelRun> runs = new List<LevelRun>();
@@ -108,6 +112,34 @@ public static class TeacherLog
             Debug.LogWarning("TeacherLog: could not read the log, starting a new one. " + e.Message);
             data = new Data();
         }
+
+        if (string.IsNullOrEmpty(data.student))
+            data.student = DefaultStudentName();
+    }
+
+    /// <summary>
+    /// The name the teacher sees in the dashboard. On school computers every
+    /// child logs in with an own account, so the Windows user name tells the
+    /// children apart. The teacher can rename it in the dashboard.
+    /// </summary>
+    public static string StudentName
+    {
+        get { return Current.student; }
+    }
+
+    static string DefaultStudentName()
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(Environment.UserName))
+                return Environment.UserName;
+        }
+        catch (Exception)
+        {
+            // some platforms do not tell the user name
+        }
+
+        return "Student";
     }
 
     public static void Save()
@@ -124,7 +156,7 @@ public static class TeacherLog
 
     public static void Clear()
     {
-        data = new Data();
+        data = new Data { student = DefaultStudentName() };
         Save();
     }
 
@@ -309,5 +341,82 @@ public static class TeacherLog
         }
 
         return path;
+    }
+
+    // ---------------------------------------------------------------- dashboard
+
+    // The template has the data slot  /*NC_DATA_START*/null/*NC_DATA_END*/
+    const string DataStart = "/*NC_DATA_START*/";
+    const string DataEnd = "/*NC_DATA_END*/";
+
+    /// <summary>
+    /// Writes the teacher dashboard (one HTML file with this student's data
+    /// inside) and the raw data as JSON for the class view. Returns the path
+    /// of the HTML file, or null when it went wrong.
+    ///
+    ///   .../TeacherDashboard/NumberCannon_Dashboard.html
+    ///   .../TeacherDashboard/NumberCannon_(student).json
+    /// </summary>
+    public static string ExportDashboard()
+    {
+        TextAsset template = Resources.Load<TextAsset>("Teacher/TeacherDashboard");
+        if (template == null)
+        {
+            Debug.LogWarning("TeacherLog: Resources/Teacher/TeacherDashboard.html is missing.");
+            return null;
+        }
+
+        string html = template.text;
+        int start = html.IndexOf(DataStart, StringComparison.Ordinal);
+        int end = html.IndexOf(DataEnd, StringComparison.Ordinal);
+        if (start < 0 || end < start)
+        {
+            Debug.LogWarning("TeacherLog: the dashboard template has no data slot.");
+            return null;
+        }
+
+        Current.exported = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        Save();
+
+        // "</" inside a <script> block would end it early.
+        string json = JsonUtility.ToJson(Current).Replace("</", "<\\/");
+        html = html.Substring(0, start + DataStart.Length) + json + html.Substring(end);
+
+        try
+        {
+            string folder = Path.Combine(Application.persistentDataPath, "TeacherDashboard");
+            Directory.CreateDirectory(folder);
+
+            string page = Path.Combine(folder, "NumberCannon_Dashboard.html");
+            File.WriteAllText(page, html, new UTF8Encoding(false));
+
+            // the same data as a file the teacher can collect from every computer
+            File.WriteAllText(Path.Combine(folder, "NumberCannon_" + SafeFileName(StudentName) + ".json"),
+                JsonUtility.ToJson(Current, true), new UTF8Encoding(false));
+
+            return page;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("TeacherLog: could not write the dashboard. " + e.Message);
+            return null;
+        }
+    }
+
+    /// <summary>Writes the dashboard and opens it in the default browser.</summary>
+    public static string OpenDashboard()
+    {
+        string page = ExportDashboard();
+        if (page != null)
+            Application.OpenURL(new Uri(page).AbsoluteUri);
+        return page;
+    }
+
+    static string SafeFileName(string name)
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (char c in name)
+            sb.Append(char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_');
+        return sb.Length > 0 ? sb.ToString() : "Student";
     }
 }
