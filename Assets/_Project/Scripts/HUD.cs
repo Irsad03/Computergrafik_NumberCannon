@@ -129,7 +129,7 @@ public class HUD : MonoBehaviour
         if (game.HasPowerUp)
         {
             powerBox.color = PowerUp.Tint(game.ActivePowerUp) * 0.75f + Color.black * 0.25f;
-            powerText.text = PowerUp.Title(game.ActivePowerUp) + "  ·  " + game.PowerUpShots
+            powerText.text = PowerUp.Title(game.ActivePowerUp) + "    " + game.PowerUpShots
                              + (game.PowerUpShots == 1 ? " shot" : " shots");
         }
 

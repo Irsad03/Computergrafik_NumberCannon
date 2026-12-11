@@ -84,7 +84,7 @@ public class ResultsScreen : MonoBehaviour
         UIKit.Label(panel, "Title", cleared ? "WALL CLEARED!" : "OUT OF CANNONBALLS", 64,
             cleared ? UIKit.Orange : UIKit.Blue, TextAnchor.MiddleCenter, centre, new Vector2(0f, 380f), new Vector2(1100f, 80f));
 
-        UIKit.Label(panel, "World", game.World.name + "  ·  Wall " + (game.LevelIndex + 1) + " of " + GameSession.LevelsPerWorld,
+        UIKit.Label(panel, "World", game.World.name + "    Wall " + (game.LevelIndex + 1) + " of " + GameSession.LevelsPerWorld,
             26, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, 322f), new Vector2(1100f, 36f));
 
         // ---- stars -----------------------------------------------------------
@@ -133,9 +133,9 @@ public class ResultsScreen : MonoBehaviour
         if (cleared && game.UnlockedNextWorld)
             badge = "NEW WORLD UNLOCKED:  " + MathWorld.All[game.WorldIndex + 1].name.ToUpper();
         else if (cleared && game.Stars == 3)
-            badge = "Badge  ·  REVERSE THINKER  ·  every shot solved a brick";
+            badge = "Badge    REVERSE THINKER    every shot solved a brick";
         else if (cleared && game.BestStreak >= 5)
-            badge = "Badge  ·  HOT CANNON  ·  five first-shot hits in a row";
+            badge = "Badge    HOT CANNON    five first-shot hits in a row";
         else if (!cleared)
             badge = "A wrong brick never costs a cannonball - only a missed catch does.";
 

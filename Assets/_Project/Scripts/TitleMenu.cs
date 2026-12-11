@@ -147,9 +147,6 @@ public class TitleMenu : MonoBehaviour
 
         playerLine = UIKit.Label(root, "Player", "", 26, UIKit.Cream, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(30f, -24f), new Vector2(1000f, 70f));
-
-        UIKit.Label(root, "Credits", "Team GraphiX  ·  Esma Canbaz  ·  Irsad Celik  ·  Ali Kilci", 20, UIKit.Dim, TextAnchor.LowerRight,
-            new Vector2(1f, 0f), new Vector2(-30f, 22f), new Vector2(800f, 30f));
     }
 
     bool PanelOpen

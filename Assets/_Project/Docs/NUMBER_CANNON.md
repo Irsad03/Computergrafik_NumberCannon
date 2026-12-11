@@ -23,7 +23,7 @@ Rewards are tied to the math, never to speed:
 - **Stars** — 1 for clearing the wall, 2 for at least 80 % first-shot hits, 3 if no ball bounced off a wrong brick.
 - **Worlds** — five worlds with five walls each. In a class the teacher opens and locks the walls in the dashboard; without a class 10 of 15 stars open the next world.
 - **Adapting** — the aim help fades (full trajectory → short line → none) as first shots get better; after a lost ball the rebound is slower.
-- **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. Settings → Teacher report. **Open dashboard** there opens the teacher dashboard in the browser (class overview, calculating vs. guessing, multiplication grid, progress, reflections; English / German).
+- **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. The teacher sees it in the teacher dashboard (`Resources/Teacher/TeacherDashboard.html`, login with the teacher account): class overview, points, calculating vs. guessing, multiplication grid, progress, reflections and the level access. There is no teacher report in the game menu any more (`TeacherPanel` is only used by the demo mode).
 
 ### Controls
 

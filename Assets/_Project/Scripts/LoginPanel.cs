@@ -70,7 +70,7 @@ public class LoginPanel : MonoBehaviour
         AddButton(panel, 2, "Let's go!", new Vector2(0f, -160f), new Vector2(560f, 76f), 38);
         AddButton(panel, 3, "Play without a class", new Vector2(0f, -258f), new Vector2(560f, 60f), 28);
 
-        UIKit.Label(panel, "Hint", "TYPE   ·   UP / DOWN   FIELD   ·   ENTER   NEXT", 22, UIKit.Dim, TextAnchor.MiddleCenter,
+        UIKit.Label(panel, "Hint", "TYPE          UP / DOWN   FIELD          ENTER   NEXT", 22, UIKit.Dim, TextAnchor.MiddleCenter,
             centre, new Vector2(0f, -346f), new Vector2(1000f, 34f));
 
         index = values[0].Length == 0 ? 0 : (values[1].Length == 0 ? 1 : 2);

@@ -14,7 +14,7 @@ using UnityEngine;
 ///   - the two reflection answers after every wall.
 ///
 /// That shows calculating versus guessing. Everything is stored in one JSON
-/// file and can be exported as CSV (Settings > Teacher report).
+/// file per child and sent to the online class (CloudSync) for the teacher dashboard.
 /// "Open dashboard" writes an HTML page with the data inside and opens it in
 /// the browser (template: Resources/Teacher/TeacherDashboard.html).
 /// Nothing is sent anywhere - the file stays on this computer.

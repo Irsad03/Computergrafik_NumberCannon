@@ -79,9 +79,6 @@ h1, h2, h3, .num, .brand { font-family: var(--font); font-weight: 700; letter-sp
 .btn.primary { background: var(--orange); border-color: var(--orange); color: #1a1022; }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.ghost { background: transparent; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.seg button { background: transparent; border: 0; padding: 7px 10px; cursor: pointer; font-weight: 700; font-size: 13px; color: var(--dim); }
-.seg button.on { background: var(--panel-2); color: var(--cream); }
 
 /* ---------- layout ---------- */
 .layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 62px); }
@@ -142,7 +139,7 @@ main { padding: 26px 32px 60px; max-width: 1320px; width: 100%; }
   font-size: 12.5px; font-weight: 700; white-space: nowrap;
   background: rgba(255,255,255,.04); border: 1px solid var(--line);
 }
-.chip i { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #1a1022; }
+.chip i { font-style: normal; width: 12px; height: 12px; margin-left: 4px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #1a1022; }
 .chip.fluent i { background: var(--good); }
 .chip.calc i { background: var(--blue); }
 .chip.guess i { background: var(--ok); }
@@ -197,8 +194,11 @@ table.data th.n { text-align: right; }
 }
 .wall.played { background: rgba(255,148,36,.10); border-color: rgba(255,148,36,.35); }
 .wall.failed { background: rgba(255,106,61,.07); border-style: dashed; }
-.star { color: var(--orange); }
+.star { color: var(--orange); display: inline-flex; }
+.star-svg { width: 15px; height: 15px; fill: currentColor; }
 .star.off { color: #3d3466; }
+
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: 0; }
 
 /* ---------- misc ---------- */
 .list { display: grid; gap: 8px; }
@@ -333,15 +333,12 @@ footer { margin-top: 34px; color: var(--faint); font-size: 12px; text-align: cen
     <div><small data-t="brandSmall">Teacher dashboard</small>Number Cannon</div>
   </div>
   <div class="spacer"></div>
-  <button class="btn" id="btnImport" title=""><span aria-hidden="true">⤒</span> <span data-t="import">Import student data</span></button>
+  <button class="btn" id="btnImport" title=""><span data-t="import">Import student data</span></button>
   <button class="btn ghost no-print" id="btnDemo"><span data-t="demo">Demo class</span></button>
   <button class="btn ghost no-print" id="btnSave"><span data-t="saveClass">Save class file</span></button>
   <button class="btn ghost no-print" id="btnPrint"><span data-t="print">Print</span></button>
   <span class="who-chip no-print" id="whoChip" style="display:none"></span>
   <button class="btn primary no-print" id="btnCloud" style="display:none"></button>
-  <div class="seg" role="group" aria-label="Language">
-    <button data-lang="de">DE</button><button data-lang="en">EN</button>
-  </div>
   <input type="file" id="file" accept=".json,.html,.htm" multiple hidden>
 </header>
 
@@ -364,9 +361,9 @@ const TEXT = {
   en: {
     brandSmall: "Teacher dashboard", import: "Import student data", demo: "Demo class", saveClass: "Save class file", print: "Print",
     dropHere: "Drop student files here",
-    classTitle: "Class overview", classSub: "{n} students · last activity {d}",
+    classTitle: "Class overview", classSub: "{n} students last activity {d}",
     students: "Students", classNav: "Whole class",
-    sideHint: "Each student's game writes its own file. Import several files to compare the class.",
+    sideHint: "Log in as a teacher to see your online class, or import the students' files.",
     kStudents: "Students", kHit: "First-shot hits", kAim: "Average aiming time", kWalls: "Walls cleared",
     kHitFoot: "{h} of {t} first shots", kAimFoot: "from loading to firing", kWallsFoot: "{s} stars collected",
     kStars: "Stars", kStarsFoot: "of {m} possible",
@@ -382,7 +379,7 @@ const TEXT = {
     qNoneEx: "Fewer than {m} first shots so far.",
     studentList: "All students", colStudent: "Student", colProfile: "Profile", colHit: "First-shot hits", colAim: "Aim time", colWalls: "Walls", colStars: "Stars", colWeak: "Weakest", colLast: "Last played",
     hit: "hit", hits: "hits", firstShots: "first shots", seconds: "s", none: "–",
-    studentSub: "Last played {d} · data from {src}",
+    studentSub: "Last played {d} data from {src}",
     srcGame: "the game on this computer", srcFile: "imported file", srcDemo: "demo data",
     rename: "Rename", remove: "Remove", renamePrompt: "Name shown for this student:",
     removeConfirm: "Remove {n} from the dashboard?",
@@ -407,18 +404,18 @@ const TEXT = {
     stepNone: "Let the student play one or two more walls – then the picture becomes clear.",
     stepSwap: "Show that {pair} – the student is secure in one direction only.",
     runs: "Walls played", world: "World", wall: "Wall", score: "Score", shots: "Shots", wrong: "Wrong bricks",
-    emptyTitle: "No student data yet", emptyText: "Open this page from the game – or import the files the game writes for every student.",
-    emptyStep1: "In the game: <b>Settings → Teacher report → Open dashboard</b>. The page opens with this student's data.",
-    emptyStep2: "To compare the class, collect the file <code>NumberCannon_&lt;name&gt;.json</code> from every computer and import them all here (or drag them onto the page).",
-    emptyStep3: "Files are read only in this browser. Nothing is uploaded.",
+    emptyTitle: "No student data yet", emptyText: "Log in with your teacher account to see your class – or import the files the game saves for every student.",
+    emptyStep1: "Click <b>Teacher login</b> (top right), create a class and give the children its code. In the game they type their name and the code; after every wall their results appear here.",
+    emptyStep2: "Without an online class: copy the files <code>teacher_log_&lt;name&gt;.json</code> from <code>%USERPROFILE%\\AppData\\LocalLow\\Team GraphiX\\Number Cannon</code> on every computer and import them here (or drag them onto the page).",
+    emptyStep3: "Imported files are only read in this browser, they are not uploaded.",
     emptyDemo: "Try the demo class", emptyImport: "Import student files",
     demoBanner: "Demo data – invented students to show what the dashboard can do.",
     imported: "{n} student(s) imported", importFail: "Could not read {f}", saved: "Class file saved",
     worldNames: ["2, 5 and 10 times tables", "3, 4 and 6 to 9 times tables", "Division in both directions", "Up to 12 × 12", "Short terms like 3 × 4 + 2"],
     tableWord: "{n}× table", terms: "Terms", noneOfThem: "None of them",
     tricks: { "Swapping the factors": "Swapping the factors", "Splitting the task": "Splitting the task", "Counting in steps": "Counting in steps", "I just knew it": "I just knew it" },
-    footer: "Number Cannon · Team GraphiX · The data stays on this computer.",
-    footerCloud: "Number Cannon · Team GraphiX · Data of your online class (Supabase).",
+    footer: "Number Cannon Team GraphiX The data stays on this computer.",
+    footerCloud: "Number Cannon Team GraphiX Data of your online class (Supabase).",
     thresholds: "Thresholds: {a} % first-shot hits, {s} s aiming time.",
     students1: "student", studentsN: "students",
     weakStudents: "Weakest here: {list}",
@@ -436,90 +433,10 @@ const TEXT = {
     noStudentsText: "Give the children this code. In the game they type their name and the code – after every wall their results appear here.",
     removeCloudConfirm: "Delete all data of {n} in this class? This cannot be undone.",
     netError: "No connection to the server: {m}", sessionGone: "Please log in again.",
-    access: "Level access", accessEx: "You decide which walls the class may play – click a wall to open 🔓 or lock 🔒 it. The games pick it up within 20 seconds. Stars no longer unlock anything in a class.",
+    access: "Level access", accessEx: "You decide which walls the class may play – click a wall to open or lock it. The games pick it up within 20 seconds. Stars no longer unlock anything in a class.",
     openAll: "Open everything", lockAll: "Only world 1, wall 1", worldAll: "all", worldNone: "none",
-    wallOpen: "open", wallLocked: "locked", savedOk: "Saved ✓", minOne: "At least one wall must stay open.",
-    clearedBy: "{n}/{m} cleared", wallTip: "{w} · wall {l}: {state}"
-  },
-  de: {
-    brandSmall: "Lehrer-Dashboard", import: "Schülerdaten importieren", demo: "Demo-Klasse", saveClass: "Klassendatei speichern", print: "Drucken",
-    dropHere: "Schülerdateien hier ablegen",
-    classTitle: "Klassenübersicht", classSub: "{n} Schüler:innen · zuletzt aktiv {d}",
-    students: "Schüler:innen", classNav: "Ganze Klasse",
-    sideHint: "Das Spiel schreibt für jedes Kind eine eigene Datei. Importiere mehrere Dateien, um die Klasse zu vergleichen.",
-    kStudents: "Schüler:innen", kHit: "Treffer beim ersten Schuss", kAim: "Ø Zielzeit", kWalls: "Mauern geschafft",
-    kHitFoot: "{h} von {t} ersten Schüssen", kAimFoot: "vom Laden bis zum Feuern", kWallsFoot: "{s} Sterne gesammelt",
-    kStars: "Sterne", kStarsFoot: "von {m} möglichen",
-    weakTables: "Wo braucht die Klasse Übung?", weakTablesEx: "Treffer beim ersten Schuss je Aufgabentyp, schwächster zuerst. Nur Typen mit mindestens {m} ersten Schüssen.",
-    weakTablesExOne: "Treffer beim ersten Schuss je Aufgabentyp, schwächster zuerst.",
-    calcVsGuess: "Rechnen oder raten?", calcVsGuessEx: "Jeder Punkt ist ein Kind: rechts = zielt länger, oben = trifft öfter beim ersten Schuss.",
-    calcVsGuessExOne: "Jeder Punkt ist ein Aufgabentyp dieses Kindes: rechts = zielt länger, oben = trifft öfter beim ersten Schuss.",
-    qFluent: "Sicher", qCalc: "Rechnet", qGuess: "Rät?", qSupport: "Braucht Hilfe", qNone: "Zu wenig Daten",
-    qFluentEx: "Trifft schnell und zuverlässig – das Einmaleins sitzt.",
-    qCalcEx: "Trifft zuverlässig, braucht aber Zeit – rechnet aus, statt abzurufen.",
-    qGuessEx: "Schießt schnell und verfehlt oft – rät vermutlich, statt zu rechnen.",
-    qSupportEx: "Braucht lange und verfehlt trotzdem oft – braucht Hilfe bei den Grundlagen.",
-    qNoneEx: "Bisher weniger als {m} erste Schüsse.",
-    studentList: "Alle Schüler:innen", colStudent: "Name", colProfile: "Profil", colHit: "Erster Schuss", colAim: "Zielzeit", colWalls: "Mauern", colStars: "Sterne", colWeak: "Schwächste", colLast: "Zuletzt",
-    hit: "Treffer", hits: "Treffer", firstShots: "erste Schüsse", seconds: "s", none: "–",
-    studentSub: "Zuletzt gespielt {d} · Daten aus {src}",
-    srcGame: "dem Spiel auf diesem Computer", srcFile: "importierter Datei", srcDemo: "Demo-Daten",
-    rename: "Umbenennen", remove: "Entfernen", renamePrompt: "Angezeigter Name für dieses Kind:",
-    removeConfirm: "{n} aus dem Dashboard entfernen?",
-    progressWorlds: "Fortschritt durch die Welten", progressWorldsEx: "Beste Sterne je Mauer. Gestrichelt = versucht, noch nicht geschafft. 10 von 15 Sternen öffnen die nächste Welt.",
-    heat: "Einmaleins-Raster", heatEx: "Treffer beim ersten Schuss für jede Aufgabe, die vorkam. Zeile × Spalte, z. B. Zeile 7, Spalte 8 = „7 × 8“.",
-    heatScaleLow: "verfehlt", heatScaleHigh: "getroffen", heatNotSeen: "noch nicht vorgekommen",
-    swapHint: "Tauschaufgaben werden noch nicht genutzt: {pairs}",
-    tables: "Aufgabentypen", tablesEx: "Treffer beim ersten Schuss je Reihe, Division und Terme – schwächste zuerst.",
-    hardTasks: "Hier prallten die Kugeln ab", hardTasksEx: "Die Aufgaben, die dieses Kind am häufigsten falsch hatte.",
-    bounced: "{n}× abgeprallt", onlyRebound: "nur von Abprallern getroffen", aimedAvg: "Ø {s} s gezielt", firstOk: "{h}/{t} erste Schüsse",
-    timeline: "Entwicklung über die Mauern", timelineEx: "Trefferquote beim ersten Schuss in jeder gespielten Mauer, der Reihe nach.",
-    cleared: "geschafft", notCleared: "nicht geschafft",
-    reflections: "Was das Kind sagt", reflectionsEx: "Nach jeder Mauer beantwortet das Kind zwei Fragen.",
-    hardQ: "Schwer", trickQ: "Trick", tricksUsed: "Genutzte Rechentricks",
-    noReflections: "Noch keine Antworten – sie kommen nach der ersten geschafften Mauer.",
-    nextSteps: "Vorschläge für die nächsten Schritte",
-    stepPractice: "Als Nächstes üben: {list}", stepTasks: "Einzelne Aufgaben wiederholen: {list}",
-    stepFluent: "Bereit für schwierigere Mauern – die nächste Welt ist eine gute Herausforderung.",
-    stepCalc: "Kennt die Ergebnisse, rechnet sie aber aus. Kurzes tägliches Abrufen (Blitzkarten, 2 Minuten) hilft beim Automatisieren.",
-    stepGuess: "Das Kind die Aufgabe vor dem Schießen laut sagen lassen. Tempo bringt in Number Cannon keine Punkte – nur richtige erste Schüsse.",
-    stepSupport: "Vor der nächsten Mauer die schwächste Reihe mit Material wiederholen (Punktefelder, in Schritten zählen).",
-    stepNone: "Noch ein, zwei Mauern spielen lassen – dann wird das Bild klar.",
-    stepSwap: "Zeigen, dass {pair} – das Kind ist nur in einer Richtung sicher.",
-    runs: "Gespielte Mauern", world: "Welt", wall: "Mauer", score: "Punkte", shots: "Schüsse", wrong: "Falsche Steine",
-    emptyTitle: "Noch keine Schülerdaten", emptyText: "Öffne diese Seite aus dem Spiel – oder importiere die Dateien, die das Spiel für jedes Kind schreibt.",
-    emptyStep1: "Im Spiel: <b>Settings → Teacher report → Open dashboard</b>. Die Seite öffnet sich mit den Daten dieses Kindes.",
-    emptyStep2: "Zum Klassenvergleich von jedem Computer die Datei <code>NumberCannon_&lt;Name&gt;.json</code> holen und alle hier importieren (oder auf die Seite ziehen).",
-    emptyStep3: "Die Dateien werden nur in diesem Browser gelesen. Nichts wird hochgeladen.",
-    emptyDemo: "Demo-Klasse ansehen", emptyImport: "Schülerdateien importieren",
-    demoBanner: "Demo-Daten – erfundene Kinder, um zu zeigen, was das Dashboard kann.",
-    imported: "{n} Schüler:in(nen) importiert", importFail: "{f} konnte nicht gelesen werden", saved: "Klassendatei gespeichert",
-    worldNames: ["2er-, 5er- und 10er-Reihe", "3er-, 4er- und 6er- bis 9er-Reihe", "Division in beide Richtungen", "Bis 12 × 12", "Kurze Terme wie 3 × 4 + 2"],
-    tableWord: "{n}er-Reihe", terms: "Terme", noneOfThem: "Keine davon",
-    tricks: { "Swapping the factors": "Faktoren tauschen", "Splitting the task": "Aufgabe zerlegen", "Counting in steps": "In Schritten zählen", "I just knew it": "Wusste ich einfach" },
-    footer: "Number Cannon · Team GraphiX · Die Daten bleiben auf diesem Computer.",
-    footerCloud: "Number Cannon · Team GraphiX · Daten deiner Online-Klasse (Supabase).",
-    thresholds: "Grenzen: {a} % Treffer beim ersten Schuss, {s} s Zielzeit.",
-    students1: "Kind", studentsN: "Kinder",
-    weakStudents: "Am schwächsten: {list}",
-    colPoints: "Punkte", kPoints: "Punkte", kPointsFoot: "beste Punkte je Mauer, zusammengezählt",
-    teacherLogin: "Lehrer-Login", logout: "Abmelden",
-    loginTitle: "Lehrer-Login", loginSub: "Melde dich an, um deine Klassen zu sehen. Die Kinder geben im Spiel nur ihren Namen und den Klassencode ein.",
-    email: "E-Mail", password: "Passwort", doLogin: "Anmelden", doSignup: "Konto erstellen",
-    signupDone: "Konto erstellt. Falls Supabase eine Bestätigung verlangt, zuerst die E-Mail bestätigen, dann anmelden.",
-    loginFail: "Anmelden fehlgeschlagen: {m}", offlineWork: "Ohne Login: „Schülerdaten importieren“ oder die Demo-Klasse nutzen.",
-    classLabel: "Klasse", newClass: "+ Neue Klasse", copy: "Kopieren", copied: "Code kopiert", refresh: "Aktualisieren", updatedAt: "aktualisiert {t}",
-    codeLabel: "Klassencode",
-    newClassTitle: "Klasse anlegen", newClassSub: "Gib der Klasse einen Namen. Du bekommst einen Code, den die Kinder im Spiel eingeben.",
-    className: "Name der Klasse", create: "Anlegen", cancel: "Abbrechen", classPh: "z. B. 4B Mathe",
-    noStudentsTitle: "Noch keine Daten in {c}",
-    noStudentsText: "Gib den Kindern diesen Code. Im Spiel geben sie ihren Namen und den Code ein – nach jeder Mauer erscheinen ihre Ergebnisse hier.",
-    removeCloudConfirm: "Alle Daten von {n} in dieser Klasse löschen? Das kann nicht rückgängig gemacht werden.",
-    netError: "Keine Verbindung zum Server: {m}", sessionGone: "Bitte melde dich erneut an.",
-    access: "Level-Freigabe", accessEx: "Du bestimmst, welche Mauern die Klasse spielen darf – klicke eine Mauer an, um sie zu öffnen 🔓 oder zu sperren 🔒. Die Spiele übernehmen das innerhalb von 20 Sekunden. Sterne schalten in einer Klasse nichts mehr frei.",
-    openAll: "Alles öffnen", lockAll: "Nur Welt 1, Mauer 1", worldAll: "alle", worldNone: "keine",
-    wallOpen: "offen", wallLocked: "gesperrt", savedOk: "Gespeichert ✓", minOne: "Mindestens eine Mauer muss offen bleiben.",
-    clearedBy: "{n}/{m} geschafft", wallTip: "{w} · Mauer {l}: {state}"
+    wallOpen: "open", wallLocked: "locked", savedOk: "Saved", minOne: "At least one wall must stay open.",
+    clearedBy: "{n}/{m} cleared", wallTip: "{w} wall {l}: {state}"
   }
 };
 
@@ -531,12 +448,11 @@ const AIM_LINE = 2.5;      // seconds of aiming that count as "takes time"
 const MIN_SHOTS = 10;      // first shots needed before a profile is shown
 const MIN_TABLE = 3;       // first shots needed before a task type is ranked
 
-let lang = "en";
+const lang = "en";
 const store = loadStore();
-lang = store.lang || ((navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en");
 
 function t(key, args) {
-  let s = (TEXT[lang] && TEXT[lang][key] !== undefined) ? TEXT[lang][key] : TEXT.en[key];
+  let s = TEXT.en[key];
   if (typeof s !== "string") return s;
   if (args) for (const k in args) s = s.split("{" + k + "}").join(args[k]);
   return s;
@@ -545,13 +461,13 @@ function esc(v) {
   return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function pct(x) { return Math.round(x * 100); }
-function fmt1(x) { return (Math.round(x * 10) / 10).toLocaleString(lang === "de" ? "de-AT" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+function fmt1(x) { return (Math.round(x * 10) / 10).toLocaleString("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
 function fmtDate(s) {
   if (!s) return t("none");
   const d = parseDate(s);
   if (!d) return s;
-  return d.toLocaleDateString(lang === "de" ? "de-AT" : "en-GB", { day: "numeric", month: "short" }) + ", " +
-         d.toLocaleTimeString(lang === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", " +
+         d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 function parseDate(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || "");
@@ -568,7 +484,7 @@ function loadStore() {
 function saveStore() {
   try {
     const keep = students.filter(s => s.source === "file").map(s => ({ id: s.id, data: s.data }));
-    localStorage.setItem("numbercannon-teacher", JSON.stringify({ lang, students: keep, aliases: store.aliases || {}, classId: store.classId || null }));
+    localStorage.setItem("numbercannon-teacher", JSON.stringify({ students: keep, aliases: store.aliases || {}, classId: store.classId || null }));
   } catch (e) { /* private mode or file:// without storage – the page still works */ }
 }
 
@@ -649,15 +565,15 @@ function profileOf(acc, aim, shots) {
   return aim <= AIM_LINE ? "guess" : "support";
 }
 const PROFILE = {
-  fluent: { key: "qFluent", sym: "✓", color: "var(--good)" },
-  calc: { key: "qCalc", sym: "⏱", color: "var(--blue)" },
-  guess: { key: "qGuess", sym: "?", color: "var(--ok)" },
-  support: { key: "qSupport", sym: "!", color: "var(--weak)" },
-  none: { key: "qNone", sym: "…", color: "var(--faint)" }
+  fluent: { key: "qFluent", color: "var(--good)" },
+  calc: { key: "qCalc", color: "var(--blue)" },
+  guess: { key: "qGuess", color: "var(--ok)" },
+  support: { key: "qSupport", color: "var(--weak)" },
+  none: { key: "qNone", color: "var(--faint)" }
 };
 function chip(p) {
   const cls = { fluent: "fluent", calc: "calc", guess: "guess", support: "support", none: "none" }[p];
-  return `<span class="chip ${cls}"><i aria-hidden="true">${PROFILE[p].sym}</i>${esc(t(PROFILE[p].key))}</span>`;
+  return `<span class="chip ${cls}"><i aria-hidden="true"></i>${esc(t(PROFILE[p].key))}</span>`;
 }
 
 function stats(s) {
@@ -768,8 +684,8 @@ function scatter(points) {
   const zl = (x, y, anchor, key, c) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12" font-weight="700" fill="${c}">${esc(t(key))}</text>`;
   g += zl(L + 8, T + 16, "start", "qFluent", "#6bdb8f") + zl(W - R - 8, T + 16, "end", "qCalc", "#6ba8ff") +
        zl(L + 8, H - B - 8, "start", "qGuess", "#ffb54a") + zl(W - R - 8, H - B - 8, "end", "qSupport", "#ff6a3d");
-  g += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#a59cc2">${esc(t("kAim"))} →</text>`;
-  g += `<text transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#a59cc2">${esc(t("kHit"))} →</text>`;
+  g += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#a59cc2">${esc(t("kAim"))}</text>`;
+  g += `<text transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="#a59cc2">${esc(t("kHit"))}</text>`;
   // dots (biggest first so small ones stay on top)
   const sorted = points.slice().sort((a, b) => b.r - a.r);
   // labels: try a few spots around the dot and take the first one that overlaps nothing
@@ -820,8 +736,8 @@ function timeline(runs) {
   const step = Math.ceil(pts.length / 12);
   for (const p of pts) {
     const r = p.r;
-    const tip = `<b>${esc(WORLD_NAMES[r.world] || "")} · ${esc(t("wall"))} ${r.level + 1}</b><br>${pct(p.y)} % (${r.firstShotHits}/${r.shots})<br>` +
-      `<span class="d">${esc(t("kAim"))}: ${fmt1(r.averageAimTime)} s · ${esc(t("wrong"))}: ${r.wrongHits} · ${esc(r.cleared ? t("cleared") : t("notCleared"))}<br>${esc(fmtDate(r.date))}</span>`;
+    const tip = `<b>${esc(WORLD_NAMES[r.world] || "")} ${esc(t("wall"))} ${r.level + 1}</b><br>${pct(p.y)} % (${r.firstShotHits}/${r.shots})<br>` +
+      `<span class="d">${esc(t("kAim"))}: ${fmt1(r.averageAimTime)} s ${esc(t("wrong"))}: ${r.wrongHits} ${esc(r.cleared ? t("cleared") : t("notCleared"))}<br>${esc(fmtDate(r.date))}</span>`;
     g += `<g data-tip="${esc(tip)}"><circle cx="${X(p.i)}" cy="${Y(p.y)}" r="13" fill="transparent"/>` +
       `<circle cx="${X(p.i)}" cy="${Y(p.y)}" r="5.5" fill="${r.cleared ? "#ff9424" : "#110d24"}" stroke="#ff9424" stroke-width="2"/></g>`;
     if (p.i % step === 0) g += `<text x="${X(p.i)}" y="${H - B + 18}" text-anchor="middle" font-size="10.5" fill="#a59cc2">${r.world + 1}-${r.level + 1}</text>`;
@@ -835,12 +751,12 @@ function timeline(runs) {
 function worldMap(st) {
   let h = `<div class="worlds">`;
   for (let w = 0; w < WORLDS; w++) {
-    h += `<div class="world"><div class="wn"><span style="color:${WORLD_COLORS[w]}">■</span> ${esc(WORLD_NAMES[w])}<small>${esc(t("worldNames")[w])}</small></div>`;
+    h += `<div class="world"><div class="wn"><span class="swatch" style="background:${WORLD_COLORS[w]}"></span> ${esc(WORLD_NAMES[w])}<small>${esc(t("worldNames")[w])}</small></div>`;
     for (let l = 0; l < WALLS; l++) {
       const b = st.best[w + "-" + l];
-      if (!b) { h += `<div class="wall" aria-label="${esc(t("wall"))} ${l + 1}"><span class="star off">·</span></div>`; continue; }
-      const stars = [0, 1, 2].map(i => `<span class="star ${i < b.stars ? "" : "off"}">★</span>`).join("");
-      const tip = `<b>${esc(WORLD_NAMES[w])} · ${esc(t("wall"))} ${l + 1}</b><br>${esc(b.cleared ? t("cleared") : t("notCleared"))} · ${b.stars} ★`;
+      if (!b) { h += `<div class="wall" aria-label="${esc(t("wall"))} ${l + 1}"><span class="star off"></span></div>`; continue; }
+      const stars = [0, 1, 2].map(i => `<span class="star ${i < b.stars ? "" : "off"}"><svg class="star-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z"/></svg></span>`).join("");
+      const tip = `<b>${esc(WORLD_NAMES[w])} ${esc(t("wall"))} ${l + 1}</b><br>${esc(b.cleared ? t("cleared") : t("notCleared"))}, ${b.stars} stars`;
       h += `<div class="wall ${b.cleared ? "played" : "failed"}" data-tip="${esc(tip)}">${stars}</div>`;
     }
     h += `</div>`;
@@ -898,7 +814,7 @@ function renderSide() {
   if (!students.length) { side.innerHTML = top + `<h3>${esc(t("students"))}</h3>` + (session ? "" : `<p class="hint">${esc(t("sideHint"))}</p>`); return; }
   let h = top;
   if (students.length > 1 || session) {
-    h += `<button class="nav-item ${view === "class" ? "on" : ""}" data-go="class"><span class="avatar" style="background:var(--orange)">∑</span><span class="nm">${esc(t("classNav"))}</span><span class="pc">${students.length}</span></button>`;
+    h += `<button class="nav-item ${view === "class" ? "on" : ""}" data-go="class"><span class="avatar" style="background:var(--orange);font-size:11px">ALL</span><span class="nm">${esc(t("classNav"))}</span><span class="pc">${students.length}</span></button>`;
   }
   h += `<h3>${esc(t("students"))}</h3>`;
   for (const s of sortedStudents()) {
@@ -920,7 +836,7 @@ function renderEmpty() {
     </svg>
     <h1>${esc(t("emptyTitle"))}</h1>
     <p>${esc(t("emptyText"))}</p>
-    <div class="actions"><button class="btn primary" data-act="import">${esc(t("emptyImport"))}</button><button class="btn" data-act="demo">${esc(t("emptyDemo"))}</button></div>
+    <div class="actions">${cloudOn ? `<button class="btn primary" data-act="login">${esc(t("teacherLogin"))}</button>` : ""}<button class="btn ${cloudOn ? "" : "primary"}" data-act="import">${esc(t("emptyImport"))}</button><button class="btn" data-act="demo">${esc(t("emptyDemo"))}</button></div>
     <div class="steps">
       <div class="card"><span class="n">1</span><div>${t("emptyStep1")}</div></div>
       <div class="card"><span class="n">2</span><div>${t("emptyStep2")}</div></div>
@@ -978,7 +894,7 @@ function renderClass() {
     const st = s._st;
     return {
       x: st.aim, y: st.acc, r: 6 + Math.min(6, st.total / 25), color: PROFILE[st.profile].color, label: displayName(s), go: s.id,
-      tip: `<b>${esc(displayName(s))}</b><br>${esc(t(PROFILE[st.profile].key))}<br>${pct(st.acc)} % · ${fmt1(st.aim)} s<br><span class='d'>${st.total} ${esc(t("firstShots"))}</span>`
+      tip: `<b>${esc(displayName(s))}</b><br>${esc(t(PROFILE[st.profile].key))}<br>${pct(st.acc)} % ${fmt1(st.aim)} s<br><span class='d'>${st.total} ${esc(t("firstShots"))}</span>`
     };
   });
 
@@ -998,7 +914,7 @@ function renderClass() {
     <div class="card"><h2>${esc(t("weakTables"))}</h2><p class="explain">${esc(t("weakTablesEx", { m: MIN_TABLE }))}</p>
       ${barList(classRows.slice(0, 10), r => {
         const weak = r.per.filter(p => p.total >= 2).sort((a, b) => a.acc - b.acc).slice(0, 3).map(p => `${p.name} (${pct(p.acc)} %)`);
-        return `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % · ${r.hits}/${r.total} ${esc(t("firstShots"))}` +
+        return `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % ${r.hits}/${r.total} ${esc(t("firstShots"))}` +
           (weak.length ? `<br><span class='d'>${esc(t("weakStudents", { list: weak.join(", ") }))}</span>` : "");
       })}</div>
     <div class="card"><h2>${esc(t("calcVsGuess"))}</h2><p class="explain">${esc(t("calcVsGuessEx"))}</p>${points.length ? scatter(points) : `<p class="muted">${esc(t("none"))}</p>`}</div>
@@ -1016,7 +932,7 @@ function renderClass() {
       <td class="n">${st.points}</td>
       <td class="n">${st.total ? pct(st.acc) + " %" : "–"} <span class="muted" style="font-family:var(--font-body);font-size:12px">${st.total ? st.hits + "/" + st.total : ""}</span></td>
       <td class="n">${st.total ? fmt1(st.aim) + " s" : "–"}</td>
-      <td class="n">${st.walls}</td><td class="n">${st.stars} ★</td>
+      <td class="n">${st.walls}</td><td class="n">${st.stars}</td>
       <td>${st.weakest ? `<span class="pill">${esc(tableLabel(st.weakest.table))}</span> <span class="muted">${pct(st.weakest.acc)} %</span>` : "–"}</td>
       <td class="muted">${esc(fmtDate(st.last))}</td></tr>`;
   }
@@ -1026,7 +942,7 @@ function renderClass() {
 
 function renderStudent(s) {
   const st = s._st, d = s.data, name = displayName(s);
-  const srcText = s.source === "game" ? t("srcGame") : s.source === "demo" ? t("srcDemo") : s.source === "cloud" ? (currentClass() ? (lang === "de" ? "der Online-Klasse " : "the online class ") + currentClass().name : "") : t("srcFile");
+  const srcText = s.source === "game" ? t("srcGame") : s.source === "demo" ? t("srcDemo") : s.source === "cloud" ? (currentClass() ? "the online class " + currentClass().name : "") : t("srcFile");
 
   let h = `<div class="page-head">${avatarFor(s, 52)}
     <div class="grow"><h1>${esc(name)} ${chip(st.profile)}${demoMode ? `<span class="demo-flag">Demo</span>` : ""}</h1>
@@ -1043,23 +959,23 @@ function renderStudent(s) {
   // profile explanation + next steps
   const steps = [];
   const pk = { fluent: "stepFluent", calc: "stepCalc", guess: "stepGuess", support: "stepSupport", none: "stepNone" }[st.profile];
-  steps.push(["→", esc(t(pk))]);
+  steps.push(["", esc(t(pk))]);
   const practice = st.ranked.filter(x => x.acc < ACC_LINE).slice(0, 3);
-  if (practice.length) steps.push(["#", esc(t("stepPractice", { list: "" })) + practice.map(x => `<span class="pill">${esc(tableLabel(x.table))}</span>`).join("")]);
+  if (practice.length) steps.push(["", esc(t("stepPractice", { list: "" })) + practice.map(x => `<span class="pill">${esc(tableLabel(x.table))}</span>`).join("")]);
   const factList = Object.values(st.facts).filter(f => f.total - f.hits + f.bounces > 0)
     .sort((a, b) => (b.total - b.hits + b.bounces) - (a.total - a.hits + a.bounces)).slice(0, 5);
-  if (factList.length) steps.push(["×", esc(t("stepTasks", { list: "" })) + factList.map(f => `<span class="pill">${esc(f.task)}</span>`).join("")]);
+  if (factList.length) steps.push(["", esc(t("stepTasks", { list: "" })) + factList.map(f => `<span class="pill">${esc(f.task)}</span>`).join("")]);
   const heat = heatmap(st);
-  if (heat && heat.pairs.length) steps.push(["⇄", esc(t("stepSwap", { pair: heat.pairs[0].split(" / ").join(" = ") }))]);
+  if (heat && heat.pairs.length) steps.push(["", esc(t("stepSwap", { pair: heat.pairs[0].split(" / ").join(" = ") }))]);
 
   const pEx = { fluent: "qFluentEx", calc: "qCalcEx", guess: "qGuessEx", support: "qSupportEx", none: "qNoneEx" }[st.profile];
   h += `<div class="grid g-2 section">
     <div class="card"><h2>${esc(t("nextSteps"))}</h2><p class="explain">${chip(st.profile)} &nbsp;${esc(t(pEx, { m: MIN_SHOTS }))}</p>
-      <div class="advice">${steps.map(x => `<div class="row"><span class="ic">${x[0]}</span><div>${x[1]}</div></div>`).join("")}</div></div>
+      <div class="advice">${steps.map((x, i) => `<div class="row"><span class="ic">${i + 1}</span><div>${x[1]}</div></div>`).join("")}</div></div>
     <div class="card"><h2>${esc(t("calcVsGuess"))}</h2><p class="explain">${esc(t("calcVsGuessExOne"))}</p>
       ${st.tables.length ? scatter(st.tables.filter(x => x.aimN > 0).map(x => ({
         x: x.aim, y: x.acc, r: 5 + Math.min(5, x.total / 6), color: accColor(x.acc), label: tableLabel(x.table),
-        tip: `<b>${esc(tableLabel(x.table))}</b><br>${pct(x.acc)} % (${x.hits}/${x.total}) · ${fmt1(x.aim)} s`
+        tip: `<b>${esc(tableLabel(x.table))}</b><br>${pct(x.acc)} % (${x.hits}/${x.total}) ${fmt1(x.aim)} s`
       }))) : `<p class="muted">${esc(t("none"))}</p>`}</div>
   </div>`;
 
@@ -1068,11 +984,11 @@ function renderStudent(s) {
   h += `<div class="grid g-2 section">`;
   if (heat) {
     h += `<div class="card"><h2>${esc(t("heat"))}</h2><p class="explain">${esc(t("heatEx"))}</p>${heat.html}
-      ${heat.pairs.length ? `<p class="muted" style="font-size:12.5px;margin:12px 0 0">⇄ ${esc(t("swapHint", { pairs: heat.pairs.slice(0, 4).join(", ") }))}</p>` : ""}</div>`;
+      ${heat.pairs.length ? `<p class="muted" style="font-size:12.5px;margin:12px 0 0">${esc(t("swapHint", { pairs: heat.pairs.slice(0, 4).join(", ") }))}</p>` : ""}</div>`;
   }
   const tableRows = st.tables.slice().sort((a, b) => a.acc - b.acc || tableSortKey(a.table) - tableSortKey(b.table));
   h += `<div class="card"><h2>${esc(t("tables"))}</h2><p class="explain">${esc(t("tablesEx"))}</p>${barList(tableRows, r =>
-      `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % · ${r.hits}/${r.total} ${esc(t("firstShots"))}<br><span class='d'>${esc(t("aimedAvg", { s: fmt1(r.aim) }))} · ${esc(t("bounced", { n: r.bounces }))}</span>`)}</div>`;
+      `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % ${r.hits}/${r.total} ${esc(t("firstShots"))}<br><span class='d'>${esc(t("aimedAvg", { s: fmt1(r.aim) }))} ${esc(t("bounced", { n: r.bounces }))}</span>`)}</div>`;
   if (!heat) h += `<div></div>`;
   h += `</div>`;
 
@@ -1088,12 +1004,12 @@ function renderStudent(s) {
   h += `<div class="grid g-2 section">
     <div class="card"><h2>${esc(t("hardTasks"))}</h2><p class="explain">${esc(t("hardTasksEx"))}</p>
       ${hard.length ? `<div class="list">${hard.map(f => `<div class="li"><span class="task">${esc(f.task)}</span>
-        <span class="meta">${[f.total ? esc(t("firstOk", { h: f.hits, t: f.total })) : esc(t("onlyRebound")), f.aimN ? esc(t("aimedAvg", { s: fmt1(f.aimT / f.aimN) })) : ""].filter(Boolean).join(" · ")}</span>
+        <span class="meta">${[f.total ? esc(t("firstOk", { h: f.hits, t: f.total })) : esc(t("onlyRebound")), f.aimN ? esc(t("aimedAvg", { s: fmt1(f.aimT / f.aimN) })) : ""].filter(Boolean).join(" ")}</span>
         <span class="badge">${esc(t("bounced", { n: f.bounces }))}</span></div>`).join("")}</div>` : `<p class="muted">${esc(t("none"))}</p>`}</div>
     <div class="card"><h2>${esc(t("reflections"))}</h2><p class="explain">${esc(t("reflectionsEx"))}</p>
       ${d.reflections.length ? `
-        <div class="list">${lastRef.map(r => `<div class="quote"><div class="q"><b>${esc(t("hardQ"))}:</b> ${esc(hardLabel(r.hardTask))} &nbsp;·&nbsp; <b>${esc(t("trickQ"))}:</b> ${esc(trickLabel(r.trick))}</div>
-          <div class="when">${esc(WORLD_NAMES[r.world] || "")} · ${esc(t("wall"))} ${r.level + 1} · ${esc(fmtDate(r.date))}</div></div>`).join("")}</div>
+        <div class="list">${lastRef.map(r => `<div class="quote"><div class="q"><b>${esc(t("hardQ"))}:</b> ${esc(hardLabel(r.hardTask))} &emsp; <b>${esc(t("trickQ"))}:</b> ${esc(trickLabel(r.trick))}</div>
+          <div class="when">${esc(WORLD_NAMES[r.world] || "")} ${esc(t("wall"))} ${r.level + 1} ${esc(fmtDate(r.date))}</div></div>`).join("")}</div>
         <h2 style="margin-top:18px">${esc(t("tricksUsed"))}</h2>
         <div class="bars" style="margin-top:10px">${trickRows.map(([k, n]) => `<div class="bar-row" style="grid-template-columns:170px 1fr 40px"><div class="lbl">${esc(k)}</div>
           <div class="track"><div class="fill" style="width:${100 * n / maxTrick}%;background:var(--blue)"></div></div><div class="val">${n}×</div></div>`).join("")}</div>`
@@ -1107,9 +1023,9 @@ function renderStudent(s) {
       <th>${esc(t("colLast"))}</th><th>${esc(t("world"))}</th><th class="n">${esc(t("wall"))}</th><th></th><th class="n">${esc(t("colHit"))}</th>
       <th class="n">${esc(t("wrong"))}</th><th class="n">${esc(t("colAim"))}</th><th class="n">${esc(t("score"))}</th><th class="n">${esc(t("colStars"))}</th></tr></thead><tbody>
       ${st.runs.slice().reverse().slice(0, 15).map(r => `<tr><td class="muted">${esc(fmtDate(r.date))}</td><td>${esc(WORLD_NAMES[r.world] || r.world + 1)}</td>
-        <td class="n">${r.level + 1}</td><td>${r.cleared ? `<span style="color:var(--good)">✓ ${esc(t("cleared"))}</span>` : `<span class="muted">✗ ${esc(t("notCleared"))}</span>`}</td>
+        <td class="n">${r.level + 1}</td><td>${r.cleared ? `<span style="color:var(--good)">${esc(t("cleared"))}</span>` : `<span class="muted">${esc(t("notCleared"))}</span>`}</td>
         <td class="n">${r.shots ? pct(Math.min(1, r.firstShotHits / r.shots)) + " %" : "–"}</td><td class="n">${r.wrongHits}</td>
-        <td class="n">${fmt1(r.averageAimTime)} s</td><td class="n">${r.score}</td><td class="n">${r.stars} ★</td></tr>`).join("")}
+        <td class="n">${fmt1(r.averageAimTime)} s</td><td class="n">${r.score}</td><td class="n">${r.stars}</td></tr>`).join("")}
       </tbody></table></div></div>`;
   }
   return h;
@@ -1118,7 +1034,6 @@ function renderStudent(s) {
 function render() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.getAttribute("data-t")); });
-  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang));
   document.getElementById("btnSave").style.display = students.length > 1 && !demoMode && !session ? "" : "none";
   document.getElementById("btnImport").style.display = session ? "none" : "";
   document.getElementById("btnDemo").style.display = session ? "none" : "";
@@ -1160,7 +1075,7 @@ function parseFileText(text, fileName) {
   } else {
     obj = JSON.parse(text.replace(/^﻿/, ""));
   }
-  const base = fileName.replace(/\.(json|html?)$/i, "").replace(/^NumberCannon_/i, "").replace(/^teacher_log$/i, "");
+  const base = fileName.replace(/\.(json|html?)$/i, "").replace(/^NumberCannon_/i, "").replace(/^teacher_log_?/i, "");
   if (obj && Array.isArray(obj.numberCannonClass)) obj.numberCannonClass.forEach(x => looksLikeLog(x) && out.push([x, ""]));
   else if (Array.isArray(obj)) obj.forEach(x => looksLikeLog(x) && out.push([x, ""]));
   else if (looksLikeLog(obj)) out.push([obj, base]);
@@ -1179,7 +1094,7 @@ async function importFiles(files) {
       toast(t("importFail", { f: f.name }));
     }
   }
-  if (n) { if (students.length > 1) view = "class"; saveStore(); render(); toast(t("imported", { n })); }
+  if (n) { pageMode = ""; if (students.length > 1) view = "class"; saveStore(); render(); toast(t("imported", { n })); }
 }
 function saveClassFile() {
   const blob = new Blob([JSON.stringify({ numberCannonClass: students.map(s => Object.assign({}, s.data, { student: displayName(s) })) }, null, 2)], { type: "application/json" });
@@ -1268,6 +1183,7 @@ function demoClass() {
 }
 function loadDemo() {
   demoMode = true;
+  pageMode = "";
   students = [];
   demoClass().forEach(d => addStudent(d, "demo"));
   view = "class";
@@ -1416,18 +1332,18 @@ function renderAccess() {
   const open = new Set(c.open_walls || []);
   const total = students.length;
   let h = `<div class="card section" id="access"><h2>${esc(t("access"))}</h2><p class="explain">${esc(t("accessEx"))}</p>
-    <div class="access-tools no-print"><button class="btn mini" data-act="walls-all">🔓 ${esc(t("openAll"))}</button>
-      <button class="btn mini ghost" data-act="walls-first">🔒 ${esc(t("lockAll"))}</button><span class="grow"></span>
+    <div class="access-tools no-print"><button class="btn mini" data-act="walls-all">${esc(t("openAll"))}</button>
+      <button class="btn mini ghost" data-act="walls-first">${esc(t("lockAll"))}</button><span class="grow"></span>
       ${accessSaved ? `<span class="saved">${esc(t("savedOk"))}</span>` : ""}</div><div class="access">`;
   for (let w = 0; w < WORLDS; w++) {
-    h += `<div class="access-row"><div class="wn"><span style="color:${WORLD_COLORS[w]}">■</span> ${esc(WORLD_NAMES[w])}<small>${esc(t("worldNames")[w])}</small></div>`;
+    h += `<div class="access-row"><div class="wn"><span class="swatch" style="background:${WORLD_COLORS[w]}"></span> ${esc(WORLD_NAMES[w])}<small>${esc(t("worldNames")[w])}</small></div>`;
     for (let l = 0; l < WALLS; l++) {
       const i = w * WALLS + l, on = open.has(i);
       const done = students.filter(st => st._st && st._st.best[w + "-" + l] && st._st.best[w + "-" + l].cleared).length;
       const tip = `<b>${esc(t("wallTip", { w: WORLD_NAMES[w], l: l + 1, state: on ? t("wallOpen") : t("wallLocked") }))}</b>` +
         (total ? `<br><span class='d'>${esc(t("clearedBy", { n: done, m: total }))}</span>` : "");
       h += `<button class="wbtn ${on ? "open" : ""}" data-act="wall" data-i="${i}" data-tip="${esc(tip)}" aria-pressed="${on}">
-        <span>${on ? "✓" : "🔒"} ${l + 1}</span><small>${esc(on ? t("wallOpen") : t("wallLocked"))}${total ? " · " + esc(t("clearedBy", { n: done, m: total })) : ""}</small></button>`;
+        <span>${esc(t("wall"))} ${l + 1}</span><small>${esc(on ? t("wallOpen") : t("wallLocked"))}${total ? " " + esc(t("clearedBy", { n: done, m: total })) : ""}</small></button>`;
     }
     h += `<div class="row-acts no-print"><button class="btn mini ghost" data-act="world-all" data-w="${w}">${esc(t("worldAll"))}</button>
       <button class="btn mini ghost" data-act="world-none" data-w="${w}">${esc(t("worldNone"))}</button></div></div>`;
@@ -1492,8 +1408,8 @@ function renderClassBox() {
   return `<div class="class-box">
     <select id="classSel" aria-label="${esc(t("classLabel"))}">${classes.map(x => `<option value="${esc(x.id)}" ${x.id === classId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
     <div class="code-pill"><div><small>${esc(t("codeLabel"))}</small><b>${esc(c.join_code)}</b></div><button class="btn mini" data-act="copycode">${esc(t("copy"))}</button></div>
-    <div class="sync"><span>${lastLoad ? esc(t("updatedAt", { t: lastLoad.toLocaleTimeString(lang === "de" ? "de-AT" : "en-GB", { hour: "2-digit", minute: "2-digit" }) })) : ""}</span>
-      <button class="btn mini ghost" data-act="refresh">↻ ${esc(t("refresh"))}</button></div>
+    <div class="sync"><span>${lastLoad ? esc(t("updatedAt", { t: lastLoad.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) })) : ""}</span>
+      <button class="btn mini ghost" data-act="refresh">${esc(t("refresh"))}</button></div>
     <button class="btn mini ghost" data-act="newclass">${esc(t("newClass"))}</button></div>`;
 }
 
@@ -1521,7 +1437,6 @@ document.addEventListener("change", e => {
     loadClassData().catch(err => toast(t("netError", { m: err.message })));
   }
 });
-document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; saveStore(); render(); }));
 
 document.addEventListener("click", e => {
   const go = e.target.closest("[data-go]");
@@ -1536,6 +1451,7 @@ document.addEventListener("click", e => {
     if (em.reportValidity() && pw.reportValidity()) cloudLogin(em.value.trim(), pw.value, true);
   }
   else if (["wall", "walls-all", "walls-first", "world-all", "world-none"].includes(a)) wallsAction(a, act);
+  else if (a === "login") { pageMode = "login"; cloudMsg = ""; render(); }
   else if (a === "newclass") { pageMode = "newclass"; render(); }
   else if (a === "cancelclass") { pageMode = ""; render(); }
   else if (a === "refresh") cloudRefresh(false);

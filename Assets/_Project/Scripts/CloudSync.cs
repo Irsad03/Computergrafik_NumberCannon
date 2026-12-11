@@ -105,7 +105,7 @@ public static class PlayerProfile
         TeacherLog.SwitchPlayer();
     }
 
-    /// <summary>One line for the title screen: "Ali  ·  Class 4B".</summary>
+    /// <summary>One line for the title screen: "Ali    Class 4B".</summary>
     public static string Summary
     {
         get
@@ -114,9 +114,9 @@ public static class PlayerProfile
                 return "";
 
             if (ClassCode.Length == 0)
-                return Name + "  ·  no class";
+                return Name + "    no class";
 
-            return Name + "  ·  Class " + (ClassName.Length > 0 ? ClassName : ClassCode);
+            return Name + "    Class " + (ClassName.Length > 0 ? ClassName : ClassCode);
         }
     }
 }

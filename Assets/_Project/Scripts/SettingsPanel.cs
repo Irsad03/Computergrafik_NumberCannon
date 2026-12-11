@@ -11,9 +11,9 @@ using UnityEngine;
 ///   Aim help ............. Adaptive (fades as the child gets better),
 ///                          Always on (the teacher locks it on), or Off
 ///   (Which worlds and walls are open is decided by the teacher in the
-///    dashboard, not here - see GameSession.IsWallOpen.)
+///    dashboard, not here - see GameSession.IsWallOpen. The teacher sees the
+///    results there too, so the game has no teacher report in the menu.)
 ///   Player ............... who is playing (name + class code), LoginPanel
-///   Teacher report ....... what the game logged about the math
 ///   Reset progress ....... stars, best scores and the log (asks twice)
 /// </summary>
 public class SettingsPanel : MonoBehaviour
@@ -65,9 +65,7 @@ public class SettingsPanel : MonoBehaviour
 
         menu.Add(panel, "", new Vector2(0f, top - 5f * gap), size, () => owner.OpenLogin(), 34);
 
-        menu.Add(panel, "Teacher report", new Vector2(0f, top - 6f * gap), size, () => owner.OpenTeacher(), 34);
-
-        menu.Add(panel, "", new Vector2(0f, top - 7f * gap), size, () =>
+        menu.Add(panel, "", new Vector2(0f, top - 6f * gap), size, () =>
         {
             if (!confirmReset)
             {
@@ -81,7 +79,7 @@ public class SettingsPanel : MonoBehaviour
             Refresh();
         }, 34);
 
-        menu.Add(panel, "Back", new Vector2(0f, top - 8f * gap), size, Close, 34);
+        menu.Add(panel, "Back", new Vector2(0f, top - 7f * gap), size, Close, 34);
 
         UIKit.Label(panel, "Hint", "UP / DOWN   SELECT          LEFT / RIGHT   CHANGE          ESC   BACK",
             22, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, -426f), new Vector2(900f, 34f));
@@ -98,7 +96,7 @@ public class SettingsPanel : MonoBehaviour
         menu.items[3].label.text = "Effects      <  " + Juice.LevelName + "  >";
         menu.items[4].label.text = "Aim help      <  " + AimModes[GameSession.AimHelpMode] + "  >";
         menu.items[5].label.text = "Player      " + (PlayerProfile.HasName ? PlayerProfile.Summary : "nobody yet");
-        menu.items[7].label.text = confirmReset ? "Really reset?  Press again" : "Reset progress";
+        menu.items[6].label.text = confirmReset ? "Really reset?  Press again" : "Reset progress";
     }
 
     void ToggleMusic()

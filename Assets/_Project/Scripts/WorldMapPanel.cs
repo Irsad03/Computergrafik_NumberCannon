@@ -88,8 +88,8 @@ public class WorldMapPanel : MonoBehaviour
             string sub = unlocked
                 ? info.subtitle
                 : GameSession.TeacherControlled
-                    ? "Locked  ·  your teacher opens this world"
-                    : "Locked  ·  earn " + GameSession.StarsToUnlock + " stars in " + MathWorld.All[w - 1].name;
+                    ? "Locked    your teacher opens this world"
+                    : "Locked    earn " + GameSession.StarsToUnlock + " stars in " + MathWorld.All[w - 1].name;
 
             subTexts[w] = UIKit.Label(item.rect, "Subtitle", sub, 22, UIKit.Dim, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(118f, -26f), new Vector2(800f, 30f), false);
