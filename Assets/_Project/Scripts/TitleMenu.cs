@@ -122,6 +122,8 @@ public class TitleMenu : MonoBehaviour
         // Nobody logged in on this computer yet: ask who is playing.
         if (!PlayerProfile.HasName && !AutoTest.IsRunning)
             OpenLogin();
+        else
+            AskForClassIfGone();
 
         // Games that could not be sent last time (offline) go out now.
         CloudSync.RetryPending();
@@ -512,12 +514,27 @@ public class TitleMenu : MonoBehaviour
         classRefresh = 20f;
         CloudSync.RefreshClass(changed =>
         {
-            if (changed && this != null && worldMap != null && worldMap.IsOpen)
+            if (this == null)
+                return;
+            if (changed && worldMap != null && worldMap.IsOpen)
             {
                 worldMap.Close();
                 worldMap.Open(this);
             }
+            AskForClassIfGone();
         });
+    }
+
+    static bool askedForGoneClass;   // once per start of the game, so Esc is not answered with the panel again and again
+
+    /// <summary>The class code does not exist (any more): ask for it once, the child can still press Esc and play.</summary>
+    void AskForClassIfGone()
+    {
+        if (!PlayerProfile.ClassGone || askedForGoneClass || AutoTest.IsRunning || busy || login.IsOpen)
+            return;
+        askedForGoneClass = true;
+        CloseAll();
+        login.Open(this, null, "The class code " + PlayerProfile.ClassCode + " does not exist any more. Ask your teacher.");
     }
 
     public void OpenSettings()

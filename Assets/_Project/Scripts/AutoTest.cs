@@ -24,10 +24,30 @@ public class AutoTest : MonoBehaviour
     static string folder;
     int counter;
 
-    /// <summary>True when the game was started with -autotest (no login screen then).</summary>
+    static int argState = -1;   // -1 = not checked yet, 0 = no, 1 = yes
+
+    /// <summary>
+    /// True when the game was started with -autotest (no login screen then).
+    /// Read straight from the command line, so it is already true before the
+    /// first scene runs: the demo then plays as its own player "AutoTest"
+    /// without a class (see PlayerProfile) and never touches a child's data.
+    /// </summary>
     public static bool IsRunning
     {
-        get { return folder != null; }
+        get
+        {
+            if (folder != null)
+                return true;
+            if (argState < 0)
+            {
+                argState = 0;
+                string[] args = Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length - 1; i++)
+                    if (args[i] == "-autotest")
+                        argState = 1;
+            }
+            return argState == 1;
+        }
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

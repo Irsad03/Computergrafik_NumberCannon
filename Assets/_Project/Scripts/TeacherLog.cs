@@ -73,12 +73,22 @@ public static class TeacherLog
     // One log per child: teacher_log_<name>.json (without a name: teacher_log.json)
     static string FilePath
     {
-        get
-        {
-            string file = PlayerProfile.HasName ? "teacher_log_" + SafeFileName(PlayerProfile.Name) + ".json" : "teacher_log.json";
-            return Path.Combine(Application.persistentDataPath, file);
-        }
+        get { return FilePathFor(PlayerProfile.HasName ? PlayerProfile.Name : ""); }
     }
+
+    static string FilePathFor(string name)
+    {
+        string file = name.Length > 0 ? "teacher_log_" + SafeFileName(name) + ".json" : "teacher_log.json";
+        return Path.Combine(Application.persistentDataPath, file);
+    }
+
+    // The upload is limited (see Tools/supabase_setup.sql), so the lists that
+    // grow with every wall keep only the newest entries.
+    const int MaxRuns = 500;
+    const int MaxReflections = 300;
+
+    /// <summary>True when hits were recorded since the last upload request (e.g. a wall that was left in the middle).</summary>
+    public static bool HasUnsent { get; private set; }
 
     /// <summary>Called when another child logs in: the next access loads that child's log.</summary>
     public static void SwitchPlayer()
@@ -90,6 +100,36 @@ public static class TeacherLog
     public static string ToJson()
     {
         return JsonUtility.ToJson(Current);
+    }
+
+    /// <summary>
+    /// The log of any child on this computer as JSON, or null if there is none.
+    /// Used by the upload queue, which may send a child who is not logged in now.
+    /// </summary>
+    public static string JsonFor(string name)
+    {
+        if (PlayerProfile.HasName && name == PlayerProfile.Name)
+        {
+            HasUnsent = false;
+            return ToJson();
+        }
+
+        try
+        {
+            string path = FilePathFor(name);
+            if (!File.Exists(path))
+                return null;
+            Data other = JsonUtility.FromJson<Data>(File.ReadAllText(path));
+            if (other == null)
+                return null;
+            other.student = name;
+            return JsonUtility.ToJson(other);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("TeacherLog: could not read the log of " + name + ". " + e.Message);
+            return null;
+        }
     }
 
     public static Data Current
@@ -181,12 +221,14 @@ public static class TeacherLog
         TaskStat stat = StatFor(aimed, world);
         stat.aimCount++;
         stat.aimTime += seconds;
+        HasUnsent = true;
     }
 
     /// <summary>Called for every brick a ball touches.</summary>
     public static void RecordHit(MathTask task, int world, bool correct, bool firstOfShot)
     {
         TaskStat stat = StatFor(task, world);
+        HasUnsent = true;
 
         if (correct)
         {
@@ -204,6 +246,8 @@ public static class TeacherLog
     {
         run.date = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
         Current.runs.Add(run);
+        if (Current.runs.Count > MaxRuns)
+            Current.runs.RemoveRange(0, Current.runs.Count - MaxRuns);
         Save();
         CloudSync.RequestUpload();
     }
@@ -218,6 +262,8 @@ public static class TeacherLog
             hardTask = hardTask,
             trick = trick
         });
+        if (Current.reflections.Count > MaxReflections)
+            Current.reflections.RemoveRange(0, Current.reflections.Count - MaxReflections);
         Save();
         CloudSync.RequestUpload();
     }

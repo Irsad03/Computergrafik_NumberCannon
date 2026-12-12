@@ -23,11 +23,25 @@ public static class GameSession
     public static bool OpenWorldMap;
 
     // ---- settings --------------------------------------------------------
+    // Every setting belongs to the child who plays (PlayerProfile), like the
+    // stars. A child without an own value yet gets the value of the computer
+    // (what was set before settings were stored per child).
+
+    static int GetSetting(string key, int fallback)
+    {
+        return PlayerPrefs.GetInt(Key(key), PlayerPrefs.GetInt(key, fallback));
+    }
+
+    static float GetSetting(string key, float fallback)
+    {
+        return PlayerPrefs.GetFloat(Key(key), PlayerPrefs.GetFloat(key, fallback));
+    }
+
     /// <summary>0 = adaptive (fades as the child gets better), 1 = always on, 2 = off.</summary>
     public static int AimHelpMode
     {
-        get { return PlayerPrefs.GetInt("nc_aimMode", 0); }
-        set { PlayerPrefs.SetInt("nc_aimMode", value); }
+        get { return Mathf.Clamp(GetSetting("nc_aimMode", 0), 0, 2); }
+        set { PlayerPrefs.SetInt(Key("nc_aimMode"), value); }
     }
 
     /// <summary>The adaptive step: 0 = full trajectory, 1 = short line, 2 = none.</summary>
@@ -51,10 +65,10 @@ public static class GameSession
     /// <summary>Master volume, 0 .. 1. Muting keeps this value.</summary>
     public static float Volume
     {
-        get { return PlayerPrefs.GetFloat("nc_volume", 0.8f); }
+        get { return GetSetting("nc_volume", 0.8f); }
         set
         {
-            PlayerPrefs.SetFloat("nc_volume", Mathf.Clamp01(value));
+            PlayerPrefs.SetFloat(Key("nc_volume"), Mathf.Clamp01(value));
             ApplyAudio();
         }
     }
@@ -62,10 +76,10 @@ public static class GameSession
     /// <summary>Mute mode: no sound at all (effects, voice, music). Key M or Settings.</summary>
     public static bool Muted
     {
-        get { return PlayerPrefs.GetInt("nc_muted", 0) == 1; }
+        get { return GetSetting("nc_muted", 0) == 1; }
         set
         {
-            PlayerPrefs.SetInt("nc_muted", value ? 1 : 0);
+            PlayerPrefs.SetInt(Key("nc_muted"), value ? 1 : 0);
             PlayerPrefs.Save();
             ApplyAudio();
         }
@@ -74,10 +88,10 @@ public static class GameSession
     /// <summary>Background music on or off (the sound effects stay). Settings > Music.</summary>
     public static bool MusicOn
     {
-        get { return PlayerPrefs.GetInt("nc_music", 1) == 1; }
+        get { return GetSetting("nc_music", 1) == 1; }
         set
         {
-            PlayerPrefs.SetInt("nc_music", value ? 1 : 0);
+            PlayerPrefs.SetInt(Key("nc_music"), value ? 1 : 0);
             if (AudioManager.Instance != null)
                 AudioManager.Instance.RefreshMusic();
         }
@@ -89,10 +103,25 @@ public static class GameSession
         AudioListener.volume = Muted ? 0f : Mathf.Clamp01(Volume);
     }
 
+    /// <summary>Another child logged in: use that child's sound, music and effects.</summary>
+    public static void OnPlayerChanged()
+    {
+        Juice.Reload();
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.RefreshMute();
+            AudioManager.Instance.RefreshMusic();
+        }
+        else
+        {
+            ApplyAudio();
+        }
+    }
+
     // ---- progress --------------------------------------------------------
-    // Stars, best scores and the adaptive aim help belong to the child who
-    // plays (PlayerProfile), so several children can share one computer.
-    static string Key(string key)
+    // Stars, best scores, the adaptive aim help and all settings belong to the
+    // child who plays (PlayerProfile), so several children can share one computer.
+    public static string Key(string key)
     {
         return PlayerProfile.HasName ? key + "@" + PlayerProfile.Name.ToLowerInvariant() : key;
     }

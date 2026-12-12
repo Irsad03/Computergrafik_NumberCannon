@@ -18,21 +18,42 @@ using UnityEngine.Networking;
 /// </summary>
 public static class PlayerProfile
 {
+    /// <summary>The demo mode (-autotest) plays as its own player, never as a child.</summary>
+    const string AutoTestName = "AutoTest";
+
     public static string Name
     {
-        get { return PlayerPrefs.GetString("nc_playerName", ""); }
+        get { return AutoTest.IsRunning ? AutoTestName : PlayerPrefs.GetString("nc_playerName", ""); }
     }
 
-    /// <summary>The class code, e.g. "7K2QXP". Empty = playing without a class.</summary>
+    /// <summary>The class code, e.g. "7K2QXP". Empty = playing without a class (always in the demo mode).</summary>
     public static string ClassCode
     {
-        get { return PlayerPrefs.GetString("nc_classCode", ""); }
+        get { return AutoTest.IsRunning ? "" : PlayerPrefs.GetString("nc_classCode", ""); }
     }
 
     /// <summary>The class name the server returned for the code, e.g. "4B".</summary>
     public static string ClassName
     {
-        get { return PlayerPrefs.GetString("nc_className", ""); }
+        get { return AutoTest.IsRunning ? "" : PlayerPrefs.GetString("nc_className", ""); }
+    }
+
+    /// <summary>
+    /// True when the server said that the class code does not exist (any
+    /// more): the teacher deleted the class, or the code was typed wrong while
+    /// the computer was offline. The title screen then asks for the code again.
+    /// </summary>
+    public static bool ClassGone
+    {
+        get { return InClass && PlayerPrefs.GetInt("nc_classGone", 0) == 1; }
+    }
+
+    public static void MarkClassGone()
+    {
+        if (!InClass)
+            return;
+        PlayerPrefs.SetInt("nc_classGone", 1);
+        PlayerPrefs.Save();
     }
 
     public static bool HasName
@@ -98,12 +119,14 @@ public static class PlayerProfile
 
         PlayerPrefs.SetString("nc_playerName", name.Trim());
         PlayerPrefs.SetString("nc_classCode", code);
+        PlayerPrefs.DeleteKey("nc_classGone");
         if (!string.IsNullOrEmpty(className))
             PlayerPrefs.SetString("nc_className", className);
         PlayerPrefs.Save();
         SetOpenWalls(openWalls);
-
         TeacherLog.SwitchPlayer();
+        // sound, music and effects are stored per child as well
+        GameSession.OnPlayerChanged();
     }
 
     /// <summary>One line for the title screen: "Ali    Class 4B".</summary>
@@ -116,7 +139,8 @@ public static class PlayerProfile
 
             if (ClassCode.Length == 0)
                 return Name + "    no class";
-
+            if (ClassGone)
+                return Name + "    class code " + ClassCode + " not valid";
             return Name + "    Class " + (ClassName.Length > 0 ? ClassName : ClassCode);
         }
     }
@@ -211,11 +235,71 @@ public static class CloudSync
         get { return SupabaseUrl.Length > 0 && PublishableKey.Length > 0; }
     }
 
-    static bool Pending
+    /// <summary>
+    /// This computer, as a random id ("3f9c..."). Every computer sends its own
+    /// row per child, so a child who plays on two computers does not overwrite
+    /// one log with the other; the dashboard adds the rows up.
+    /// </summary>
+    public static string DeviceId
     {
-        get { return PlayerPrefs.GetInt("nc_cloudPending", 0) == 1; }
-        set { PlayerPrefs.SetInt("nc_cloudPending", value ? 1 : 0); PlayerPrefs.Save(); }
+        get
+        {
+            string id = PlayerPrefs.GetString("nc_deviceId", "");
+            if (id.Length == 0)
+            {
+                id = Guid.NewGuid().ToString("N");
+                PlayerPrefs.SetString("nc_deviceId", id);
+                PlayerPrefs.Save();
+            }
+            return id;
+        }
     }
+
+    // ---- what still has to be sent ---------------------------------------
+    // One entry per child and class ("Lena|7K2QXP"). Several children share
+    // one computer: a child who played offline is still sent later, even when
+    // another child has logged in since.
+    const string QueueKey = "nc_cloudQueue";
+
+    static List<string> LoadQueue()
+    {
+        List<string> list = new List<string>();
+        foreach (string part in PlayerPrefs.GetString(QueueKey, "").Split('\n'))
+            if (part.Length > 0 && part.IndexOf('|') > 0 && !list.Contains(part))
+                list.Add(part);
+        return list;
+    }
+
+    static void SaveQueue(List<string> list)
+    {
+        PlayerPrefs.SetString(QueueKey, string.Join("\n", list));
+        PlayerPrefs.Save();
+    }
+
+    static void Enqueue(string entry)
+    {
+        List<string> queue = LoadQueue();
+        if (!queue.Contains(entry))
+        {
+            queue.Add(entry);
+            SaveQueue(queue);
+        }
+    }
+
+    static void Dequeue(string entry)
+    {
+        List<string> queue = LoadQueue();
+        if (queue.Remove(entry))
+            SaveQueue(queue);
+    }
+
+    static string Entry(string name, string code)
+    {
+        return name + "|" + code;
+    }
+
+    static bool uploading;
+    static readonly HashSet<string> changedWhileSending = new HashSet<string>();
 
     // ------------------------------------------------------------------ check a class code
 
@@ -271,7 +355,12 @@ public static class CloudSync
                 }
                 changed = PlayerProfile.SetOpenWalls(info.open_walls);
             }
-
+            else if (result == Result.UnknownCode)
+            {
+                // the teacher deleted the class, or the code was typed wrong offline
+                changed = !PlayerProfile.ClassGone;
+                PlayerProfile.MarkClassGone();
+            }
             if (done != null)
                 done(changed);
         });
@@ -283,48 +372,110 @@ public static class CloudSync
     /// Called after every wall (TeacherLog). Waits a moment, so the wall and
     /// the two reflection answers go out in one request.
     /// </summary>
-    public static void RequestUpload()
+    public static void RequestUpload(bool sendNow = true)
     {
-        if (!IsConfigured || PlayerProfile.ClassCode.Length == 0 || !PlayerProfile.HasName)
+        if (AutoTest.IsRunning || !IsConfigured || !PlayerProfile.InClass || !PlayerProfile.HasName)
             return;
-
-        Pending = true;
+        string entry = Entry(PlayerProfile.Name, PlayerProfile.ClassCode);
+        Enqueue(entry);
+        if (!sendNow)
+            return;   // e.g. while the game closes: sent at the next start
+        if (uploading)
+            changedWhileSending.Add(entry);   // sent once more after the running upload
         Runner.Instance.UploadSoon(1.5f);
     }
 
-    /// <summary>Called at the start of the game: sends what could not be sent last time.</summary>
+    /// <summary>Called at the start of the game and after a login: sends what could not be sent last time.</summary>
     public static void RetryPending()
     {
-        if (Pending)
-            RequestUpload();
+        if (AutoTest.IsRunning || !IsConfigured)
+            return;
+
+        // older versions only remembered "something is pending" for the current child
+        if (PlayerPrefs.GetInt("nc_cloudPending", 0) == 1)
+        {
+            PlayerPrefs.DeleteKey("nc_cloudPending");
+            if (PlayerProfile.InClass && PlayerProfile.HasName)
+                Enqueue(Entry(PlayerProfile.Name, PlayerProfile.ClassCode));
+        }
+
+        if (LoadQueue().Count > 0)
+            Runner.Instance.UploadSoon(0.5f);
     }
 
+    /// <summary>Sends every child in the queue, one after the other. Stops at the first network problem.</summary>
     internal static IEnumerator Upload()
     {
-        string body = "{\"p_code\":" + Quote(PlayerProfile.ClassCode)
-                      + ",\"p_student\":" + Quote(PlayerProfile.Name)
-                      + ",\"p_data\":" + TeacherLog.ToJson() + "}";
+        if (uploading)
+            yield break;
+        uploading = true;
+        changedWhileSending.Clear();
 
-        Status = "Sending ...";
-        yield return Post("submit_log", body, (status, text) =>
+        foreach (string entry in LoadQueue())
         {
+            int bar = entry.LastIndexOf('|');
+            string name = entry.Substring(0, bar);
+            string code = entry.Substring(bar + 1);
+            bool current = name == PlayerProfile.Name && code == PlayerProfile.ClassCode;
+
+            string data = TeacherLog.JsonFor(name);
+            if (data == null)
+            {
+                Dequeue(entry);   // no log on this computer any more
+                continue;
+            }
+
+            string body = "{\"p_code\":" + Quote(code)
+                          + ",\"p_student\":" + Quote(name)
+                          + ",\"p_data\":" + data
+                          + ",\"p_device\":" + Quote(DeviceId) + "}";
+
+            if (current)
+                Status = "Sending ...";
+
+            long status = 0;
+            string text = "";
+            yield return Post("submit_log", body, (s, t) => { status = s; text = t ?? ""; });
+
             if (status >= 200 && status < 300)
             {
-                Pending = false;
-                Status = "Sent online  " + DateTime.Now.ToString("HH:mm");
+                if (!changedWhileSending.Contains(entry))
+                    Dequeue(entry);
+                if (current)
+                    Status = "Sent online  " + DateTime.Now.ToString("HH:mm");
             }
             else if (status >= 400 && status < 500 && text.Contains("unknown class code"))
             {
-                Pending = false;   // trying again would not help
-                Status = "Class code not valid any more - ask your teacher";
-                Debug.LogWarning("CloudSync: the class code " + PlayerProfile.ClassCode + " does not exist.");
+                Dequeue(entry);   // trying again would not help
+                Debug.LogWarning("CloudSync: the class code " + code + " does not exist.");
+                if (current)
+                {
+                    PlayerProfile.MarkClassGone();
+                    Status = "Class code not valid any more - ask your teacher";
+                }
+            }
+            else if (status >= 400 && status < 500 && (text.Contains("invalid data") || text.Contains("invalid name")))
+            {
+                Dequeue(entry);   // the server will never take it: do not try for ever
+                Debug.LogWarning("CloudSync: the server refused the log of " + name + ": " + text);
+                if (current)
+                    Status = "Could not send the log - tell your teacher";
             }
             else
             {
-                Status = "Offline - will be sent later";
                 Debug.LogWarning("CloudSync: upload failed (" + status + ") " + text);
+                if (current)
+                    Status = "Offline - will be sent later";
+                break;   // no connection: the rest is tried again later
             }
-        });
+        }
+
+        uploading = false;
+        if (changedWhileSending.Count > 0)
+        {
+            changedWhileSending.Clear();
+            Runner.Instance.UploadSoon(1.5f);
+        }
     }
 
     // ------------------------------------------------------------------ HTTP

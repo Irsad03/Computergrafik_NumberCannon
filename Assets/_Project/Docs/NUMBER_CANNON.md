@@ -20,7 +20,7 @@ Rewards are tied to the math, never to speed:
 
 - **Streak** — correct first shots in a row multiply the score (×1 … ×5) and heat up the cannon's ember rings.
 - **Power-ups** — after three correct first shots in a row a crate drops: Scatter Shot, Slow Rebound, Aim Line, Hot Shot. The Hot Shot flies through the bricks it solves and reloads in flight: after each solved brick the NEXT number goes onto the ball at once.
-- **Stars** — 1 for clearing the wall, 2 for at least 80 % first-shot hits, 3 if no ball bounced off a wrong brick.
+- **Stars** — every cleared wall starts with 3 stars. One star is taken away every time two caught shots in a row solve nothing (the task was not found by the second shot), and every time two cannonballs are lost in a row. A single lost ball costs nothing, bouncing off a wrong brick before solving one is allowed, and a cleared wall keeps at least 1 star (`GameManager.EndShot` / `WinLevel`).
 - **Worlds** — five worlds with five walls each. In a class the teacher opens and locks the walls in the dashboard; without a class 10 of 15 stars open the next world.
 - **Adapting** — the aim help fades (full trajectory → short line → none) as first shots get better; after a lost ball the rebound is slower.
 - **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. The teacher sees it in the teacher dashboard (`Resources/Teacher/TeacherDashboard.html`, login with the teacher account): class overview, points, calculating vs. guessing, multiplication grid, progress, reflections and the level access. There is no teacher report in the game itself.
@@ -83,7 +83,7 @@ Game
 - **`TeacherLog.cs`** — the click stream for the teacher, one JSON file per child, sent to the online class by `CloudSync`.
 - **`CloudSync.cs`** — `PlayerProfile` (name + class code of the child) and the upload of the teacher log to Supabase after every wall.
 - **`LoginPanel.cs`** — "Who is playing?": the child types a name and the class code (title screen, Settings → Player).
-- **`Resources/Teacher/TeacherDashboard.html`** — the teacher dashboard. The game copies it to `%USERPROFILE%\AppData\LocalLow\Team GraphiX\Number Cannon\TeacherDashboard\` with the student's data inside, plus `NumberCannon_<student>.json`. Import several of these JSON files in the dashboard to compare a class. Opened directly, it starts empty and offers a demo class.
+- **`Resources/Teacher/TeacherDashboard.html`** — the teacher dashboard (together with `cloud-config.js` next to it). The game does not copy it anywhere: open the file from this folder in a browser (or put both files on a web server) and log in with the teacher account. Without a login it can import `teacher_log_<name>.json` files from `%USERPROFILE%\AppData\LocalLow\Team GraphiX\Number Cannon\` or show a demo class.
 
 ### Actors
 - **`CannonController.cs`** — moving, aiming and catching.
@@ -105,7 +105,7 @@ Game
 - **`JuiceEffect.cs`** — a Blender effect that plays once and removes itself: smoke at the muzzle (`CannonRig.PlayFire`), dust and debris when a ball is lost (`GameManager.OnBallLost`).
 - **`Juice.cs`** — screen shake, freeze frames (hit stop) and screen flashes in one place: `Juice.Shake`, `Juice.Freeze`, `Juice.Flash`.
 - **`BlenderMotion.cs`** — copies the movement of an animated Blender empty onto another object. Used for the build-up: every brick of a new wall falls into place (`LevelBuilder` → `Brick.DropIn`).
-- **`AutoTest.cs`** — demo mode: `NumberCannon.exe -autotest <folder>` plays by itself and saves screenshots. It resets the saved progress first.
+- **`AutoTest.cs`** — demo mode: `NumberCannon.exe -autotest <folder>` plays by itself and saves screenshots. It plays as its own player "AutoTest" without a class and resets only that player's progress, so no child's data is touched or sent.
 
 ### How the pieces talk
 
@@ -268,13 +268,19 @@ name + class code  ── after every wall ──▶  submit_log(code, name, log
                                             player_logs  ◀── login (e-mail + password) ── classes, codes
 ```
 
-1. Supabase → SQL Editor: run `Tools/supabase_setup.sql` once (tables, row level security, the two functions for the game).
+1. Supabase → SQL Editor: run `Tools/supabase_setup.sql` (tables, row level security, the functions for the game). Run it again after every change of the file; it keeps the data. **The version from 12 Dec 2026 must be run once more** (one row per computer, see below).
 2. Authentication → Sign In / Providers → Email: switch off "Confirm email" for the demo (otherwise every new teacher confirms by e-mail first).
 3. Project URL and publishable key are in ONE file: `Resources/Teacher/cloud-config.js`. The dashboard loads it with a script tag (keep both files in the same folder), the game reads it as text (`CloudSync.LoadConfig`; `Editor/JsTextImporter.cs` makes Unity import `.js` files as text). The publishable key is public on purpose; never put the secret key there.
 4. Dashboard → Teacher login → create account → create a class → give the children the 6-letter code.
 
-Rules (in the SQL file): the game can only call `class_name(code)` and `submit_log(code, name, data)` and never read anything. A teacher reads and deletes only the data of their own classes. Without a class code or without internet the game works as before; the upload is retried at the next start.
+Rules (in the SQL file): the game can only call `class_info(code)`, `class_name(code)` and `submit_log(code, name, data, device)` and never read anything. A teacher reads and deletes only the data of their own classes. Without a class code or without internet the game works as before.
 
-**Level access:** in a class the teacher opens and locks every wall (dashboard → class overview → Level access). The walls are stored in `classes.open_walls` (0..24 = world × 5 + wall); the game asks for them with `class_info(code)` when the title screen or the world map opens and every 20 s (`TitleMenu.RefreshClass`), and keeps the last list for offline play. Stars no longer unlock worlds in a class (`GameSession.IsWallOpen`); without a class the star rule still holds. The old "All worlds open" setting is gone, so children cannot open worlds themselves.
+**One row per child and computer:** every computer has a random id (`CloudSync.DeviceId`) and sends its own row (`player_logs`: class, `student_key` = name in lower case, `device`). A child who plays on two computers no longer overwrites one log with the other, and "Ali" and "ali" are the same child; the dashboard adds the rows of a child up (`mergeLogs`). Two different children must therefore use different names in one class (e.g. "Max B." and "Max K.").
 
-Each child has an own progress on a shared computer: stars, best scores and the teacher log are stored per player name (`GameSession.Key`, `teacher_log_<name>.json`).
+**Upload queue:** after every wall, and when a wall is left in the middle, the child is put into a queue (`nc_cloudQueue`: name + class code). The queue is sent one child after the other, also children who are not logged in any more, and what fails offline is sent at the next start. A log is at most 1 MB on the server; the game keeps the newest 500 walls and 300 reflections per child (`TeacherLog.MaxRuns`, `MaxReflections`).
+
+**Level access:** in a class the teacher opens and locks every wall (dashboard → class overview → Level access). The walls are stored in `classes.open_walls` (0..24 = world × 5 + wall); the game asks for them with `class_info(code)` on the title screen, on the world map and during a wall, every 20 s (`TitleMenu.RefreshClass`, `GameManager.RefreshClassLoop`), and once more when a wall is cleared, so "Next wall" and "Play again" follow the teacher. It keeps the last list for offline play. Stars no longer unlock worlds in a class (`GameSession.IsWallOpen`); without a class the star rule still holds. The old "All worlds open" setting is gone, so children cannot open worlds themselves.
+
+**Deleted class or wrong code:** when the server says that the class code does not exist (the teacher deleted the class, or the code was typed wrong while offline), the title screen asks once for a new code (`PlayerProfile.ClassGone`); Esc keeps playing.
+
+Each child has an own progress on a shared computer: stars, best scores, the teacher log and all settings (volume, sound, music, effects, aim help) are stored per player name (`GameSession.Key`, `teacher_log_<name>.json`). The demo mode (`-autotest`) always plays as its own player "AutoTest" without a class.

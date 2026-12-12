@@ -8,13 +8,16 @@
 --  What it builds:
 --    classes ....... one row per class, owned by a teacher (Supabase Auth user),
 --                    with the walls the teacher opened (open_walls)
---    player_logs ... one row per child and class: the child's teacher_log.json
+--    player_logs ... one row per child, class AND computer: the child's
+--                    teacher_log.json from that computer. A child who plays on
+--                    two computers has two rows; the dashboard adds them up.
+--                    Names are compared without upper/lower case ("Ali" = "ali").
 --
 --  Who may do what:
 --    the game (publishable key, no login) ... ONLY the functions below:
 --        class_info(code)                 -> class name + open walls (or null)
 --        class_name(code)                 -> is this class code valid?
---        submit_log(code, student, data)  -> save the child's data
+--        submit_log(code, student, data, device) -> save the child's data
 --      It can never read other children's data.
 --    a teacher (logged in) .................. creates classes and reads /
 --      deletes only the data of HER OR HIS OWN classes.
@@ -55,6 +58,24 @@ create table if not exists public.player_logs (
 );
 
 create index if not exists classes_teacher_idx on public.classes (teacher_id);
+
+-- One row per child AND computer (added in December 2026):
+--   device ....... a random id of the computer, sent by the game
+--   student_key .. the name in lower case, so "Ali" and "ali" are one child
+alter table public.player_logs add column if not exists device text not null default '';
+alter table public.player_logs add column if not exists student_key text
+  generated always as (lower(trim(student))) stored;
+
+-- Rows from before that differ only in upper/lower case ("Ali" and "ali") get
+-- an own device tag, so nothing is lost; the dashboard adds them up.
+update public.player_logs a
+   set device = 'old-' || md5(a.student)
+  from public.player_logs b
+ where a.device = '' and b.device = ''
+   and a.class_id = b.class_id and a.student_key = b.student_key and a.student <> b.student;
+
+alter table public.player_logs drop constraint if exists player_logs_pkey;
+alter table public.player_logs add constraint player_logs_pkey primary key (class_id, student_key, device);
 
 -- Which walls the children may play. A wall is a number 0..24:
 --   world * 5 + wall   (world 1 wall 1 = 0, world 1 wall 5 = 4, world 2 wall 1 = 5, ...)
@@ -140,16 +161,21 @@ as $$
   select c.name from public.classes c where c.join_code = upper(trim(p_code));
 $$;
 
--- Saves (or replaces) the data of one child in one class.
-create or replace function public.submit_log(p_code text, p_student text, p_data jsonb)
+-- Saves (or replaces) the data of one child in one class, from one computer.
+-- The old version without p_device is removed; games that do not send a
+-- device yet still work (p_device is then '').
+drop function if exists public.submit_log(text, text, jsonb);
+
+create or replace function public.submit_log(p_code text, p_student text, p_data jsonb, p_device text default '')
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_class uuid;
-  v_name  text := trim(p_student);
+  v_class  uuid;
+  v_name   text := trim(p_student);
+  v_device text := coalesce(trim(p_device), '');
 begin
   select c.id into v_class from public.classes c where c.join_code = upper(trim(p_code));
   if v_class is null then
@@ -160,22 +186,30 @@ begin
     raise exception 'invalid name' using errcode = 'P0001';
   end if;
 
-  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 300000 then
+  if char_length(v_device) > 64 then
+    raise exception 'invalid device' using errcode = 'P0001';
+  end if;
+
+  -- 1 MB: a child who plays every wall of world 5 many times stays below it
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 1000000 then
     raise exception 'invalid data' using errcode = 'P0001';
   end if;
 
-  insert into public.player_logs (class_id, student, data, updated_at)
-  values (v_class, v_name, p_data, now())
-  on conflict (class_id, student)
-  do update set data = excluded.data, updated_at = now();
+  insert into public.player_logs (class_id, student, device, data, updated_at)
+  values (v_class, v_name, v_device, p_data, now())
+  on conflict (class_id, student_key, device)
+  do update set student = excluded.student, data = excluded.data, updated_at = now();
 end;
 $$;
 
 revoke all on function public.class_info(text)               from public;
 revoke all on function public.class_name(text)               from public;
-revoke all on function public.submit_log(text, text, jsonb)   from public;
+revoke all on function public.submit_log(text, text, jsonb, text) from public;
 revoke all on function public.new_join_code()                 from public, anon;
 grant execute on function public.class_info(text)             to anon, authenticated;
 grant execute on function public.class_name(text)             to anon, authenticated;
-grant execute on function public.submit_log(text, text, jsonb) to anon, authenticated;
+grant execute on function public.submit_log(text, text, jsonb, text) to anon, authenticated;
 grant execute on function public.new_join_code()               to authenticated;
+
+-- Tell the API about the new columns and functions right away.
+notify pgrst, 'reload schema';

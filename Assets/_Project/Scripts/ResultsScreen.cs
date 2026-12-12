@@ -11,10 +11,11 @@ using UnityEngine.UI;
 /// answers go into the teacher log. After that the child chooses how to go
 /// on: next wall, play again, or back to the world map.
 ///
-/// Stars reward mastery, not minutes:
-///     1  the wall is cleared
-///     2  at least 80 % first-shot hits
-///     3  no ball bounced off a wrong brick
+/// Stars reward mastery, not minutes (GameManager.WinLevel):
+///     every wall starts with 3 stars, one star less every time
+///       - two caught shots in a row solve nothing, or
+///       - two cannonballs are lost in a row;
+///     a single lost ball costs nothing, a cleared wall keeps at least 1 star
 ///
 /// An earned star pops in as a little film rendered in Blender
 /// (Resources/Juice/StarPop.png: 24 frames in a 6 x 4 grid, made by
@@ -132,10 +133,12 @@ public class ResultsScreen : MonoBehaviour
         string badge = "";
         if (cleared && game.UnlockedNextWorld)
             badge = "NEW WORLD UNLOCKED:  " + MathWorld.All[game.WorldIndex + 1].name.ToUpper();
-        else if (cleared && game.Stars == 3)
+        else if (cleared && game.ShotsMissed == 0)
             badge = "Badge    REVERSE THINKER    every shot solved a brick";
         else if (cleared && game.BestStreak >= 5)
             badge = "Badge    HOT CANNON    five first-shot hits in a row";
+        else if (cleared && game.StarPenalty > 0)
+            badge = "Find the task by the second shot - and catch every ball - for 3 stars.";
         else if (!cleared)
             badge = "A wrong brick never costs a cannonball - only a missed catch does.";
 

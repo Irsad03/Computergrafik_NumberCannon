@@ -85,8 +85,14 @@ public class WorldMapPanel : MonoBehaviour
             item.label.rectTransform.anchoredPosition = new Vector2(40f, 14f);
             item.label.text = (w + 1) + "    " + info.name.ToUpper();
 
+            // in a class: how many walls of this world the teacher opened
+            int openWalls = 0;
+            for (int l = 0; l < GameSession.LevelsPerWorld; l++)
+                if (GameSession.IsWallOpen(w, l)) openWalls++;
             string sub = unlocked
-                ? info.subtitle
+                ? (GameSession.TeacherControlled && openWalls < GameSession.LevelsPerWorld
+                    ? info.subtitle + "      " + openWalls + " of " + GameSession.LevelsPerWorld + " walls open"
+                    : info.subtitle)
                 : GameSession.TeacherControlled
                     ? "Locked    your teacher opens this world"
                     : "Locked    earn " + GameSession.StarsToUnlock + " stars in " + MathWorld.All[w - 1].name;

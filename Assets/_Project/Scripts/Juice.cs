@@ -34,15 +34,22 @@ public static class Juice
     {
         get
         {
+            // per child (GameSession.Key); the value of the computer as long as the child has none
             if (level < 0)
-                level = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, Normal), Off, Max);
+                level = Mathf.Clamp(PlayerPrefs.GetInt(GameSession.Key(PrefKey), PlayerPrefs.GetInt(PrefKey, Normal)), Off, Max);
             return level;
         }
         set
         {
             level = Mathf.Clamp(value, Off, Max);
-            PlayerPrefs.SetInt(PrefKey, level);
+            PlayerPrefs.SetInt(GameSession.Key(PrefKey), level);
         }
+    }
+
+    /// <summary>Another child logged in: read the level again (GameSession.OnPlayerChanged).</summary>
+    public static void Reload()
+    {
+        level = -1;
     }
 
     /// <summary>Strength of all effects: 0 = off, 1 = as designed, 1.5 = max.</summary>

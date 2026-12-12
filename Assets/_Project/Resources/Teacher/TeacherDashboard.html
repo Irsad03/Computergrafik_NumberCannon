@@ -1257,13 +1257,51 @@ async function loadClasses() {
   if (!classes.length) pageMode = "newclass";
   await loadClassData();
 }
+// The game sends one row per child AND computer. A child who played on two
+// computers (or once as "Ali", once as "ali") has several rows: add them up.
+function mergeLogs(list) {
+  const out = { student: "", exported: "", tasks: [], reflections: [], runs: [] };
+  const tasks = {};
+  const fields = ["firstHits", "firstMisses", "bursts", "bounces", "aimCount", "aimTime"];
+  for (const d of list) {
+    const at = d.exported || "";
+    if (!out.student || at >= out.exported) out.student = d.student;   // the newest spelling of the name
+    if (at > out.exported) out.exported = at;
+    for (const k of (d.tasks || [])) {
+      const key = k.world + "|" + k.task;
+      const m = tasks[key] || (tasks[key] = { task: k.task, table: k.table, world: k.world, firstHits: 0, firstMisses: 0, bursts: 0, bounces: 0, aimCount: 0, aimTime: 0 });
+      for (const f of fields) m[f] += parseFloat(k[f]) || 0;
+    }
+    out.reflections.push(...(d.reflections || []));
+    out.runs.push(...(d.runs || []));
+  }
+  out.tasks = Object.values(tasks);
+  return out;
+}
+function studentKey(name) { return String(name || "").trim().toLowerCase(); }
+let hasStudentKey = true;   // false while the database still has the old table (supabase_setup.sql not run again)
 async function loadClassData() {
   students = []; demoMode = false;
   if (!classId) { render(); return; }
-  const rows = await rest("GET", "player_logs?select=student,data,updated_at&class_id=eq." + encodeURIComponent(classId));
+  const filter = "&class_id=eq." + encodeURIComponent(classId);
+  let rows;
+  try {
+    rows = await rest("GET", "player_logs?select=student,student_key,device,data,updated_at" + filter);
+    hasStudentKey = true;
+  } catch (e) {
+    if (!session) throw e;
+    rows = await rest("GET", "player_logs?select=student,data,updated_at" + filter);
+    hasStudentKey = false;
+  }
+  const groups = {};
   for (const r of rows) {
-    const d = Object.assign({}, r.data || {}, { student: r.student, exported: isoToStamp(r.updated_at) });
-    addStudent(d, "cloud");
+    const key = r.student_key || studentKey(r.student);
+    (groups[key] = groups[key] || []).push(Object.assign({}, r.data || {}, { student: r.student, exported: isoToStamp(r.updated_at) }));
+  }
+  for (const key in groups) {
+    const e = addStudent(mergeLogs(groups[key]), "cloud");
+    e.key = key;
+    e.names = Array.from(new Set(groups[key].map(d => d.student)));
   }
   if (view !== "class" && !students.find(s => s.id === view)) view = "class";
   lastLoad = new Date();
@@ -1282,11 +1320,18 @@ async function createClass(name) {
   busy = false; render();
 }
 async function cloudRemoveStudent(s) {
-  await rest("DELETE", "player_logs?class_id=eq." + encodeURIComponent(classId) + "&student=eq." + encodeURIComponent(s.data.student));
+  // every row of this child: all computers and all spellings of the name
+  const base = "player_logs?class_id=eq." + encodeURIComponent(classId);
+  if (hasStudentKey) await rest("DELETE", base + "&student_key=eq." + encodeURIComponent(s.key || studentKey(s.data.student)));
+  else for (const n of (s.names || [s.data.student])) await rest("DELETE", base + "&student=eq." + encodeURIComponent(n));
   await loadClassData();
 }
 async function cloudRefresh(quiet) {
   if (!session || !classId || busy) return;
+  // The automatic refresh draws the page again: not while the teacher is typing
+  // (new class form) or has a field focused, otherwise the input would be lost.
+  const focused = document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+  if (quiet && (pageMode || focused)) return;
   try { await loadClassData(); } catch (e) { if (!quiet) toast(t("netError", { m: e.message })); if (!session) render(); }
 }
 setInterval(() => { if (document.visibilityState === "visible") cloudRefresh(true); }, 30000);

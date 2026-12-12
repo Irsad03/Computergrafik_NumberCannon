@@ -73,7 +73,8 @@ public class LoginPanel : MonoBehaviour
         get { return Touchscreen.current != null; }
     }
 
-    public void Open(TitleMenu title, Action done = null)
+    /// <summary>Opens the panel. message: shown in red, and the class code field is selected (e.g. the class was deleted).</summary>
+    public void Open(TitleMenu title, Action done = null, string message = null)
     {
         owner = title;
         onDone = done;
@@ -81,9 +82,14 @@ public class LoginPanel : MonoBehaviour
         values[1] = PlayerProfile.ClassCode;
         checking = false;
         openFrame = Time.frameCount;
-        index = values[0].Length == 0 ? 0 : (values[1].Length == 0 ? 1 : 2);
+        index = values[0].Length == 0 ? 0 : (values[1].Length == 0 || message != null ? 1 : 2);
         statusText = CloudSync.IsConfigured ? "" : "Online class not set up yet - you can still play.";
         statusColor = UIKit.Dim;
+        if (message != null)
+        {
+            statusText = message;
+            statusColor = UIKit.Ember;
+        }
 
         Build();
 
@@ -194,9 +200,12 @@ public class LoginPanel : MonoBehaviour
     /// <summary>A character from the real keyboard.</summary>
     void OnTextInput(char c)
     {
-        if (!IsOpen || checking || index > 1 || char.IsControl(c) || Time.frameCount == openFrame)
+        if (!IsOpen || checking || char.IsControl(c) || Time.frameCount == openFrame)
             return;
-
+        // A button is selected (e.g. the mouse is over it): typing goes back
+        // into the fields, like the on-screen keys do.
+        if (index > 1)
+            SetIndex(values[0].Length == 0 ? 0 : 1);
         Type(c, false);
     }
 

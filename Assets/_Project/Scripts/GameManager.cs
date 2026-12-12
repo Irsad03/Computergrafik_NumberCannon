@@ -132,6 +132,15 @@ public class GameManager : MonoBehaviour
     int livesLost;
     int powerUpCounter;
 
+    // ---- stars (see WinLevel) ----------------------------------------------
+    int missesInARow;       // caught flights in a row that solved nothing
+    int lossesInARow;       // cannonballs lost in a row (no catch in between)
+
+    /// <summary>Stars lost in this wall so far (two misses in a row, two lost balls in a row).</summary>
+    public int StarPenalty { get; private set; }
+
+    enum ShotEnd { Caught, Lost, Cleared }
+
     void Awake()
     {
         // Remember this object so the rest of the game can find it.
@@ -180,6 +189,36 @@ public class GameManager : MonoBehaviour
         }
 
         EnterReady();
+
+        // In a class the teacher may open or lock walls during the lesson:
+        // ask again every 20 s here too, so "Next wall" and "Play again" use
+        // the current list (the title screen does the same).
+        if (PlayerProfile.InClass)
+            StartCoroutine(RefreshClassLoop());
+    }
+
+    IEnumerator RefreshClassLoop()
+    {
+        while (true)
+        {
+            CloudSync.RefreshClass();
+            yield return new WaitForSecondsRealtime(20f);
+        }
+    }
+
+    static bool quitting;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void WatchQuit()
+    {
+        quitting = false;
+        Application.quitting -= OnQuitting;
+        Application.quitting += OnQuitting;
+    }
+
+    static void OnQuitting()
+    {
+        quitting = true;
     }
 
     void OnDestroy()
@@ -192,6 +231,11 @@ public class GameManager : MonoBehaviour
         // Leaving a wall in the middle (pause menu, restart): the hits recorded
         // so far are only written at the end of a wall, so save them now.
         TeacherLog.Save();
+
+        // ... and send them to the teacher too. When the game is closing, they
+        // are only queued and go out at the next start.
+        if (TeacherLog.HasUnsent)
+            CloudSync.RequestUpload(!quitting);
     }
 
     // =====================================================================
@@ -502,7 +546,7 @@ public class GameManager : MonoBehaviour
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("ball_catch", 0.7f);
 
-        EndShot();
+        EndShot(ShotEnd.Caught);
         UsePowerUpShot();
 
         // Reload: the number that was announced as NEXT becomes the ball.
@@ -537,7 +581,7 @@ public class GameManager : MonoBehaviour
         }
 
         SpawnDust(lost.transform.position);
-        EndShot();
+        EndShot(ShotEnd.Lost);
         Lives--;
         livesLost++;
         Streak = 0;
@@ -602,8 +646,15 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>The flight is over: count it for the stars if it touched a brick.</summary>
-    void EndShot()
+    /// <summary>
+    /// The flight is over. Counts it for the statistics (if it touched a brick)
+    /// and for the stars:
+    ///   - two CAUGHT flights in a row that solved nothing ... one star less
+    ///   - two cannonballs LOST in a row ..................... one star less
+    /// A single lost ball costs no star, and a lost ball does not count as a
+    /// miss (it neither adds to the misses in a row nor resets them).
+    /// </summary>
+    void EndShot(ShotEnd end)
     {
         if (shotTouched)
         {
@@ -611,6 +662,35 @@ public class GameManager : MonoBehaviour
                 ShotsOnTarget++;
             else
                 ShotsMissed++;
+        }
+
+        switch (end)
+        {
+            case ShotEnd.Caught:
+                lossesInARow = 0;
+                if (shotSolved)
+                {
+                    missesInARow = 0;
+                }
+                else if (++missesInARow >= 2)
+                {
+                    StarPenalty++;
+                    missesInARow = 0;
+                }
+                break;
+
+            case ShotEnd.Lost:
+                if (shotSolved)
+                    missesInARow = 0;
+                if (++lossesInARow >= 2)
+                {
+                    StarPenalty++;
+                    lossesInARow = 0;
+                }
+                break;
+
+            case ShotEnd.Cleared:
+                break;   // the flight that solved the last brick
         }
 
         shotTouched = false;
@@ -886,18 +966,20 @@ public class GameManager : MonoBehaviour
         if (aimLine != null)
             aimLine.Hide();
 
-        // The flight that solved the last brick counts too.
-        EndShot();
+        // Fresh list of open walls for the results screen ("Next wall").
+        CloudSync.RefreshClass();
 
-        // Stars: mastery, not minutes. A flight counts as "on target" when it
-        // solved a brick - bouncing off other bricks on the way is allowed,
-        // so a brick at the back may be reached over the others.
-        //   1  the wall is cleared
-        //   2  at least 80 % of the flights solved a brick
-        //   3  no flight missed
-        Stars = 1;
-        if (ShotAccuracy >= 0.8f) Stars = 2;
-        if (ShotsMissed == 0) Stars = 3;
+        // The flight that solved the last brick counts too.
+        EndShot(ShotEnd.Cleared);
+
+        // Stars: mastery, not minutes. Every wall starts with 3 stars; one is
+        // taken away every time
+        //   - two caught shots in a row solved nothing (the task was not found
+        //     by the second shot), or
+        //   - two cannonballs were lost in a row.
+        // A single lost ball costs nothing. A cleared wall keeps at least 1 star.
+        // Bouncing off a wrong brick before solving one counts as solved.
+        Stars = Mathf.Clamp(3 - StarPenalty, 1, 3);
 
         bool nextWasLocked = WorldIndex + 1 < GameSession.WorldCount && !GameSession.IsUnlocked(WorldIndex + 1);
 
@@ -1017,6 +1099,14 @@ public class GameManager : MonoBehaviour
     public void RestartGame()
     {
         Time.timeScale = 1f;
+
+        // The teacher locked this wall meanwhile: back to the world map.
+        if (!GameSession.IsWallOpen(WorldIndex, LevelIndex))
+        {
+            ToWorldMap();
+            return;
+        }
+
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
