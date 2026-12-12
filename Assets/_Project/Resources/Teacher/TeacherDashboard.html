@@ -4,18 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Number Cannon – Teacher Dashboard</title>
-<script>
-// The game (TeacherLog.ExportDashboard) puts the student's teacher_log.json between the two markers.
-// Opened straight from the project, there is no data here and the page starts empty.
-window.NC_EMBED = /*NC_DATA_START*/null/*NC_DATA_END*/;
-
-// ---- Online class (Supabase): the same two values as in Assets/_Project/Scripts/CloudSync.cs ----
-// Empty = no teacher login, the page works with files only.
-window.NC_CLOUD = {
-  url: "https://tdhvuhaqprhkynkqprks.supabase.co",
-  key: "sb_publishable_skQdVR6vaT5TgV9X2T9eaw_LdGDZJLi"    // the publishable key "sb_publishable_..." (or the legacy "anon public" key) - NEVER the secret key
-};
-</script>
+<!-- Online class (Supabase): the project URL and the publishable key are in cloud-config.js
+     next to this file. The game reads the same file, so both always use the same project.
+     Without that file the page works with imported files only. -->
+<script src="cloud-config.js"></script>
 <style>
 :root {
   color-scheme: dark;
@@ -339,7 +331,7 @@ footer { margin-top: 34px; color: var(--faint); font-size: 12px; text-align: cen
   <button class="btn ghost no-print" id="btnPrint"><span data-t="print">Print</span></button>
   <span class="who-chip no-print" id="whoChip" style="display:none"></span>
   <button class="btn primary no-print" id="btnCloud" style="display:none"></button>
-  <input type="file" id="file" accept=".json,.html,.htm" multiple hidden>
+  <input type="file" id="file" accept=".json" multiple hidden>
 </header>
 
 <div class="layout" id="layout">
@@ -361,12 +353,11 @@ const TEXT = {
   en: {
     brandSmall: "Teacher dashboard", import: "Import student data", demo: "Demo class", saveClass: "Save class file", print: "Print",
     dropHere: "Drop student files here",
-    classTitle: "Class overview", classSub: "{n} students last activity {d}",
+    classTitle: "Class overview", classSub: "{n} {n:student|students} last activity {d}",
     students: "Students", classNav: "Whole class",
     sideHint: "Log in as a teacher to see your online class, or import the students' files.",
     kStudents: "Students", kHit: "First-shot hits", kAim: "Average aiming time", kWalls: "Walls cleared",
-    kHitFoot: "{h} of {t} first shots", kAimFoot: "from loading to firing", kWallsFoot: "{s} stars collected",
-    kStars: "Stars", kStarsFoot: "of {m} possible",
+    kHitFoot: "{h} of {t} first {t:shot|shots}", kAimFoot: "from loading to firing", kWallsFoot: "{s} {s:star|stars} collected",
     weakTables: "Where does the class need practice?", weakTablesEx: "First-shot hits per task type, weakest first. Only task types with at least {m} first shots are shown.",
     weakTablesExOne: "First-shot hits per task type, weakest first.",
     calcVsGuess: "Calculating or guessing?", calcVsGuessEx: "Each dot is a student: right = aims longer, up = hits more often on the first shot.",
@@ -378,9 +369,9 @@ const TEXT = {
     qSupportEx: "Takes long and still misses often – needs help with the basics.",
     qNoneEx: "Fewer than {m} first shots so far.",
     studentList: "All students", colStudent: "Student", colProfile: "Profile", colHit: "First-shot hits", colAim: "Aim time", colWalls: "Walls", colStars: "Stars", colWeak: "Weakest", colLast: "Last played",
-    hit: "hit", hits: "hits", firstShots: "first shots", seconds: "s", none: "–",
+    hit: "hit", hits: "hits", firstShots: "first {n:shot|shots}", seconds: "s", none: "–",
     studentSub: "Last played {d} data from {src}",
-    srcGame: "the game on this computer", srcFile: "imported file", srcDemo: "demo data",
+    srcFile: "imported file", srcDemo: "demo data",
     rename: "Rename", remove: "Remove", renamePrompt: "Name shown for this student:",
     removeConfirm: "Remove {n} from the dashboard?",
     progressWorlds: "Progress through the worlds", progressWorldsEx: "Best stars per wall. Dashed = tried, not cleared yet. 10 of 15 stars open the next world.",
@@ -389,7 +380,7 @@ const TEXT = {
     swapHint: "Swapping the factors is not used yet: {pairs}",
     tables: "Task types", tablesEx: "First-shot hits per times table, division and terms – weakest first.",
     hardTasks: "Balls bounced off most", hardTasksEx: "The tasks this student got wrong most often.",
-    bounced: "{n}× bounced", onlyRebound: "only hit by rebounds", aimedAvg: "aimed {s} s on average", firstOk: "{h}/{t} first shots",
+    bounced: "{n}× bounced", onlyRebound: "only hit by rebounds", aimedAvg: "aimed {s} s on average", firstOk: "{h}/{t} first {t:shot|shots}",
     timeline: "Development over the walls", timelineEx: "First-shot hit rate in every wall played, in order.",
     cleared: "cleared", notCleared: "not cleared",
     reflections: "What the student said", reflectionsEx: "After every wall the student answers two questions.",
@@ -410,14 +401,13 @@ const TEXT = {
     emptyStep3: "Imported files are only read in this browser, they are not uploaded.",
     emptyDemo: "Try the demo class", emptyImport: "Import student files",
     demoBanner: "Demo data – invented students to show what the dashboard can do.",
-    imported: "{n} student(s) imported", importFail: "Could not read {f}", saved: "Class file saved",
+    imported: "{n} {n:student|students} imported", importFail: "Could not read {f}", saved: "Class file saved",
     worldNames: ["2, 5 and 10 times tables", "3, 4 and 6 to 9 times tables", "Division in both directions", "Up to 12 × 12", "Short terms like 3 × 4 + 2"],
     tableWord: "{n}× table", terms: "Terms", noneOfThem: "None of them",
     tricks: { "Swapping the factors": "Swapping the factors", "Splitting the task": "Splitting the task", "Counting in steps": "Counting in steps", "I just knew it": "I just knew it" },
     footer: "Number Cannon Team GraphiX The data stays on this computer.",
     footerCloud: "Number Cannon Team GraphiX Data of your online class (Supabase).",
     thresholds: "Thresholds: {a} % first-shot hits, {s} s aiming time.",
-    students1: "student", studentsN: "students",
     weakStudents: "Weakest here: {list}",
     colPoints: "Points", kPoints: "Points", kPointsFoot: "best score of every wall, added up",
     teacherLogin: "Teacher login", logout: "Log out",
@@ -454,6 +444,8 @@ const store = loadStore();
 function t(key, args) {
   let s = TEXT.en[key];
   if (typeof s !== "string") return s;
+  // plurals: "{n:student|students}" -> "student" when n is 1, else "students"
+  s = s.replace(/\{(\w+):([^|}]*)\|([^}]*)\}/g, (m, k, one, many) => (args && Number(args[k]) === 1 ? one : many));
   if (args) for (const k in args) s = s.split("{" + k + "}").join(args[k]);
   return s;
 }
@@ -491,7 +483,7 @@ function saveStore() {
 /* =====================================================================
    Data
    ===================================================================== */
-let students = [];     // { id, data, source: "game" | "file" | "demo" }
+let students = [];     // { id, data, source: "file" | "demo" | "cloud" }
 let view = "class";    // "class" or a student id
 let demoMode = false;
 
@@ -531,7 +523,6 @@ function addStudent(raw, source, fallbackName) {
   if (existing >= 0) {
     // keep the newer export
     const old = students[existing];
-    if (old.source === "game" && source === "file" && (old.data.exported || "") > (data.exported || "")) return old;
     students[existing] = entry;
   } else {
     students.push(entry);
@@ -894,7 +885,7 @@ function renderClass() {
     const st = s._st;
     return {
       x: st.aim, y: st.acc, r: 6 + Math.min(6, st.total / 25), color: PROFILE[st.profile].color, label: displayName(s), go: s.id,
-      tip: `<b>${esc(displayName(s))}</b><br>${esc(t(PROFILE[st.profile].key))}<br>${pct(st.acc)} % ${fmt1(st.aim)} s<br><span class='d'>${st.total} ${esc(t("firstShots"))}</span>`
+      tip: `<b>${esc(displayName(s))}</b><br>${esc(t(PROFILE[st.profile].key))}<br>${pct(st.acc)} % ${fmt1(st.aim)} s<br><span class='d'>${st.total} ${esc(t("firstShots", { n: st.total }))}</span>`
     };
   });
 
@@ -914,7 +905,7 @@ function renderClass() {
     <div class="card"><h2>${esc(t("weakTables"))}</h2><p class="explain">${esc(t("weakTablesEx", { m: MIN_TABLE }))}</p>
       ${barList(classRows.slice(0, 10), r => {
         const weak = r.per.filter(p => p.total >= 2).sort((a, b) => a.acc - b.acc).slice(0, 3).map(p => `${p.name} (${pct(p.acc)} %)`);
-        return `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % ${r.hits}/${r.total} ${esc(t("firstShots"))}` +
+        return `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % ${r.hits}/${r.total} ${esc(t("firstShots", { n: r.total }))}` +
           (weak.length ? `<br><span class='d'>${esc(t("weakStudents", { list: weak.join(", ") }))}</span>` : "");
       })}</div>
     <div class="card"><h2>${esc(t("calcVsGuess"))}</h2><p class="explain">${esc(t("calcVsGuessEx"))}</p>${points.length ? scatter(points) : `<p class="muted">${esc(t("none"))}</p>`}</div>
@@ -942,12 +933,12 @@ function renderClass() {
 
 function renderStudent(s) {
   const st = s._st, d = s.data, name = displayName(s);
-  const srcText = s.source === "game" ? t("srcGame") : s.source === "demo" ? t("srcDemo") : s.source === "cloud" ? (currentClass() ? "the online class " + currentClass().name : "") : t("srcFile");
+  const srcText = s.source === "demo" ? t("srcDemo") : s.source === "cloud" ? (currentClass() ? "the online class " + currentClass().name : "") : t("srcFile");
 
   let h = `<div class="page-head">${avatarFor(s, 52)}
     <div class="grow"><h1>${esc(name)} ${chip(st.profile)}${demoMode ? `<span class="demo-flag">Demo</span>` : ""}</h1>
     <div class="sub">${esc(t("studentSub", { d: fmtDate(st.last), src: srcText }))}</div></div>
-    <div class="no-print" style="display:flex;gap:8px"><button class="btn ghost" data-act="rename">${esc(t("rename"))}</button>${s.source === "game" ? "" : `<button class="btn ghost" data-act="remove">${esc(t("remove"))}</button>`}</div></div>`;
+    <div class="no-print" style="display:flex;gap:8px"><button class="btn ghost" data-act="rename">${esc(t("rename"))}</button><button class="btn ghost" data-act="remove">${esc(t("remove"))}</button></div></div>`;
 
   h += `<div class="grid g-4">
     ${kpi(t("kHit"), st.total ? pct(st.acc) : "–", st.total ? "%" : "", esc(t("kHitFoot", { h: st.hits, t: st.total })))}
@@ -988,7 +979,7 @@ function renderStudent(s) {
   }
   const tableRows = st.tables.slice().sort((a, b) => a.acc - b.acc || tableSortKey(a.table) - tableSortKey(b.table));
   h += `<div class="card"><h2>${esc(t("tables"))}</h2><p class="explain">${esc(t("tablesEx"))}</p>${barList(tableRows, r =>
-      `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % ${r.hits}/${r.total} ${esc(t("firstShots"))}<br><span class='d'>${esc(t("aimedAvg", { s: fmt1(r.aim) }))} ${esc(t("bounced", { n: r.bounces }))}</span>`)}</div>`;
+      `<b>${esc(tableLabel(r.table))}</b><br>${pct(r.acc)} % ${r.hits}/${r.total} ${esc(t("firstShots", { n: r.total }))}<br><span class='d'>${esc(t("aimedAvg", { s: fmt1(r.aim) }))} ${esc(t("bounced", { n: r.bounces }))}</span>`)}</div>`;
   if (!heat) h += `<div></div>`;
   h += `</div>`;
 
@@ -1064,18 +1055,10 @@ function render() {
 /* =====================================================================
    Import / export
    ===================================================================== */
-const MARK_A = "/*NC_DATA_" + "START*/", MARK_B = "/*NC_DATA_" + "END*/";
 function parseFileText(text, fileName) {
   const out = [];
-  let obj = null;
-  const a = text.indexOf(MARK_A), b = text.indexOf(MARK_B);
-  if (a >= 0 && b > a) {
-    const inner = text.slice(a + MARK_A.length, b).trim();
-    obj = inner && inner !== "null" ? JSON.parse(inner) : null;
-  } else {
-    obj = JSON.parse(text.replace(/^﻿/, ""));
-  }
-  const base = fileName.replace(/\.(json|html?)$/i, "").replace(/^NumberCannon_/i, "").replace(/^teacher_log_?/i, "");
+  const obj = JSON.parse(text.replace(/^﻿/, ""));
+  const base = fileName.replace(/\.json$/i, "").replace(/^NumberCannon_/i, "").replace(/^teacher_log_?/i, "");
   if (obj && Array.isArray(obj.numberCannonClass)) obj.numberCannonClass.forEach(x => looksLikeLog(x) && out.push([x, ""]));
   else if (Array.isArray(obj)) obj.forEach(x => looksLikeLog(x) && out.push([x, ""]));
   else if (looksLikeLog(obj)) out.push([obj, base]);
@@ -1502,10 +1485,6 @@ document.addEventListener("scroll", hideTip, true);
 function startLocal() {
   students = [];
   for (const x of (store.students || [])) { try { if (looksLikeLog(x.data)) addStudent(x.data, "file"); } catch (e) {} }
-  if (window.NC_EMBED && looksLikeLog(window.NC_EMBED)) {
-    const e = addStudent(window.NC_EMBED, "game");
-    view = e.id;
-  }
   if (/[?&#]demo\b/.test(location.search + location.hash) && !students.length) loadDemo();
   else render();
 }

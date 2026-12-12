@@ -89,13 +89,6 @@ public static class GameSession
         AudioListener.volume = Muted ? 0f : Mathf.Clamp01(Volume);
     }
 
-    /// <summary>Teacher option: every world can be played without collecting stars.</summary>
-    public static bool UnlockAll
-    {
-        get { return PlayerPrefs.GetInt("nc_unlockAll", 0) == 1; }
-        set { PlayerPrefs.SetInt("nc_unlockAll", value ? 1 : 0); }
-    }
-
     // ---- progress --------------------------------------------------------
     // Stars, best scores and the adaptive aim help belong to the child who
     // plays (PlayerProfile), so several children can share one computer.
@@ -156,7 +149,7 @@ public static class GameSession
             return false;
         }
 
-        if (world <= 0 || UnlockAll)
+        if (world <= 0)
             return true;
 
         return WorldStars(world - 1) >= StarsToUnlock;

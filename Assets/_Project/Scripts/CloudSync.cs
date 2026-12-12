@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -132,15 +133,64 @@ public static class PlayerProfile
 /// It can never read anything. Without a class code, or when the computer is
 /// offline, everything works as before; the upload is tried again later.
 ///
-/// SETUP: paste the two values of your Supabase project below
-/// (Supabase → Project Settings → API Keys). Never put the secret /
-/// service_role key into the game.
+/// SETUP: the Supabase project URL and the publishable key are in ONE file,
+/// Resources/Teacher/cloud-config.js. The teacher dashboard (next to it)
+/// loads the same file, so both always use the same project. Never put the
+/// secret / service_role key there.
 /// </summary>
 public static class CloudSync
 {
-    // ------------------------------------------------------------------ 1. your project
-    public const string SupabaseUrl = "https://tdhvuhaqprhkynkqprks.supabase.co";
-    public const string PublishableKey = "sb_publishable_skQdVR6vaT5TgV9X2T9eaw_LdGDZJLi";   // publishable = public, never the secret key
+    // ------------------------------------------------------------------ the project (cloud-config.js)
+    static string supabaseUrl;
+    static string publishableKey;
+
+    /// <summary>The project URL from cloud-config.js, e.g. "https://abcd.supabase.co".</summary>
+    public static string SupabaseUrl
+    {
+        get { LoadConfig(); return supabaseUrl; }
+    }
+
+    /// <summary>The publishable key from cloud-config.js ("sb_publishable_...").</summary>
+    public static string PublishableKey
+    {
+        get { LoadConfig(); return publishableKey; }
+    }
+
+    /// <summary>
+    /// Reads url and key out of cloud-config.js (imported as a text asset by
+    /// Editor/JsTextImporter.cs). The file is JavaScript for the dashboard:
+    ///     window.NC_CLOUD = { url: "...", key: "..." };
+    /// </summary>
+    static void LoadConfig()
+    {
+        if (supabaseUrl != null)
+            return;
+
+        supabaseUrl = "";
+        publishableKey = "";
+
+        TextAsset file = Resources.Load<TextAsset>("Teacher/cloud-config");
+        if (file == null)
+        {
+            Debug.LogWarning("CloudSync: Resources/Teacher/cloud-config.js not found - playing without online class.");
+            return;
+        }
+
+        // only the code, not the comments
+        StringBuilder code = new StringBuilder();
+        foreach (string line in file.text.Split('\n'))
+            if (!line.TrimStart().StartsWith("//"))
+                code.AppendLine(line);
+
+        supabaseUrl = ConfigValue(code.ToString(), "url").TrimEnd('/');
+        publishableKey = ConfigValue(code.ToString(), "key");
+    }
+
+    static string ConfigValue(string code, string name)
+    {
+        Match m = Regex.Match(code, "\\b" + name + "\\s*:\\s*\"([^\"]*)\"");
+        return m.Success ? m.Groups[1].Value.Trim() : "";
+    }
     // ------------------------------------------------------------------
 
     public enum Result { Ok, UnknownCode, Offline }
@@ -282,7 +332,7 @@ public static class CloudSync
     /// <summary>POST to a database function: {url}/rest/v1/rpc/{function}. done(httpStatus, body); 0 = no connection.</summary>
     static IEnumerator Post(string function, string json, Action<long, string> done)
     {
-        string url = SupabaseUrl.TrimEnd('/') + "/rest/v1/rpc/" + function;
+        string url = SupabaseUrl + "/rest/v1/rpc/" + function;
 
         using (UnityWebRequest req = new UnityWebRequest(url, "POST"))
         {

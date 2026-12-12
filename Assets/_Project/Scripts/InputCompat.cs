@@ -22,7 +22,7 @@ public static class InputCompat
 {
     /// <summary>
     /// True while the child types a name (LoginPanel). Letter shortcuts such
-    /// as M (mute) and T (teacher) are switched off, so "Emma" stays a name.
+    /// as M (mute) are switched off, so "Emma" stays a name.
     /// </summary>
     public static bool TextInputActive;
 
@@ -93,13 +93,6 @@ public static class InputCompat
     {
         Keyboard k = Keyboard.current;
         return k != null && (k.rightArrowKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame);
-    }
-
-    /// <summary>T opens the teacher report.</summary>
-    public static bool TeacherPressed()
-    {
-        if (TextInputActive) return false;
-        return Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame;
     }
 
     /// <summary>

@@ -23,7 +23,7 @@ Rewards are tied to the math, never to speed:
 - **Stars** — 1 for clearing the wall, 2 for at least 80 % first-shot hits, 3 if no ball bounced off a wrong brick.
 - **Worlds** — five worlds with five walls each. In a class the teacher opens and locks the walls in the dashboard; without a class 10 of 15 stars open the next world.
 - **Adapting** — the aim help fades (full trajectory → short line → none) as first shots get better; after a lost ball the rebound is slower.
-- **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. The teacher sees it in the teacher dashboard (`Resources/Teacher/TeacherDashboard.html`, login with the teacher account): class overview, points, calculating vs. guessing, multiplication grid, progress, reflections and the level access. There is no teacher report in the game menu any more (`TeacherPanel` is only used by the demo mode).
+- **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. The teacher sees it in the teacher dashboard (`Resources/Teacher/TeacherDashboard.html`, login with the teacher account): class overview, points, calculating vs. guessing, multiplication grid, progress, reflections and the level access. There is no teacher report in the game itself.
 
 ### Controls
 
@@ -80,7 +80,7 @@ Game
 - **`MathTask.cs`** — one task (`7 × 8`, result 56) and the `TaskGenerator`, which makes sure every result is on at least two bricks.
 - **`MathWorld.cs`** — the five worlds and which tasks and brick textures belong to them.
 - **`LevelBuilder.cs`** — builds a new wall every round.
-- **`TeacherLog.cs`** — the click stream for the teacher, saved as JSON, export as CSV and as the HTML dashboard.
+- **`TeacherLog.cs`** — the click stream for the teacher, one JSON file per child, sent to the online class by `CloudSync`.
 - **`CloudSync.cs`** — `PlayerProfile` (name + class code of the child) and the upload of the teacher log to Supabase after every wall.
 - **`LoginPanel.cs`** — "Who is playing?": the child types a name and the class code (title screen, Settings → Player).
 - **`Resources/Teacher/TeacherDashboard.html`** — the teacher dashboard. The game copies it to `%USERPROFILE%\AppData\LocalLow\Team GraphiX\Number Cannon\TeacherDashboard\` with the student's data inside, plus `NumberCannon_<student>.json`. Import several of these JSON files in the dashboard to compare a class. Opened directly, it starts empty and offers a demo class.
@@ -96,7 +96,7 @@ Game
 
 ### Screens
 - **`HUD.cs`**, **`ResultsScreen.cs`**, **`PauseMenu.cs`** — in the game.
-- **`TitleMenu.cs`**, **`WorldMapPanel.cs`**, **`SettingsPanel.cs`**, **`TeacherPanel.cs`** — on the title screen.
+- **`TitleMenu.cs`**, **`WorldMapPanel.cs`**, **`SettingsPanel.cs`**, **`LoginPanel.cs`** — on the title screen. `LoginPanel` shows an on-screen keyboard on touch screens.
 - **`UIKit.cs`**, **`MenuList.cs`**, **`Label3D.cs`** — shared helpers: UI building blocks, keyboard + mouse menus, 3D text.
 
 ### Other
@@ -270,7 +270,7 @@ name + class code  ── after every wall ──▶  submit_log(code, name, log
 
 1. Supabase → SQL Editor: run `Tools/supabase_setup.sql` once (tables, row level security, the two functions for the game).
 2. Authentication → Sign In / Providers → Email: switch off "Confirm email" for the demo (otherwise every new teacher confirms by e-mail first).
-3. Project URL and publishable key are in `CloudSync.cs` (`SupabaseUrl`, `PublishableKey`) and at the top of `Resources/Teacher/TeacherDashboard.html` (`window.NC_CLOUD`). The publishable key is public on purpose; never put the secret key into the game.
+3. Project URL and publishable key are in ONE file: `Resources/Teacher/cloud-config.js`. The dashboard loads it with a script tag (keep both files in the same folder), the game reads it as text (`CloudSync.LoadConfig`; `Editor/JsTextImporter.cs` makes Unity import `.js` files as text). The publishable key is public on purpose; never put the secret key there.
 4. Dashboard → Teacher login → create account → create a class → give the children the 6-letter code.
 
 Rules (in the SQL file): the game can only call `class_name(code)` and `submit_log(code, name, data)` and never read anything. A teacher reads and deletes only the data of their own classes. Without a class code or without internet the game works as before; the upload is retried at the next start.

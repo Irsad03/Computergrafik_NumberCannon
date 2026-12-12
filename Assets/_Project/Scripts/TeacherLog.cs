@@ -14,10 +14,8 @@ using UnityEngine;
 ///   - the two reflection answers after every wall.
 ///
 /// That shows calculating versus guessing. Everything is stored in one JSON
-/// file per child and sent to the online class (CloudSync) for the teacher dashboard.
-/// "Open dashboard" writes an HTML page with the data inside and opens it in
-/// the browser (template: Resources/Teacher/TeacherDashboard.html).
-/// Nothing is sent anywhere - the file stays on this computer.
+/// file per child (teacher_log_<name>.json). In a class it is also sent to
+/// Supabase (CloudSync), where the teacher sees it in the dashboard.
 /// </summary>
 public static class TeacherLog
 {
@@ -63,21 +61,12 @@ public static class TeacherLog
     [Serializable]
     public class Data
     {
-        public string student;    // who played - the Windows user name by default
-        public string exported;   // when the dashboard was last written
+        public string student;    // who played (PlayerProfile.Name)
         public List<TaskStat> tasks = new List<TaskStat>();
         public List<Reflection> reflections = new List<Reflection>();
         public List<LevelRun> runs = new List<LevelRun>();
     }
 
-    /// <summary>One line of the report: a times table and how well it went.</summary>
-    public class TableRow
-    {
-        public string table;
-        public int hits;
-        public int total;
-        public float Percent { get { return total > 0 ? 100f * hits / total : 0f; } }
-    }
 
     static Data data;
 
@@ -136,16 +125,7 @@ public static class TeacherLog
             data.student = DefaultStudentName();
     }
 
-    /// <summary>
-    /// The name the teacher sees in the dashboard. On school computers every
-    /// child logs in with an own account, so the Windows user name tells the
-    /// children apart. The teacher can rename it in the dashboard.
-    /// </summary>
-    public static string StudentName
-    {
-        get { return Current.student; }
-    }
-
+    /// <summary>Without a player name: the Windows user name (every child has an own account at school).</summary>
     static string DefaultStudentName()
     {
         try
@@ -252,185 +232,6 @@ public static class TeacherLog
             if (s.task == taskText)
                 misses += s.firstMisses;
         return misses;
-    }
-
-    /// <summary>First-shot hits per times table, weakest table first.</summary>
-    public static List<TableRow> TableSummary()
-    {
-        Dictionary<string, TableRow> rows = new Dictionary<string, TableRow>();
-
-        foreach (TaskStat s in Current.tasks)
-        {
-            int total = s.firstHits + s.firstMisses;
-            if (total == 0)
-                continue;
-
-            if (!rows.TryGetValue(s.table, out TableRow row))
-            {
-                row = new TableRow { table = s.table };
-                rows.Add(s.table, row);
-            }
-
-            row.hits += s.firstHits;
-            row.total += total;
-        }
-
-        List<TableRow> list = new List<TableRow>(rows.Values);
-        list.Sort((a, b) => a.Percent.CompareTo(b.Percent));
-        return list;
-    }
-
-    /// <summary>The tasks balls bounced off most often.</summary>
-    public static List<TaskStat> HardestTasks(int count)
-    {
-        List<TaskStat> list = new List<TaskStat>();
-        foreach (TaskStat s in Current.tasks)
-            if (s.bounces > 0)
-                list.Add(s);
-
-        list.Sort((a, b) => b.bounces.CompareTo(a.bounces));
-        if (list.Count > count)
-            list.RemoveRange(count, list.Count - count);
-        return list;
-    }
-
-    public static float AverageAimTime()
-    {
-        float time = 0f;
-        int count = 0;
-
-        foreach (TaskStat s in Current.tasks)
-        {
-            time += s.aimTime;
-            count += s.aimCount;
-        }
-
-        return count > 0 ? time / count : 0f;
-    }
-
-    public static int TotalFirstShots(out int hits)
-    {
-        hits = 0;
-        int total = 0;
-
-        foreach (TaskStat s in Current.tasks)
-        {
-            hits += s.firstHits;
-            total += s.firstHits + s.firstMisses;
-        }
-
-        return total;
-    }
-
-    // ---------------------------------------------------------------- export
-
-    /// <summary>Writes the task table as CSV next to the log and returns the path.</summary>
-    public static string ExportCsv()
-    {
-        StringBuilder sb = new StringBuilder();
-        sb.AppendLine("world;table;task;first_hits;first_misses;bursts;bounces;aim_count;avg_aim_seconds");
-
-        foreach (TaskStat s in Current.tasks)
-        {
-            float avg = s.aimCount > 0 ? s.aimTime / s.aimCount : 0f;
-            sb.AppendLine((s.world + 1) + ";" + s.table + ";" + s.task + ";" + s.firstHits + ";" + s.firstMisses
-                          + ";" + s.bursts + ";" + s.bounces + ";" + s.aimCount + ";"
-                          + avg.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        sb.AppendLine();
-        sb.AppendLine("date;world;wall;hard_task;trick");
-        foreach (Reflection r in Current.reflections)
-            sb.AppendLine(r.date + ";" + (r.world + 1) + ";" + (r.level + 1) + ";" + r.hardTask + ";" + r.trick);
-
-        sb.AppendLine();
-        sb.AppendLine("date;world;wall;cleared;score;stars;shots;first_shot_hits;wrong_hits;avg_aim_seconds");
-        foreach (LevelRun r in Current.runs)
-            sb.AppendLine(r.date + ";" + (r.world + 1) + ";" + (r.level + 1) + ";" + r.cleared + ";" + r.score + ";"
-                          + r.stars + ";" + r.shots + ";" + r.firstShotHits + ";" + r.wrongHits + ";"
-                          + r.averageAimTime.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
-
-        string path = Path.Combine(Application.persistentDataPath, "teacher_report.csv");
-
-        try
-        {
-            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning("TeacherLog: could not write the CSV. " + e.Message);
-        }
-
-        return path;
-    }
-
-    // ---------------------------------------------------------------- dashboard
-
-    // The template has the data slot  /*NC_DATA_START*/null/*NC_DATA_END*/
-    const string DataStart = "/*NC_DATA_START*/";
-    const string DataEnd = "/*NC_DATA_END*/";
-
-    /// <summary>
-    /// Writes the teacher dashboard (one HTML file with this student's data
-    /// inside) and the raw data as JSON for the class view. Returns the path
-    /// of the HTML file, or null when it went wrong.
-    ///
-    ///   .../TeacherDashboard/NumberCannon_Dashboard.html
-    ///   .../TeacherDashboard/NumberCannon_(student).json
-    /// </summary>
-    public static string ExportDashboard()
-    {
-        TextAsset template = Resources.Load<TextAsset>("Teacher/TeacherDashboard");
-        if (template == null)
-        {
-            Debug.LogWarning("TeacherLog: Resources/Teacher/TeacherDashboard.html is missing.");
-            return null;
-        }
-
-        string html = template.text;
-        int start = html.IndexOf(DataStart, StringComparison.Ordinal);
-        int end = html.IndexOf(DataEnd, StringComparison.Ordinal);
-        if (start < 0 || end < start)
-        {
-            Debug.LogWarning("TeacherLog: the dashboard template has no data slot.");
-            return null;
-        }
-
-        Current.exported = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-        Save();
-
-        // "</" inside a <script> block would end it early.
-        string json = JsonUtility.ToJson(Current).Replace("</", "<\\/");
-        html = html.Substring(0, start + DataStart.Length) + json + html.Substring(end);
-
-        try
-        {
-            string folder = Path.Combine(Application.persistentDataPath, "TeacherDashboard");
-            Directory.CreateDirectory(folder);
-
-            string page = Path.Combine(folder, "NumberCannon_Dashboard.html");
-            File.WriteAllText(page, html, new UTF8Encoding(false));
-
-            // the same data as a file the teacher can collect from every computer
-            File.WriteAllText(Path.Combine(folder, "NumberCannon_" + SafeFileName(StudentName) + ".json"),
-                JsonUtility.ToJson(Current, true), new UTF8Encoding(false));
-
-            return page;
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning("TeacherLog: could not write the dashboard. " + e.Message);
-            return null;
-        }
-    }
-
-    /// <summary>Writes the dashboard and opens it in the default browser.</summary>
-    public static string OpenDashboard()
-    {
-        string page = ExportDashboard();
-        if (page != null)
-            Application.OpenURL(new Uri(page).AbsoluteUri);
-        return page;
     }
 
     static string SafeFileName(string name)

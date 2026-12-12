@@ -19,7 +19,7 @@ using UnityEngine.UI;
 /// objects in front of it.
 ///
 /// This script also owns the panels that open from here:
-/// world map, settings, teacher report and "who is playing?" (LoginPanel).
+/// world map, settings and "who is playing?" (LoginPanel).
 /// </summary>
 public class TitleMenu : MonoBehaviour
 {
@@ -53,9 +53,9 @@ public class TitleMenu : MonoBehaviour
 
     WorldMapPanel worldMap;
     SettingsPanel settings;
-    TeacherPanel teacher;
     LoginPanel login;
     Text playerLine;
+    float playerLineTimer;   // the player line is checked 4 times a second, not every frame
     float classRefresh;    // seconds until the open walls are asked for again
 
     Transform[] dots;
@@ -73,7 +73,6 @@ public class TitleMenu : MonoBehaviour
 
         worldMap = gameObject.AddComponent<WorldMapPanel>();
         settings = gameObject.AddComponent<SettingsPanel>();
-        teacher = gameObject.AddComponent<TeacherPanel>();
         login = gameObject.AddComponent<LoginPanel>();
 
         buttonRestScale = new Vector3[buttons.Length];
@@ -151,17 +150,20 @@ public class TitleMenu : MonoBehaviour
 
     bool PanelOpen
     {
-        get { return worldMap.IsOpen || settings.IsOpen || teacher.IsOpen || login.IsOpen; }
+        get { return worldMap.IsOpen || settings.IsOpen || login.IsOpen; }
     }
 
     void Update()
     {
-        if (playerLine != null)
+        playerLineTimer -= Time.unscaledDeltaTime;
+        if (playerLine != null && playerLineTimer <= 0f)
         {
+            playerLineTimer = 0.25f;
             string line = PlayerProfile.Summary;
             if (line.Length > 0 && CloudSync.Status.Length > 0)
                 line += "\n<size=20><color=#a59cc2>" + CloudSync.Status + "</color></size>";
-            playerLine.text = line;
+            if (line != playerLine.text)
+                playerLine.text = line;   // only when it changed: no new text mesh every frame
         }
 
         // The teacher may open a wall during the lesson: ask again now and then.
@@ -524,12 +526,6 @@ public class TitleMenu : MonoBehaviour
         settings.Open(this);
     }
 
-    public void OpenTeacher()
-    {
-        CloseAll();
-        teacher.Open(this);
-    }
-
     /// <summary>"Who is playing?" - name and class code.</summary>
     public void OpenLogin()
     {
@@ -547,7 +543,6 @@ public class TitleMenu : MonoBehaviour
     {
         worldMap.Close();
         settings.Close();
-        teacher.Close();
         login.Close();
     }
 

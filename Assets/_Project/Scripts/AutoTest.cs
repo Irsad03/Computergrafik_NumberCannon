@@ -67,7 +67,6 @@ public class AutoTest : MonoBehaviour
     {
         // A clean start, so the pictures are always comparable.
         GameSession.ResetProgress();
-        GameSession.UnlockAll = false;
         GameSession.AimHelpMode = 0;
 
         // ---------------- title screen ----------------
@@ -109,7 +108,6 @@ public class AutoTest : MonoBehaviour
         yield return PlayWall("w1", true);
 
         // ---------------- one picture of every other world ----------------
-        GameSession.UnlockAll = true;
         for (int w = 1; w < GameSession.WorldCount; w++)
         {
             GameSession.World = w;
@@ -128,17 +126,11 @@ public class AutoTest : MonoBehaviour
             yield return Shot("w" + (w + 1) + "_burst");
         }
 
-        // ---------------- back on the title: world map and teacher report ----------------
-        GameSession.UnlockAll = false;
+        // ---------------- back on the title: the world map ----------------
         GameSession.OpenWorldMap = true;
         SceneManager.LoadScene("Title");
         yield return new WaitForSeconds(1.0f);
         yield return Shot("worldmap_after");
-
-        title = FindFirstObjectByType<TitleMenu>();
-        title.OpenTeacher();
-        yield return new WaitForSeconds(0.3f);
-        yield return Shot("teacher_report");
 
         Debug.Log("AUTOTEST DONE");
         Application.Quit();
