@@ -77,12 +77,18 @@ update public.player_logs a
 alter table public.player_logs drop constraint if exists player_logs_pkey;
 alter table public.player_logs add constraint player_logs_pkey primary key (class_id, student_key, device);
 
--- Which walls the children may play. A wall is a number 0..24:
+-- Which walls the children may play. A wall is a number 0..39:
 --   world * 5 + wall   (world 1 wall 1 = 0, world 1 wall 5 = 4, world 2 wall 1 = 5, ...)
+-- Worlds 1-5: times tables, division, terms (walls 0..24).
+-- Worlds 6-8: plus, minus, mixed up to 100 (walls 25..39, added December 2026).
 -- A new class starts with world 1 open.
 alter table public.classes
-  add column if not exists open_walls smallint[] not null default '{0,1,2,3,4}'
-  check (open_walls <@ '{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24}'::smallint[]);
+  add column if not exists open_walls smallint[] not null default '{0,1,2,3,4}';
+
+-- The allowed walls (replaced, so a database from before also accepts 25..39).
+alter table public.classes drop constraint if exists classes_open_walls_check;
+alter table public.classes add constraint classes_open_walls_check
+  check (open_walls <@ '{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39}'::smallint[]);
 
 
 -- ---------------------------------------------------------------------

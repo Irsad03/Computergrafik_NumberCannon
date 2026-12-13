@@ -67,7 +67,7 @@ public static class PlayerProfile
         get { return ClassCode.Length > 0; }
     }
 
-    // ---- walls the teacher opened (0..24 = world * 5 + wall) -------------
+    // ---- walls the teacher opened (0..39 = world * 5 + wall) -------------
     const string DefaultOpenWalls = "0,1,2,3,4";   // a new class: world 1
     static string cachedRaw;
     static HashSet<int> cachedWalls;

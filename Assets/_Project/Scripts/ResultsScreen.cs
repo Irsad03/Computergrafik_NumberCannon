@@ -34,6 +34,15 @@ public class ResultsScreen : MonoBehaviour
         "I just knew it"
     };
 
+    /// <summary>The tricks for the plus / minus worlds (6 to 8).</summary>
+    static readonly string[] PlusMinusTricks =
+    {
+        "Going via the ten  (38 + 7 = 38 + 2 + 5)",
+        "Tens first, then ones  (34 + 25 = 54 + 5)",
+        "Adding up  (63 - 37:  37 + 26 = 63)",
+        "I just knew it"
+    };
+
     // the Blender star film
     const string StarFilm = "Juice/StarPop";
     const int FilmColumns = 6;
@@ -194,9 +203,10 @@ public class ResultsScreen : MonoBehaviour
         questionText.text = "Which trick helped you?";
 
         menu.Clear();
-        for (int i = 0; i < Tricks.Length; i++)
+        string[] tricks = GameManager.Instance.World.IsPlusMinus ? PlusMinusTricks : Tricks;
+        for (int i = 0; i < tricks.Length; i++)
         {
-            string answer = Tricks[i];
+            string answer = tricks[i];
             menu.Add(panel, answer, new Vector2(0f, -128f - i * 74f), new Vector2(820f, 64f), () =>
             {
                 GameManager game = GameManager.Instance;

@@ -37,11 +37,12 @@ public class MathTask
 /// </summary>
 public static class TaskGenerator
 {
-    public static List<MathTask> BuildWall(MathWorld world, int count)
+    /// <param name="level">The wall (0 - 4). Only the plus / minus worlds use it.</param>
+    public static List<MathTask> BuildWall(MathWorld world, int count, int level = -1)
     {
         // 1. Sort the world's tasks into groups with the same result.
         Dictionary<int, List<MathTask>> groups = new Dictionary<int, List<MathTask>>();
-        foreach (MathTask task in world.BuildPool())
+        foreach (MathTask task in world.BuildPool(level))
         {
             if (!groups.TryGetValue(task.result, out List<MathTask> list))
             {

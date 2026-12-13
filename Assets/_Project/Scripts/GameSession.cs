@@ -11,7 +11,12 @@ using UnityEngine;
 /// </summary>
 public static class GameSession
 {
-    public const int WorldCount = 5;
+    /// <summary>All worlds (MathWorld.All): 5 for multiplying and dividing, 3 for plus and minus.</summary>
+    public static int WorldCount
+    {
+        get { return MathWorld.All.Length; }
+    }
+
     public const int LevelsPerWorld = 5;
     public const int StarsToUnlock = 10;    // of 15 per world
 
@@ -151,6 +156,7 @@ public static class GameSession
     // In a class (PlayerProfile.InClass) the TEACHER decides: every wall is
     // opened or locked in the dashboard, stars do not unlock anything.
     // Without a class the old rule holds: 10 of 15 stars open the next world.
+    // The first world of a path (Sandstone Gate, Plus Palisade) is always open.
 
     /// <summary>True when the teacher opens and locks the walls.</summary>
     public static bool TeacherControlled
@@ -178,18 +184,25 @@ public static class GameSession
             return false;
         }
 
-        if (world <= 0)
+        if (world <= 0 || MathWorld.All[world].openFromStart)
             return true;
 
         return WorldStars(world - 1) >= StarsToUnlock;
     }
 
-    /// <summary>The next wall after this one that may be played (also in the next worlds).</summary>
+    /// <summary>
+    /// The next wall after this one that may be played (also in the next
+    /// worlds). It stays on the path of this world: after Term Tower the
+    /// game does not jump to Plus Palisade.
+    /// </summary>
     public static bool NextOpenWall(int world, int level, out int nextWorld, out int nextLevel)
     {
         for (int i = world * LevelsPerWorld + level + 1; i < WorldCount * LevelsPerWorld; i++)
         {
             int w = i / LevelsPerWorld, l = i % LevelsPerWorld;
+            if (w != world && MathWorld.All[w].openFromStart)
+                break;   // the start of another path
+
             if (IsWallOpen(w, l))
             {
                 nextWorld = w;

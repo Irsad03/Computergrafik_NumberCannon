@@ -359,11 +359,11 @@ const TEXT = {
     srcFile: "imported file", srcDemo: "demo data",
     rename: "Rename", remove: "Remove", renamePrompt: "Name shown for this student:",
     removeConfirm: "Remove {n} from the dashboard?",
-    progressWorlds: "Progress through the worlds", progressWorldsEx: "Best stars per wall. Dashed = tried, not cleared yet. 10 of 15 stars open the next world.",
+    progressWorlds: "Progress through the worlds", progressWorldsEx: "Best stars per wall. Dashed = tried, not cleared yet. 10 of 15 stars open the next world; Sandstone Gate and Plus Palisade are open from the start.",
     heat: "Multiplication facts", heatEx: "First-shot hits for every task the student met. Row × column, e.g. row 7, column 8 = “7 × 8”.",
     heatScaleLow: "missed", heatScaleHigh: "hit", heatNotSeen: "not met yet",
     swapHint: "Swapping the factors is not used yet: {pairs}",
-    tables: "Task types", tablesEx: "First-shot hits per times table, division and terms – weakest first.",
+    tables: "Task types", tablesEx: "First-shot hits per times table, division, terms, plus and minus – weakest first.",
     hardTasks: "Balls bounced off most", hardTasksEx: "The tasks this student got wrong most often.",
     bounced: "{n}× bounced", onlyRebound: "only hit by rebounds", aimedAvg: "aimed {s} s on average", firstOk: "{h}/{t} first {t:shot|shots}",
     cleared: "cleared", notCleared: "not cleared",
@@ -386,9 +386,11 @@ const TEXT = {
     emptyDemo: "Try the demo class", emptyImport: "Import student files",
     demoBanner: "Demo data – invented students to show what the dashboard can do.",
     imported: "{n} {n:student|students} imported", importFail: "Could not read {f}", saved: "Class file saved",
-    worldNames: ["2, 5 and 10 times tables", "3, 4 and 6 to 9 times tables", "Division in both directions", "Up to 12 × 12", "Short terms like 3 × 4 + 2"],
+    worldNames: ["2, 5 and 10 times tables", "3, 4 and 6 to 9 times tables", "Division in both directions", "Up to 12 × 12", "Short terms like 3 × 4 + 2",
+      "Addition up to 100", "Subtraction up to 100", "Plus and minus up to 100"],
     tableWord: "{n}× table", terms: "Terms", noneOfThem: "None of them",
-    tricks: { "Swapping the factors": "Swapping the factors", "Splitting the task": "Splitting the task", "Counting in steps": "Counting in steps", "I just knew it": "I just knew it" },
+    tricks: { "Swapping the factors": "Swapping the factors", "Splitting the task": "Splitting the task", "Counting in steps": "Counting in steps", "I just knew it": "I just knew it",
+      "Going via the ten": "Going via the ten", "Tens first, then ones": "Tens first, then ones", "Adding up": "Adding up" },
     weakStudents: "Weakest here: {list}",
     colPoints: "Points", kPoints: "Points", kPointsFoot: "best score of every wall, added up",
     teacherLogin: "Teacher login", logout: "Log out",
@@ -411,9 +413,13 @@ const TEXT = {
   }
 };
 
-const WORLD_NAMES = ["Sandstone Gate", "Brick Keep", "Division Docks", "Big Gun Bay", "Term Tower"];
-const WORLD_COLORS = ["#e9b872", "#c46a4c", "#a8794d", "#8f8a7d", "#ff5c14"];
-const WORLDS = 5, WALLS = 5;
+const WORLD_NAMES = ["Sandstone Gate", "Brick Keep", "Division Docks", "Big Gun Bay", "Term Tower",
+                     "Plus Palisade", "Minus Mine", "Mixed Citadel"];
+const WORLD_COLORS = ["#e9b872", "#c46a4c", "#a8794d", "#8f8a7d", "#ff5c14", "#4fae6a", "#4f86c6", "#8a6bd1"];
+const WORLDS = 8, WALLS = 5;          // a wall is world * 5 + wall, 0 .. 39
+const PLUS_MINUS = 5;                 // worlds 6 to 8 (index 5 - 7): an own path for + and -
+// task types of the plus / minus worlds, in the order of the walls
+const PM_TABLES = ["+ up to 20", "+ whole tens", "+ no carrying", "+ carrying", "- up to 20", "- whole tens", "- no borrowing", "- borrowing"];
 const ACC_LINE = 0.75;     // first-shot hit rate that counts as "secure"
 const AIM_LINE = 2.5;      // seconds of aiming that count as "takes time"
 const MIN_SHOTS = 10;      // first shots needed before a profile is shown
@@ -522,6 +528,7 @@ function tableLabel(table) {
 function tableSortKey(table) {
   let m = /^(\d+)\s*× table$/.exec(table); if (m) return +m[1];
   m = /^÷\s*(\d+)$/.exec(table); if (m) return 100 + +m[1];
+  const pm = PM_TABLES.indexOf(table); if (pm >= 0) return 300 + pm;
   return 200;
 }
 function trickLabel(trick) {
@@ -961,10 +968,26 @@ function demoClass() {
     () => tablesPool([3, 4, 6, 7, 8, 9], 2, 10),
     () => { const p = []; for (let a = 2; a <= 10; a++) for (let b = 2; b <= 10; b++) p.push({ task: `${a * b} ÷ ${a}`, table: `÷ ${a}`, d: (DIFF[a] || 0) - .06 }); return p.concat(tablesPool([3, 4, 6, 7, 8, 9], 2, 10)); },
     () => tablesPool([11, 12], 2, 12).concat(tablesPool([6, 7, 8, 9], 6, 9)),
-    () => { const p = []; for (let i = 0; i < 60; i++) { const a = 2 + Math.floor(rnd() * 8), b = 2 + Math.floor(rnd() * 8), c = 1 + Math.floor(rnd() * 9), plus = rnd() < .5; p.push({ task: `${a} × ${b} ${plus ? "+" : "-"} ${c}`, table: plus ? "Terms +" : "Terms -", d: -.12 }); } return p; }
+    () => { const p = []; for (let i = 0; i < 60; i++) { const a = 2 + Math.floor(rnd() * 8), b = 2 + Math.floor(rnd() * 8), c = 1 + Math.floor(rnd() * 9), plus = rnd() < .5; p.push({ task: `${a} × ${b} ${plus ? "+" : "-"} ${c}`, table: plus ? "Terms +" : "Terms -", d: -.12 }); } return p; },
+    () => plusMinusPool(true, false),
+    () => plusMinusPool(false, true),
+    () => plusMinusPool(true, true)
   ];
+  // like MathWorld.AddPlusMinus in the game: a + b = s and s - b = a, up to 100
+  function plusMinusPool(plus, minus) {
+    const p = [], D = [.12, .06, 0, -.12];
+    for (let i = 0; i < 80; i++) {
+      const a = 1 + Math.floor(rnd() * 98), b = 1 + Math.floor(rnd() * (100 - a)), s = a + b;   // s <= 100
+      const k = s <= 20 ? 0 : (a % 10 === 0 || b % 10 === 0) ? 1 : (a % 10 + b % 10 >= 10 ? 3 : 2);
+      if (k === 0 && (a < 2 || b < 2)) continue;
+      const usePlus = plus && (!minus || rnd() < .5);
+      p.push(usePlus ? { task: `${a} + ${b}`, table: PM_TABLES[k], d: D[k] } : { task: `${s} - ${b}`, table: PM_TABLES[4 + k], d: D[k] - .04 });
+    }
+    return p;
+  }
   function tablesPool(ts, from, to) { const p = []; for (const t of ts) for (let n = from; n <= to; n++) { p.push({ task: `${t} × ${n}`, table: `${t}× table`, d: DIFF[t] || 0 }); p.push({ task: `${n} × ${t}`, table: `${t}× table`, d: (DIFF[t] || 0) - (n > t ? .02 : 0) }); } return p; }
   const TR = ["Swapping the factors  (7 × 8 = 8 × 7)", "Splitting the task  (7 × 8 = 7 × 7 + 7)", "Counting in steps  (8, 16, 24 ...)", "I just knew it"];
+  const TR_PM = ["Going via the ten  (38 + 7 = 38 + 2 + 5)", "Tens first, then ones  (34 + 25 = 54 + 5)", "Adding up  (63 - 37:  37 + 26 = 63)", "I just knew it"];
   const kids = [
     { n: "Lena", acc: .9, aim: 1.5, walls: 13, tr: [3, 0, 0] },
     { n: "Jonas", acc: .86, aim: 3.6, walls: 9, tr: [1, 1, 2] },
@@ -975,7 +998,9 @@ function demoClass() {
     { n: "Emma", acc: .95, aim: 1.1, walls: 17, tr: [3, 3, 0] },
     { n: "Paul", acc: .64, aim: 1.4, walls: 6, tr: [3, 2, 0] },
     { n: "Hannah", acc: .78, aim: 3.1, walls: 9, tr: [0, 1, 1] },
-    { n: "Felix", acc: .58, aim: 3.4, walls: 5, tr: [2, 2, 2] }
+    { n: "Felix", acc: .58, aim: 3.4, walls: 5, tr: [2, 2, 2] },
+    { n: "Lina", acc: .84, aim: 1.8, walls: 8, tr: [1, 3, 2], from: PLUS_MINUS },
+    { n: "Ben", acc: .62, aim: 2.6, walls: 6, tr: [2, 1, 3], from: PLUS_MINUS }
   ];
   const now = new Date();
   const stamp = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")} ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
@@ -983,9 +1008,11 @@ function demoClass() {
     const tasks = {}, runs = [], refl = [];
     const weakT = pick([7, 8, 6, 9, 3]);
     const swapWeak = rnd() < .4;
-    let w = 0, l = 0, count = 0;
+    const w0 = k.from || 0;
+    let w = w0, l = 0, count = 0;
     const start = new Date(now.getTime() - 16 * 864e5);
-    while (count < k.walls && w < WORLDS) {
+    const wEnd = w0 >= PLUS_MINUS ? WORLDS : PLUS_MINUS;   // every path ends at its last world
+    while (count < k.walls && w < wEnd) {
       const pool = pools[w]();
       const shots = 10 + Math.floor(rnd() * 8);
       const learn = Math.min(.12, count * .012);
@@ -993,7 +1020,7 @@ function demoClass() {
       for (let i = 0; i < shots; i++) {
         const tk = pick(pool);
         const tnum = parseInt(tk.table, 10);
-        let p = k.acc + tk.d + learn + (tnum === weakT ? -.18 : 0) - (w * .03);
+        let p = k.acc + tk.d + learn + (tnum === weakT ? -.18 : 0) - ((w - w0) * .03);
         if (swapWeak && /^(\d+) × (\d+)$/.test(tk.task)) { const m = /^(\d+) × (\d+)$/.exec(tk.task); if (+m[1] > +m[2]) p -= .25; }
         p = Math.max(.05, Math.min(.99, p));
         const ok = rnd() < p;
@@ -1010,7 +1037,7 @@ function demoClass() {
       runs.push({ date: stamp(dt), world: w, level: l, score: Math.round(fh * 10 * (1 + rate * 2) + shots * 2), stars, shots, firstShotHits: fh, wrongHits: wrong, averageAimTime: aimSum / shots, cleared });
       if (cleared) {
         const hardOnes = Object.values(tasks).filter(x => x.world === w && x.bounces > 0);
-        refl.push({ date: stamp(new Date(dt.getTime() + 6e4)), world: w, level: l, hardTask: hardOnes.length ? pick(hardOnes).task : "None of them", trick: TR[pick(k.tr)] });
+        refl.push({ date: stamp(new Date(dt.getTime() + 6e4)), world: w, level: l, hardTask: hardOnes.length ? pick(hardOnes).task : "None of them", trick: (w >= PLUS_MINUS ? TR_PM : TR)[pick(k.tr)] });
         l++; if (l >= WALLS) { l = 0; w++; }
       }
       count++;
