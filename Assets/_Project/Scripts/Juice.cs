@@ -1,24 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// The "game feel" toolbox: screen shake, freeze frames and screen flashes.
-/// One place, so every big moment of the game can use the same three tools:
-///
-///     Juice.Shake(0.4f, 0.35f);                  // camera shakes (units, seconds)
-///     Juice.Freeze(0.08f);                       // the game stops for a moment (hit stop)
-///     Juice.Flash(new Color(1f, 0.6f, 0.1f, 0.4f), 0.25f);   // the screen lights up
-///
-/// The player chooses how much of it they want (Settings > Effects, also in
-/// the pause menu). That one setting is "Level":
-///
-///     0 Off ...... no shake, no flash, no freeze, no smoke, no cinema effects
-///     1 Light .... gentle shakes and short freezes, NO flashes, no slow motion
-///     2 Normal ... as designed
-///     3 Max ...... everything stronger
-///
-/// "Intensity" is the matching strength factor that the other scripts use.
-/// </summary>
+// Game feel: shake, freeze, flash; level 0 Off, 1 Light, 2 Normal, 3 Max
 public static class Juice
 {
     public const int Off = 0, Light = 1, Normal = 2, Max = 3;
@@ -29,12 +12,12 @@ public static class Juice
     const string PrefKey = "nc_effects";
     static int level = -1;
 
-    /// <summary>The effects level chosen in the settings (0 .. 3). Saved.</summary>
+    // Effects level 0-3 (saved)
     public static int Level
     {
         get
         {
-            // per child (GameSession.Key); the value of the computer as long as the child has none
+            // Per child, computer value as fallback
             if (level < 0)
                 level = Mathf.Clamp(PlayerPrefs.GetInt(GameSession.Key(PrefKey), PlayerPrefs.GetInt(PrefKey, Normal)), Off, Max);
             return level;
@@ -46,49 +29,49 @@ public static class Juice
         }
     }
 
-    /// <summary>Another child logged in: read the level again (GameSession.OnPlayerChanged).</summary>
+    // Other child: reload level
     public static void Reload()
     {
         level = -1;
     }
 
-    /// <summary>Strength of all effects: 0 = off, 1 = as designed, 1.5 = max.</summary>
+    // 0 off, 1 normal, 1.5 max
     public static float Intensity
     {
         get { return LevelStrength[Level]; }
     }
 
-    /// <summary>Intensity, but never more than "cap" (for effects that must not grow without end).</summary>
+    // Intensity, capped
     public static float Capped(float cap)
     {
         return Mathf.Min(Intensity, cap);
     }
 
-    /// <summary>Screen flashes are only used from "Normal" up (kinder to sensitive eyes).</summary>
+    // Flashes from Normal up
     public static bool FlashesOn
     {
         get { return Level >= Normal; }
     }
 
-    /// <summary>Cinema effects and slow motion are only used from "Normal" up.</summary>
+    // Cinema + slow motion from Normal up
     public static bool CinemaOn
     {
         get { return Level >= Normal; }
     }
 
-    /// <summary>Smoke, dust, flames and other extra particles. Off only at level "Off".</summary>
+    // Extra particles, off only at Off
     public static bool ParticlesOn
     {
         get { return Level > Off; }
     }
 
-    /// <summary>The name of the current level, for the menus.</summary>
+    // Level name for menus
     public static string LevelName
     {
         get { return LevelNames[Level]; }
     }
 
-    /// <summary>Next / previous level, wrapping around (for LEFT / RIGHT in the menus).</summary>
+    // Next / previous level, wraps
     public static void Step(int step)
     {
         Level = (Level + step + LevelNames.Length) % LevelNames.Length;
@@ -116,17 +99,17 @@ public static class Juice
             shake.Shake(strength * Intensity, duration);
     }
 
-    /// <summary>Hit stop: time almost stands still for "seconds" (real time). Ignored while paused.</summary>
+    // Hit stop (real time), ignored while paused
     public static void Freeze(float seconds)
     {
         if (Intensity <= 0f || seconds <= 0f || Time.timeScale <= 0f)
             return;
 
-        // Light: half as long, Max: a quarter longer.
+        // Light: half, Max: +25 %
         Runner.Freeze(seconds * Capped(1.25f));
     }
 
-    /// <summary>The whole screen lights up in "color" (its alpha = how strong) and fades out.</summary>
+    // Screen flash (alpha = strength)
     public static void Flash(Color color, float seconds)
     {
         if (!FlashesOn)
@@ -137,7 +120,7 @@ public static class Juice
     }
 }
 
-/// <summary>Runs the freeze frames and the flash for Juice. Created automatically, one per scene.</summary>
+// Runs freeze + flash, one per scene
 public class JuiceRunner : MonoBehaviour
 {
     const float FrozenScale = 0.03f;
@@ -198,7 +181,7 @@ public class JuiceRunner : MonoBehaviour
     {
         freezing = false;
 
-        // Only give time back if nobody else changed it meanwhile (the pause menu sets 0).
+        // Restore only if unchanged (pause sets 0)
         if (Mathf.Approximately(Time.timeScale, FrozenScale))
             Time.timeScale = 1f;
     }

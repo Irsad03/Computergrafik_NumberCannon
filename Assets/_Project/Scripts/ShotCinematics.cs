@@ -4,26 +4,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
-/// <summary>
-/// Makes a shot feel like a movie moment. Two dials drive everything:
-///
-///   Tension (0 -> 1, smooth) ... the wind-up before the shot:
-///       black cinema bars slide in, the camera zooms in a little,
-///       the picture gets darker, more contrast, stronger vignette
-///   Punch (jumps to 1, decays) . the blast and the impact:
-///       chromatic aberration, lens warp, an exposure flash and the
-///       camera zooms out for a moment
-///
-/// The post effects live in two extra Volumes (built in code) whose WEIGHT is
-/// the dial. Unity blends them over the normal post FX of the scene, so the
-/// rest values (bloom, vignette, tonemapping) stay untouched.
-///
-/// SlowMotion: time stops for a moment, then runs slowly and speeds up
-/// again - the "bullet time" after the impact.
-///
-/// Everything respects the effects level (Juice): punches get weaker at
-/// "Light", cinema bars and slow motion only run from "Normal" up.
-/// </summary>
+// Shot cinematics: tension, punch, slow motion (respects Juice level)
 public class ShotCinematics : MonoBehaviour
 {
     [Header("Tension (wind-up)")]
@@ -88,33 +69,28 @@ public class ShotCinematics : MonoBehaviour
 
     void Start()
     {
-        // The title camera has no CameraFit; where one exists it owns the field of view.
+        // Title camera has no CameraFit
         cam = Camera.main;
         controlsFieldOfView = cam != null && cam.GetComponent<CameraFit>() == null;
         if (controlsFieldOfView)
             restFieldOfView = cam.fieldOfView;
     }
 
-    // =====================================================================
-    //  THE DIALS
-    // =====================================================================
+    // --- Dials ---
 
-    /// <summary>Wind-up on (cinema bars, zoom in, darker) or off.</summary>
+    // Wind-up on/off
     public void Tension(bool on)
     {
         tensionTarget = on ? 1f : 0f;
     }
 
-    /// <summary>A hit: 1 = a cannon blast. Strong punches are never cut off by weak ones.</summary>
+    // Hit punch, 1 = cannon blast; strong never cut by weak
     public void Punch(float strength)
     {
         punch = Mathf.Max(punch, strength * Juice.Capped(1.25f));
     }
 
-    /// <summary>
-    /// Bullet time: time stands (almost) still for "hold" seconds, then runs
-    /// at "scale" and speeds up to normal within "recover" seconds (real time).
-    /// </summary>
+    // Bullet time: hold, then scale, recover to 1 (real time)
     public void SlowMotion(float hold, float scale, float recover)
     {
         if (!Juice.CinemaOn)
@@ -133,7 +109,7 @@ public class ShotCinematics : MonoBehaviour
         for (float t = 0f; t < recover; t += Time.unscaledDeltaTime)
         {
             float k = t / recover;
-            Time.timeScale = Mathf.Lerp(scale, 1f, k * k);   // slow at first, then catching up
+            Time.timeScale = Mathf.Lerp(scale, 1f, k * k);   // slow, then catching up
             yield return null;
         }
 
@@ -143,7 +119,7 @@ public class ShotCinematics : MonoBehaviour
 
     void OnDisable()
     {
-        // Never leave the game in slow motion.
+        // Never stay in slow motion
         if (slowMotion != null)
         {
             Time.timeScale = 1f;
@@ -151,19 +127,17 @@ public class ShotCinematics : MonoBehaviour
         }
     }
 
-    // =====================================================================
-    //  EVERY FRAME (real time: keeps running during freeze and slow motion)
-    // =====================================================================
+    // --- Every frame (real time) ---
 
     void LateUpdate()
     {
         float dt = Time.unscaledDeltaTime;
 
-        float tensionGoal = Juice.CinemaOn ? tensionTarget * Juice.Capped(1f) : 0f;   // never above 1 (smoothstep)
+        float tensionGoal = Juice.CinemaOn ? tensionTarget * Juice.Capped(1f) : 0f;   // max 1 (smoothstep)
         tension = Mathf.MoveTowards(tension, tensionGoal, dt / Mathf.Max(0.01f, tensionTime));
         punch = punch < 0.001f ? 0f : punch * Mathf.Exp(-punchDecay * dt);
 
-        float t = tension * tension * (3f - 2f * tension);   // smoothstep: soft start and end
+        float t = tension * tension * (3f - 2f * tension);   // smoothstep
         float p = Mathf.Min(1f, punch);
 
         SetWeight(tensionVolume, t);
@@ -182,9 +156,7 @@ public class ShotCinematics : MonoBehaviour
         volume.enabled = weight > 0f;
     }
 
-    // =====================================================================
-    //  BUILDING BLOCKS
-    // =====================================================================
+    // --- Building blocks ---
 
     Volume CreateVolume(string name, int priority, System.Action<VolumeProfile> fill)
     {
@@ -193,7 +165,7 @@ public class ShotCinematics : MonoBehaviour
 
         Volume volume = go.AddComponent<Volume>();
         volume.isGlobal = true;
-        volume.priority = priority;   // above the normal post FX of the scene (priority 0)
+        volume.priority = priority;   // above scene post FX (0)
 
         VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
         fill(profile);

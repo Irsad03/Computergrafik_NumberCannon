@@ -1,21 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// The settings. Kept short on purpose:
-///
-///   Volume ............... Left / Right changes it in steps of 10 %
-///   Sound ................ On / Off (mute mode, also the M key)
-///   Music ................ On / Off (background music only)
-///   Effects .............. Off / Light / Normal / Max: how much the screen
-///                          shakes, flashes and smokes (the children choose)
-///   Aim help ............. Adaptive (fades as the child gets better),
-///                          Always on (the teacher locks it on), or Off
-///   (Which worlds and walls are open is decided by the teacher in the
-///    dashboard, not here - see GameSession.IsWallOpen. The teacher sees the
-///    results there too, so the game has no teacher report in the menu.)
-///   Player ............... who is playing (name + class code), LoginPanel
-///   Reset progress ....... stars, best scores and the log (asks twice)
-/// </summary>
+// Settings: volume, sound, music, effects, aim help, player, reset (walls set by teacher)
 public class SettingsPanel : MonoBehaviour
 {
     static readonly string[] AimModes = { "Adaptive", "Always on", "Off" };
@@ -110,7 +95,7 @@ public class SettingsPanel : MonoBehaviour
         Juice.Step(step);
         Refresh();
 
-        // A small taste of the new level, so the child feels the difference.
+        // Preview shake for the new level
         Juice.Shake(0.25f, 0.25f);
     }
 
@@ -151,7 +136,7 @@ public class SettingsPanel : MonoBehaviour
 
         menu.Update();
 
-        // Keeps the labels right, also when M is pressed while the settings are open.
+        // Keep labels in sync (also M key)
         if (menu != null)
             Refresh();
     }

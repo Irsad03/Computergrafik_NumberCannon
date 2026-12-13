@@ -1,27 +1,15 @@
 using UnityEngine;
 
-/// <summary>The four power-ups of Number Cannon.</summary>
+// Power-up types
 public enum PowerUpType
 {
-    ScatterShot,   // three balls with the same number, fired as a fan
-    SlowRebound,   // the ball flies slower, so it is easier to catch
-    AimLine,       // the full dotted trajectory is shown
-    HotShot        // a glowing ball that flies through the bricks it solves
+    ScatterShot,   // 3 balls, same number, fan
+    SlowRebound,   // slower ball
+    AimLine,       // full trajectory
+    HotShot        // flies through solved bricks
 }
 
-/// <summary>
-/// A glowing crate that drops out of a brick after three correct first
-/// shots in a row. The cannon has to catch it - every reward is tied to the
-/// math, never to speed.
-///
-/// The crate is a Blender model (Crate.fbx, BlenderSource/scripts/build_juice.py)
-/// with three clips: "Spawn" (pops out of the brick), "Hover" (bobs and rattles
-/// its lid while it falls, loops) and "Open" (caught: the lid flies off, light
-/// rays and sparks burst out, the crate vanishes).
-///
-/// It has no collider: it simply checks every frame whether it has reached
-/// the cannon.
-/// </summary>
+// Power-up crate after 3 correct first shots, caught by the cannon
 public class PowerUp : MonoBehaviour
 {
     public PowerUpType type;
@@ -99,7 +87,7 @@ public class PowerUp : MonoBehaviour
             label.Color = Color.white;
         }
 
-        // Colour the glowing emblem of the crate.
+        // Emblem colour
         if (glowRenderer != null)
         {
             MaterialPropertyBlock block = new MaterialPropertyBlock();
@@ -109,7 +97,7 @@ public class PowerUp : MonoBehaviour
             glowRenderer.SetPropertyBlock(block, glowSlot);
         }
 
-        PlayClip("Spawn");      // "Hover" follows in Update
+        PlayClip("Spawn");      // then "Hover"
         Juice.Shake(0.15f, 0.2f);
     }
 
@@ -131,13 +119,13 @@ public class PowerUp : MonoBehaviour
             return;
         }
 
-        // After the spawn pop: the hover loop.
+        // After spawn: hover loop
         if (modelAnimation != null && !modelAnimation.isPlaying)
             PlayClip("Hover");
 
         transform.position += Vector3.down * fallSpeed * Time.deltaTime;
 
-        // A gentle rocking motion, so it reads as "something to catch".
+        // Gentle rocking
         spin += Time.deltaTime;
         transform.localEulerAngles = startRotation + new Vector3(0f, 0f, Mathf.Sin(spin * 3f) * 16f);
 
@@ -145,7 +133,7 @@ public class PowerUp : MonoBehaviour
         if (game == null || game.cannon == null)
             return;
 
-        // Reached the cannon?
+        // Reached cannon?
         Vector3 cannon = game.cannon.transform.position;
         Vector3 p = transform.position;
 
@@ -160,7 +148,7 @@ public class PowerUp : MonoBehaviour
             Destroy(gameObject);
     }
 
-    /// <summary>Caught: the Blender clip "Open" plays, then the crate is removed.</summary>
+    // Caught: play "Open", then remove
     void Open(Vector3 cannon)
     {
         if (!PlayClip("Open"))
@@ -191,12 +179,12 @@ public class PowerUp : MonoBehaviour
     {
         openAge += Time.deltaTime;
 
-        // Stay on the cannon while it moves.
+        // Follow the cannon
         GameManager game = GameManager.Instance;
         if (game != null && game.cannon != null)
             transform.position = game.cannon.transform.position + offsetToCannon;
 
-        // The label rises out of the crate, grows a little and shrinks away.
+        // Label rises, grows, shrinks
         if (label != null)
         {
             float t = Mathf.Clamp01(openAge / Mathf.Max(0.01f, openLength));

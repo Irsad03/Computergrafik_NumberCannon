@@ -1,15 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Text that lives in the 3D world: the task on a brick plaque, the number on
-/// the cannonball, the big fact that pops up after a hit.
-///
-/// It sits next to a TextMesh and does three small jobs:
-///   - gives it the game font and a material that respects depth, so a label
-///     on the back of a plaque is really hidden until the plaque flips,
-///   - optionally lets the text glow (values above 1 bloom),
-///   - shrinks long texts ("12 × 12 = 144") so they still fit their plaque.
-/// </summary>
+// 3D text: game font, depth-aware material, optional glow, shrink to fit
 [RequireComponent(typeof(TextMesh))]
 public class Label3D : MonoBehaviour
 {
@@ -28,7 +19,7 @@ public class Label3D : MonoBehaviour
         Apply();
     }
 
-    /// <summary>Applies font and material. Safe to call more than once.</summary>
+    // Apply font + material (repeatable)
     public void Apply()
     {
         textMesh = GetComponent<TextMesh>();
@@ -74,7 +65,7 @@ public class Label3D : MonoBehaviour
         GetComponent<MeshRenderer>().sharedMaterial = UIKit.WorldTextMaterial(glow);
     }
 
-    /// <summary>Scales the label down when the text is wider than maxWidth.</summary>
+    // Shrink if wider than maxWidth
     void Fit()
     {
         if (maxWidth <= 0f || textMesh == null || textMesh.font == null)

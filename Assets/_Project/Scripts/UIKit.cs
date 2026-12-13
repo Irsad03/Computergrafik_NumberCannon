@@ -2,19 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// A small toolbox that builds the user interface from code: canvases, text,
-/// rounded boxes, stars and dots. All screens (HUD, results, menus) use it,
-/// so they share the same look: cream plaques with dark ink, like the task
-/// plaques on the bricks.
-///
-/// The font is "Arial Rounded MT Bold", the same one that is used on the
-/// brick plaques in Blender. If a computer does not have it, Unity's built-in
-/// font is used instead - the game still works, it only looks a bit plainer.
-/// </summary>
+// UI from code: canvas, text, boxes, stars (Arial Rounded MT Bold)
 public static class UIKit
 {
-    // ---------------------------------------------------------------- colours
+    // --- Colours ---
     public static readonly Color Cream = new Color(0.96f, 0.89f, 0.72f);
     public static readonly Color Ink = new Color(0.07f, 0.07f, 0.12f);
     public static readonly Color Orange = new Color(1f, 0.58f, 0.14f);
@@ -25,7 +16,7 @@ public static class UIKit
     public static readonly Color Green = new Color(0.42f, 0.86f, 0.56f);
     public static readonly Color Dim = new Color(0.62f, 0.58f, 0.74f);
 
-    // ---------------------------------------------------------------- font
+    // --- Font ---
     static Font font;
     static bool roundedFont;
 
@@ -39,7 +30,7 @@ public static class UIKit
         }
     }
 
-    /// <summary>The rounded font is already bold; the fallback needs FontStyle.Bold.</summary>
+    // Fallback font needs Bold
     public static FontStyle Style
     {
         get
@@ -69,13 +60,10 @@ public static class UIKit
         roundedFont = false;
     }
 
-    // ---------------------------------------------------------------- 3D text material
+    // --- 3D text material ---
     static readonly Dictionary<int, Material> worldTextMaterials = new Dictionary<int, Material>();
 
-    /// <summary>
-    /// Material for text that lives in the 3D world (brick plaques, the number
-    /// on the ball). "glow" above 1 makes it bright enough to bloom.
-    /// </summary>
+    // 3D text material, glow > 1 blooms
     public static Material WorldTextMaterial(float glow)
     {
         int key = Mathf.RoundToInt(glow * 100f);
@@ -93,7 +81,7 @@ public static class UIKit
         return mat;
     }
 
-    /// <summary>Creates a piece of 3D text. "height" is roughly the height of a capital letter in units.</summary>
+    // 3D text, height ~ capital letter
     public static Label3D WorldText(Transform parent, string name, string text, float height, Color color, float glow = 1f)
     {
         GameObject go = new GameObject(name);
@@ -113,7 +101,7 @@ public static class UIKit
         return label;
     }
 
-    // ---------------------------------------------------------------- canvas
+    // --- Canvas ---
     public static Canvas CreateCanvas(string name, int sortingOrder, Transform parent = null)
     {
         GameObject go = new GameObject(name);
@@ -124,7 +112,7 @@ public static class UIKit
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = sortingOrder;
 
-        // The UI is designed for 1920 x 1080 and scales with the window.
+        // Designed for 1920 x 1080, scales
         CanvasScaler scaler = go.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -147,7 +135,7 @@ public static class UIKit
         return rect;
     }
 
-    /// <summary>A rounded, coloured box.</summary>
+    // Rounded box
     public static Image Box(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size, Color color)
     {
         RectTransform rect = Rect(parent, name, anchor, pivot, position, size);
@@ -159,7 +147,7 @@ public static class UIKit
         return image;
     }
 
-    /// <summary>A dark veil over the whole screen (behind panels).</summary>
+    // Fullscreen veil behind panels
     public static Image Veil(Transform parent, Color color)
     {
         GameObject go = new GameObject("Veil");
@@ -226,7 +214,7 @@ public static class UIKit
         return new Vector2(x, y);
     }
 
-    /// <summary>True when the mouse / finger is over this UI rectangle.</summary>
+    // Pointer over rect
     public static bool PointerOver(RectTransform rect)
     {
         if (rect == null || !rect.gameObject.activeInHierarchy)
@@ -238,7 +226,7 @@ public static class UIKit
         return RectTransformUtility.RectangleContainsScreenPoint(rect, point, null);
     }
 
-    // ---------------------------------------------------------------- sprites (drawn by code)
+    // --- Code-drawn sprites ---
     static Sprite roundedSprite;
     static Sprite circleSprite;
     static Sprite starSprite;
@@ -257,7 +245,7 @@ public static class UIKit
                 {
                     for (int x = 0; x < size; x++)
                     {
-                        // distance to the rounded rectangle, for a soft edge
+                        // Rounded-rect distance, soft edge
                         float dx = Mathf.Max(radius - x - 0.5f, x + 0.5f - (size - radius), 0f);
                         float dy = Mathf.Max(radius - y - 0.5f, y + 0.5f - (size - radius), 0f);
                         float d = Mathf.Sqrt(dx * dx + dy * dy);
@@ -310,7 +298,7 @@ public static class UIKit
                 const int size = 128;
                 Texture2D tex = NewTexture(size);
 
-                // the ten corners of a five-pointed star
+                // Ten star corners
                 Vector2[] pts = new Vector2[10];
                 for (int i = 0; i < 10; i++)
                 {
@@ -323,7 +311,7 @@ public static class UIKit
                 {
                     for (int x = 0; x < size; x++)
                     {
-                        // 3 x 3 samples per pixel give a smooth edge
+                        // 3 x 3 supersampling
                         int inside = 0;
                         for (int sy = 0; sy < 3; sy++)
                             for (int sx = 0; sx < 3; sx++)

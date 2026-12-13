@@ -1,9 +1,4 @@
-// Text for the 3D world (brick plaques, the number on the cannonball).
-//
-// Unity's default text shader always draws on top of everything and shows
-// both sides. This one respects depth and hides the back side, so the
-// answer on the back of a plaque only becomes visible when the plaque flips.
-// _Glow above 1 makes the text bright enough for the bloom effect.
+// 3D text: depth-tested, back side hidden, _Glow > 1 blooms
 Shader "NumberCannon/Text3D"
 {
     Properties

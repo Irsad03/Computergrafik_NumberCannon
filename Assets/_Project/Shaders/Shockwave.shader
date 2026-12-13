@@ -1,6 +1,4 @@
-// The shockwave of a bursting brick: a sphere that only glows at its rim,
-// so it reads as an expanding ring (the Blender material does the same with
-// a Layer Weight node). Additive, so it brightens what is behind it.
+// Brick shockwave: rim-glow sphere, additive
 Shader "NumberCannon/Shockwave"
 {
     Properties
@@ -48,7 +46,7 @@ Shader "NumberCannon/Shockwave"
                 o.vertex = UnityObjectToClipPos(v.vertex);
                 o.normal = UnityObjectToWorldNormal(v.normal);
 
-                // direction towards the camera (works for orthographic cameras too)
+                // View direction (ortho too)
                 float3 world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.view = unity_OrthoParams.w > 0.5
                     ? UNITY_MATRIX_V[2].xyz

@@ -1,21 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// One task that is written on a brick, for example "7 × 8".
-///
-/// result ... the number a cannonball must carry to break the brick (56)
-/// fact ..... the full sentence that is shown after a hit ("7 × 8 = 56")
-/// table .... a label for the teacher report ("7× table", "÷ 7", "Terms")
-/// weight ... how often this kind of task should appear in its world
-/// </summary>
+// Task on a brick, e.g. "7 × 8"
 public class MathTask
 {
     public string text;
-    public int result;
-    public string fact;
-    public string table;
-    public float weight = 1f;
+    public int result;         // number that breaks the brick
+    public string fact;        // "7 × 8 = 56", shown after a hit
+    public string table;       // label for teacher report
+    public float weight = 1f;  // frequency in its world
 
     public MathTask(string text, int result, string table, float weight = 1f)
     {
@@ -27,20 +20,13 @@ public class MathTask
     }
 }
 
-/// <summary>
-/// Builds the tasks for one wall.
-///
-/// The important rule from the concept: a number must never fit only one
-/// brick. So tasks are always picked in GROUPS that share the same result
-/// (7 × 8 and 8 × 7, or 56 ÷ 7 and 72 ÷ 9), at least two per group.
-/// Tasks a child got wrong before are picked more often.
-/// </summary>
+// Builds a wall's tasks: each result on 2+ bricks, missed tasks more often
 public static class TaskGenerator
 {
-    /// <param name="level">The wall (0 - 4). Only the plus / minus worlds use it.</param>
+    // level: wall 0-4, only used by plus/minus worlds
     public static List<MathTask> BuildWall(MathWorld world, int count, int level = -1)
     {
-        // 1. Sort the world's tasks into groups with the same result.
+        // 1. Group tasks by result
         Dictionary<int, List<MathTask>> groups = new Dictionary<int, List<MathTask>>();
         foreach (MathTask task in world.BuildPool(level))
         {
@@ -50,12 +36,12 @@ public static class TaskGenerator
                 groups.Add(task.result, list);
             }
 
-            // Never the same text twice in one group.
+            // No duplicate text per group
             if (!list.Exists(t => t.text == task.text))
                 list.Add(task);
         }
 
-        // 2. Only groups with at least two different tasks are fair.
+        // 2. Only groups with 2+ tasks
         List<List<MathTask>> usable = new List<List<MathTask>>();
         foreach (List<MathTask> list in groups.Values)
             if (list.Count >= 2)
@@ -68,7 +54,7 @@ public static class TaskGenerator
         {
             int missing = count - wall.Count;
 
-            // An odd number of bricks is solved with one group of three.
+            // Odd brick count: one group of three
             int take = (missing == 3 || missing == 1) ? 3 : 2;
 
             List<MathTask> group = PickGroup(usable, take);
@@ -84,7 +70,7 @@ public static class TaskGenerator
             usable.Remove(group);
 
             Shuffle(group);
-            // Tasks that were missed before come first.
+            // Missed tasks first
             group.Sort((a, b) => TeacherLog.MissCount(b.text).CompareTo(TeacherLog.MissCount(a.text)));
 
             for (int i = 0; i < take && i < group.Count && wall.Count < count; i++)
@@ -95,7 +81,7 @@ public static class TaskGenerator
         return wall;
     }
 
-    /// <summary>Weighted random choice between the groups.</summary>
+    // Weighted random group
     static List<MathTask> PickGroup(List<List<MathTask>> groups, int minSize)
     {
         float total = 0f;
@@ -131,7 +117,7 @@ public static class TaskGenerator
             misses += TeacherLog.MissCount(t.text);
         }
 
-        // "Tasks a child misses come back more often."
+        // Missed tasks come back more often
         return weight * (1f + Mathf.Min(misses, 4));
     }
 

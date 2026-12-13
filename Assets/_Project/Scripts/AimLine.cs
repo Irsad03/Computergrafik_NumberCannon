@@ -1,23 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// The aim help: a row of glowing dots that shows where the cannonball will
-/// fly, including bounces off the side walls.
-///
-/// It adapts to the child (GameSession.EffectiveAimHelp):
-///
-///     0  full trajectory   - for beginners
-///     1  short aim line    - only the first stretch
-///     2  none              - for children who do not need it any more
-///
-/// It also finds the brick the barrel currently points at. That brick gets
-/// an outline (no answer is shown!) and is written into the teacher log as
-/// the "first aim target".
-///
-/// How it works: Physics.SphereCast pushes an invisible ball along the path
-/// and reports what it would hit first. On a wall the direction is mirrored
-/// (Vector3.Reflect) and the cast continues.
-/// </summary>
+// Aim help dots with wall bounces (SphereCast); level 0 full, 1 short, 2 off
 public class AimLine : MonoBehaviour
 {
     [Tooltip("Material of the dots (bright, so it glows).")]
@@ -33,13 +16,13 @@ public class AimLine : MonoBehaviour
     [Tooltip("Length of the short aim line (aim help step 1), in units.")]
     public float shortLength = 2.3f;
 
-    /// <summary>The brick that would be hit first, or null.</summary>
+    // First brick hit, or null
     public Brick Target { get; private set; }
 
     Transform[] dots;
     Brick outlined;
 
-    // The cannon (layer 1) and the balls (layer 2) must not block the cast.
+    // Cast ignores cannon (layer 1) + balls (layer 2)
     const int Mask = ~((1 << 1) | (1 << 2));
 
     void Awake()
@@ -64,7 +47,7 @@ public class AimLine : MonoBehaviour
         }
     }
 
-    /// <summary>Calculates the path and draws as much of it as "helpLevel" allows.</summary>
+    // Compute path, draw per help level
     public void Show(Vector3 origin, Vector3 direction, int helpLevel)
     {
         origin.z = 0f;
@@ -74,7 +57,7 @@ public class AimLine : MonoBehaviour
         Target = null;
         int used = 0;
         float travelled = 0f;
-        float nextDot = spacing * 1.4f;                 // first dot a little in front of the muzzle
+        float nextDot = spacing * 1.4f;                 // first dot just past muzzle
         float drawLimit = helpLevel == 0 ? 1000f : (helpLevel == 1 ? shortLength : 0f);
 
         Vector3 position = origin;
@@ -88,7 +71,7 @@ public class AimLine : MonoBehaviour
             if (hitSomething)
                 length = hit.distance;
 
-            // place the dots of this stretch
+            // Dots of this segment
             while (nextDot <= travelled + length && used < maxDots && nextDot <= drawLimit)
             {
                 Transform dot = dots[used++];
@@ -109,7 +92,7 @@ public class AimLine : MonoBehaviour
                 break;
             }
 
-            // a wall: mirror the direction and go on
+            // Wall: reflect and continue
             position = position + direction * length;
             direction = Vector3.Reflect(direction, hit.normal);
             direction.z = 0f;
@@ -121,7 +104,7 @@ public class AimLine : MonoBehaviour
             if (dots[i].gameObject.activeSelf)
                 dots[i].gameObject.SetActive(false);
 
-        // Outline on the aimed brick - only while some aim help is on.
+        // Aim outline only with aim help
         Brick wanted = helpLevel < 2 ? Target : null;
         if (outlined != wanted)
         {
@@ -131,10 +114,7 @@ public class AimLine : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// The brick a ball fired from "origin" along "direction" would touch
-    /// first (bouncing off the side walls on the way), or null. Draws nothing.
-    /// </summary>
+    // First brick along the path (with wall bounces), draws nothing
     public Brick FirstBrick(Vector3 origin, Vector3 direction)
     {
         origin.z = 0f;

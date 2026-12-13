@@ -1,25 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// The cannonball. It carries a NUMBER - the answer is the ammunition.
-///
-/// It waits in the muzzle of the cannon, is fired in the direction the
-/// barrel points, bounces around at a constant speed and has to be caught
-/// with the cannon again.
-///
-/// The bouncing itself is done by Unity's physics engine (bouncy physics
-/// material). This script steers the ball and plays the squash and stretch
-/// animation from Blender:
-///
-///     Launch   the ball stretches as it leaves the barrel
-///     Squash   on every impact it is squashed against the surface,
-///              overshoots and settles (Maintain Volume was baked in Blender)
-///
-/// The squash always happens along the direction of the impact. For that the
-/// child "Visual" is turned so its x axis points along the surface normal;
-/// a helper node turns the ball mesh and the number back upright.
-/// </summary>
+// Cannonball with a number; constant-speed bounce + Blender squash/stretch
 [RequireComponent(typeof(Rigidbody))]
 public class BallController : MonoBehaviour
 {
@@ -38,23 +20,23 @@ public class BallController : MonoBehaviour
     public float stuckSeconds = 5f;
 
     [Header("Parts of the model")]
-    public Transform visual;            // turned towards the impact
+    public Transform visual;            // turned towards impact
     public Transform squashNode;        // animated scale (Ball_Squash)
-    public Transform unrotateNode;      // keeps mesh + number upright (Ball_Unrotate)
+    public Transform unrotateNode;      // keeps mesh + number upright
     public Animation squashAnimation;
     public Label3D numberLabel;
     public Renderer ballRenderer;
 
-    /// <summary>The number this ball carries.</summary>
+    // Number on this ball
     public int Number { get; private set; }
 
-    /// <summary>Extra balls of the Scatter Shot: they do not have to be caught.</summary>
+    // Scatter Shot extra, no catch needed
     [HideInInspector] public bool isExtra;
 
-    /// <summary>Hot Shot: flies straight through the bricks it solves.</summary>
+    // Hot Shot: flies through solved bricks
     [HideInInspector] public bool isHot;
 
-    /// <summary>1 = normal. Slow Rebound and the adaptive difficulty lower it.</summary>
+    // 1 = normal, lowered by Slow Rebound / adaptive
     [HideInInspector] public float speedFactor = 1f;
 
     Rigidbody rb;
@@ -66,14 +48,13 @@ public class BallController : MonoBehaviour
     Vector3 squashRestScale = Vector3.one;
     float radius = 0.26f;
     Vector3 velocityBeforeHit;
-    float lastVerticalSign = 1f;        // +1 = was flying up, -1 = down
+    float lastVerticalSign = 1f;        // +1 up, -1 down
     bool launched;
     float catchAllowedAt;
 
-    // Below this height the ball is clear of every brick (3 rows at most:
-    // the lowest brick ends at about y = 1.0).
+    // Below this y the ball is clear of all bricks
     const float ClearOfBricksY = 0.5f;
-    float upSince;                      // last time the ball was below the bricks
+    float upSince;                      // last time below the bricks
 
     void Awake()
     {
@@ -84,15 +65,13 @@ public class BallController : MonoBehaviour
         if (sphere != null)
             radius = sphere.radius;
 
-        // No gravity: this is an arcade game, not a real world.
+        // No gravity (arcade)
         rb.useGravity = false;
 
-        // Lock the ball into the 2D plane of the play field, and stop it from
-        // spinning (the number must stay readable).
+        // 2D plane, no spin (number readable)
         rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
 
-        // Fast, small objects can pass THROUGH thin walls in one physics step.
-        // Continuous collision detection prevents that.
+        // Continuous collision, no tunnelling
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.isKinematic = true;
@@ -110,9 +89,7 @@ public class BallController : MonoBehaviour
         if (squashAnimation != null)
             squashAnimation.playAutomatically = false;
 
-        // The ball glows (Hot Shot, streak) through its emission. Unity's material
-        // check removes the emission switch from a material whose glow is black,
-        // so it is switched on here, on this ball's own copy of the material.
+        // Force emission keyword on own material copy
         if (ballRenderer != null)
         {
             Material own = ballRenderer.material;
@@ -132,22 +109,18 @@ public class BallController : MonoBehaviour
 
         if (!launched)
         {
-            // While waiting, the main ball sits in the muzzle of the cannon.
+            // Waiting: main ball sits in muzzle
             if (!isExtra && cannon != null)
                 transform.position = cannon.BallRestPosition;
             return;
         }
 
-        // Reached the parapet next to the cannon? Tell the game (one cannonball less).
+        // Below parapet: ball lost
         if (transform.position.y < PlayArea.KillY && GameManager.Instance != null)
             GameManager.Instance.OnBallLost(this);
     }
 
-    /// <summary>
-    /// Safety net: should the ball ever slip through a wall (a very long frame,
-    /// a hitch), it is put back into the field instead of flying away for good.
-    /// Nothing below the parapet is touched - that is a lost ball.
-    /// </summary>
+    // Safety net: put escaped ball back into field
     void KeepInsideField()
     {
         Vector3 p = rb.position;
@@ -180,20 +153,13 @@ public class BallController : MonoBehaviour
         Vector3 v = rb.linearVelocity;
         if (v.sqrMagnitude < 0.0001f)
         {
-            // Stopped dead (two contacts cancelled each other out): send it down again.
+            // Stopped dead: send down again
             v = new Vector3(Random.value < 0.5f ? 0.4f : -0.4f, -1f, 0f);
         }
 
         float currentSpeed = speed * speedFactor;
 
-        // If the ball is almost perfectly horizontal it can bounce left-right
-        // forever and the game gets stuck. Nudge it up or down a little.
-        //
-        // Careful with the direction: when the up/down part was lost
-        // completely (v.y = 0, the ball slid along the ceiling or under a
-        // brick), it has to go AWAY from that surface, i.e. the opposite way
-        // it was flying before. Pushing it "up" by default pressed it into the
-        // ceiling again and it glided from wall to wall forever.
+        // Too flat: nudge away from last surface (no endless ceiling glide)
         float minVertical = currentSpeed * minVerticalShare;
         if (Mathf.Abs(v.y) < minVertical)
         {
@@ -201,16 +167,15 @@ public class BallController : MonoBehaviour
             v.y = sign * minVertical;
         }
 
-        // Force the speed to stay exactly the same after every bounce.
+        // Keep speed constant
         rb.linearVelocity = v.normalized * currentSpeed;
         lastVerticalSign = rb.linearVelocity.y < 0f ? -1f : 1f;
 
-        // Remembered for the Hot Shot, which keeps flying through a brick.
+        // For Hot Shot fly-through
         velocityBeforeHit = rb.linearVelocity;
     }
 
-    // After the animation: keep the mesh and the number upright, no matter
-    // which way "Visual" was turned for the squash.
+    // Keep mesh + number upright after squash
     void LateUpdate()
     {
         if (unrotateNode != null)
@@ -224,10 +189,7 @@ public class BallController : MonoBehaviour
             numberLabel.Text = number.ToString();
     }
 
-    // ---- colour of the number -------------------------------------------
-    // Normally warm orange. While the cannon glows (streak) or the ball itself
-    // glows (Hot Shot), orange on orange cannot be read, so the number turns
-    // ice blue: the opposite colour, it stands out against the fire.
+    // --- Number colour: orange, ice blue on glow ---
     public static readonly Color IceBlue = new Color(0.55f, 0.90f, 1f);
 
     Color numberWarm;
@@ -235,7 +197,7 @@ public class BallController : MonoBehaviour
     bool numberIce;
     float numberIceShown;
 
-    /// <summary>true = ice-blue number (streak glow or Hot Shot), false = the normal orange.</summary>
+    // Ice-blue (streak / Hot Shot) or orange number
     public void SetIceNumber(bool ice)
     {
         numberIce = ice;
@@ -260,7 +222,7 @@ public class BallController : MonoBehaviour
         numberLabel.Color = Color.Lerp(numberWarm, IceBlue, numberIceShown);
     }
 
-    /// <summary>Hot Shot: a new number while flying, with a little pop so the child notices it.</summary>
+    // Hot Shot: new number in flight with pop
     public void SwitchNumber(int number)
     {
         SetNumber(number);
@@ -299,7 +261,7 @@ public class BallController : MonoBehaviour
         numberPop = null;
     }
 
-    /// <summary>Fires the ball along "direction".</summary>
+    // Fire along direction
     public void Launch(Vector3 direction)
     {
         if (launched)
@@ -315,13 +277,12 @@ public class BallController : MonoBehaviour
         lastVerticalSign = direction.y < 0f ? -1f : 1f;
         upSince = Time.time;
 
-        // The ball starts inside the barrel: do not let it collide with the
-        // cannon (or be caught again) in the first moment.
+        // No cannon contact / catch right after launch
         catchAllowedAt = Time.time + 0.3f;
         if (cannon != null)
             StartCoroutine(IgnoreCannonBriefly());
 
-        // Stretch along the flight direction as it leaves the barrel.
+        // Launch stretch
         if (squashNode != null)
             squashNode.localScale = squashRestScale;
         AlignSquash(direction);
@@ -347,7 +308,7 @@ public class BallController : MonoBehaviour
                 Physics.IgnoreCollision(col, c, false);
     }
 
-    /// <summary>Puts the ball back into the muzzle, ready to be fired again.</summary>
+    // Back into muzzle
     public void ResetToCannon()
     {
         launched = false;
@@ -362,8 +323,7 @@ public class BallController : MonoBehaviour
             squashNode.localScale = squashRestScale;
         AlignSquash(Vector3.right);
 
-        // Without this, the trail would draw a long line across the screen
-        // from wherever the ball was to the cannon.
+        // Clear trail, no line across screen
         if (trail != null)
         {
             trail.Clear();
@@ -371,14 +331,14 @@ public class BallController : MonoBehaviour
         }
     }
 
-    /// <summary>Hot Shot: undo the bounce, so the ball flies on through the brick.</summary>
+    // Hot Shot: undo bounce, fly through
     public void KeepFlyingStraight()
     {
         if (launched)
             rb.linearVelocity = velocityBeforeHit;
     }
 
-    /// <summary>Switches the glowing "Hot Shot" look on or off.</summary>
+    // Hot Shot look on/off
     public void SetHot(bool hot)
     {
         isHot = hot;
@@ -390,10 +350,7 @@ public class BallController : MonoBehaviour
 
     int streakGlow = -1;
 
-    /// <summary>
-    /// The ball glows with the streak: from 2 correct first shots in a row it
-    /// starts to smoulder, at 5 it is red hot. (The Hot Shot glows brighter still.)
-    /// </summary>
+    // Streak glow: smoulder at 2, red hot at 5
     public void SetStreakGlow(int streak)
     {
         streak = Mathf.Clamp(streak, 0, 5);
@@ -425,11 +382,11 @@ public class BallController : MonoBehaviour
         if (!launched)
             return;
 
-        // Squash against whatever was hit.
+        // Squash against hit surface
         AlignSquash(collision.GetContact(0).normal);
         PlayClip("Squash", squashSpeed);
 
-        // The cannon: catching the ball.
+        // Cannon: catch
         if (collision.collider.GetComponentInParent<CannonController>() != null)
         {
             if (Time.time >= catchAllowedAt && GameManager.Instance != null)
@@ -437,22 +394,14 @@ public class BallController : MonoBehaviour
             return;
         }
 
-        // The bounce is calculated here instead of trusting the physics
-        // engine: Unity does not bounce at all when the speed towards a surface
-        // is below its "Bounce Threshold" (2 units/s). A slowed ball (lost
-        // life, Slow Rebound) that hit the ceiling at a flat angle then stuck
-        // to it and slid from wall to wall. On the SIDE of a brick it lost its
-        // sideways speed and went straight up and down for ever between the
-        // ceiling and the top of the brick.
+        // Own bounce: Unity skips slow bounces (Bounce Threshold), ball would stick
         Vector3 normal = collision.GetContact(0).normal;
         normal.z = 0f;
         if (normal.sqrMagnitude < 0.0001f)
             return;
         normal.Normalize();
 
-        // Bricks report the hit themselves (see Brick.cs). A brick that was
-        // just solved has switched its collider off: a Hot Shot flies on
-        // through it (GameManager calls KeepFlyingStraight), so no bounce here.
+        // Solved brick has no collider: Hot Shot flies on, no bounce
         bool brick = collision.collider.GetComponentInParent<Brick>() != null;
         if (brick && !collision.collider.enabled)
             return;
@@ -461,11 +410,7 @@ public class BallController : MonoBehaviour
         if (Vector3.Dot(velocityBeforeHit, normal) < 0f)
             bounced = Vector3.Reflect(velocityBeforeHit, normal);
 
-        // Caught in a loop up among the bricks (ceiling, side wall, brick and
-        // back again, or the same wrong brick over and over): the angles of a
-        // perfect bounce repeat exactly, so the ball could circle for ever.
-        // After a few seconds without coming down, every wall bounce turns it
-        // a little further towards the cannon.
+        // Stuck up top: steer wall bounces towards cannon
         if (!brick && Time.time - upSince > stuckSeconds)
             bounced = SteerDown(bounced, normal);
 
@@ -475,19 +420,14 @@ public class BallController : MonoBehaviour
         if (brick)
             return;
 
-        // A ball that hits ceiling and side wall in the same step (a corner)
-        // must bounce off both, so the second wall starts from this result.
-        // (Not after a brick: a Hot Shot needs the speed from before the hit.)
+        // Corner hit: second wall bounces from this result
         velocityBeforeHit = bounced;
 
         if (AudioManager.Instance != null)
             AudioManager.Instance.Play("wall_bounce", 0.35f);
     }
 
-    /// <summary>
-    /// Turns the bounce 20 - 35 degrees towards the bottom of the field, but
-    /// never back into the wall that was just hit.
-    /// </summary>
+    // Turn bounce 20-35° down, never into the wall
     static Vector3 SteerDown(Vector3 velocity, Vector3 normal)
     {
         float angle = Random.Range(20f, 35f);
@@ -505,15 +445,7 @@ public class BallController : MonoBehaviour
         return velocity;
     }
 
-    /// <summary>
-    /// Prepares the squash for an impact. "direction" points from the surface
-    /// towards the middle of the ball (the surface normal).
-    ///
-    /// In Blender the origin of the ball is the point that touches the wall,
-    /// so the ball is squashed AGAINST the wall. Here "Visual" is that point:
-    /// it is moved onto the contact point and turned so its x axis points
-    /// back to the middle of the ball.
-    /// </summary>
+    // Move "Visual" to contact point, x axis to ball centre (Blender squash origin)
     void AlignSquash(Vector3 direction)
     {
         if (visual == null)

@@ -4,34 +4,15 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Demo / test mode. It plays the game by itself and saves screenshots.
-///
-/// It only runs when the game is started with a command line argument:
-///
-///     NumberCannon.exe -autotest C:\some\folder
-///
-/// In normal play this script does nothing at all. It is useful to check
-/// that everything still works after a change, and to get pictures for the
-/// presentation without having to play and press "print screen".
-///
-/// How it aims: it sweeps the barrel through all angles, asks the AimLine
-/// which brick would be hit first, and picks an angle that hits a brick with
-/// the right (or, for the "wrong shot" picture, the wrong) result.
-/// </summary>
+// Demo / test mode: plays itself + screenshots (NumberCannon.exe -autotest <folder>)
 public class AutoTest : MonoBehaviour
 {
     static string folder;
     int counter;
 
-    static int argState = -1;   // -1 = not checked yet, 0 = no, 1 = yes
+    static int argState = -1;   // -1 unchecked, 0 no, 1 yes
 
-    /// <summary>
-    /// True when the game was started with -autotest (no login screen then).
-    /// Read straight from the command line, so it is already true before the
-    /// first scene runs: the demo then plays as its own player "AutoTest"
-    /// without a class (see PlayerProfile) and never touches a child's data.
-    /// </summary>
+    // Started with -autotest: own player "AutoTest", no class, no login
     public static bool IsRunning
     {
         get
@@ -85,11 +66,11 @@ public class AutoTest : MonoBehaviour
 
     IEnumerator Run()
     {
-        // A clean start, so the pictures are always comparable.
+        // Clean start, comparable pictures
         GameSession.ResetProgress();
         GameSession.AimHelpMode = 0;
 
-        // ---------------- title screen ----------------
+        // --- Title screen ---
         yield return new WaitForSeconds(1.5f);
         TitleMenu title = FindFirstObjectByType<TitleMenu>();
         yield return Shot("title_play");
@@ -102,7 +83,7 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(0.7f);
         yield return Shot("title_quit");
 
-        // fire at SETTINGS: the button explodes, then the settings open
+        // Shoot SETTINGS button
         title.Select(1);
         yield return new WaitForSeconds(0.6f);
         title.FireSelected();
@@ -113,7 +94,7 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(0.7f);
         yield return Shot("settings");
 
-        // closing the panel brings the button back
+        // Closing brings button back
         title.CloseAll();
         yield return new WaitForSeconds(0.6f);
         yield return Shot("title_button_restored");
@@ -122,12 +103,12 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(0.3f);
         yield return Shot("worldmap");
 
-        // ---------------- world 1, wall 1: a full round ----------------
+        // --- World 1, wall 1: full round ---
         title.StartLevel(0, 0);
         yield return new WaitForSeconds(1.2f);
         yield return PlayWall("w1", true);
 
-        // ---------------- one picture of every other world ----------------
+        // --- One picture per other world ---
         for (int w = 1; w < GameSession.WorldCount; w++)
         {
             GameSession.World = w;
@@ -146,7 +127,7 @@ public class AutoTest : MonoBehaviour
             yield return Shot("w" + (w + 1) + "_burst");
         }
 
-        // ---------------- back on the title: the world map ----------------
+        // --- Title: world map ---
         GameSession.OpenWorldMap = true;
         SceneManager.LoadScene("Title");
         yield return new WaitForSeconds(1.0f);
@@ -163,7 +144,7 @@ public class AutoTest : MonoBehaviour
         game.cannon.inputEnabled = false;
     }
 
-    /// <summary>Plays one wall to the end and takes pictures on the way.</summary>
+    // Play one wall, take pictures
     IEnumerator PlayWall(string tag, bool pictures)
     {
         GameManager game = GameManager.Instance;
@@ -173,7 +154,7 @@ public class AutoTest : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
         if (pictures) yield return Shot(tag + "_aim");
 
-        // a correct shot
+        // Correct shot
         game.Fire();
         yield return new WaitForSeconds(0.08f);
         if (pictures) yield return Shot(tag + "_fire");
@@ -184,7 +165,7 @@ public class AutoTest : MonoBehaviour
         if (pictures) yield return Shot(tag + "_fact");
         yield return Catch();
 
-        // a wrong shot
+        // Wrong shot
         yield return Aim(false);
         yield return new WaitForSeconds(0.3f);
         game.Fire();
@@ -195,7 +176,7 @@ public class AutoTest : MonoBehaviour
         if (pictures) yield return Shot(tag + "_wrong_result");
         yield return Catch();
 
-        // a missed ball: the cannon rolls away, the ball must be lost on the parapet
+        // Missed ball: roll away, lose ball
         if (pictures)
         {
             yield return Aim(false);
@@ -223,7 +204,7 @@ public class AutoTest : MonoBehaviour
             File.AppendAllText(Path.Combine(folder, "autotest_log.txt"),
                 tag + " missed ball: lives " + livesBefore + " -> " + game.Lives + ", state " + game.State + "\n");
 
-            // a Hot Shot: the number on the ball must change after every solved brick
+            // Hot Shot: number changes after each solve
             GameObject crateGO = Instantiate(game.powerUpPrefab, new Vector3(0f, 20f, 0f), Quaternion.identity);
             PowerUp crate = crateGO.GetComponent<PowerUp>();
             crate.type = PowerUpType.HotShot;
@@ -260,7 +241,7 @@ public class AutoTest : MonoBehaviour
                 tag + " hot shot numbers on the ball: " + numbers + "\n");
         }
 
-        // the rest of the wall
+        // Rest of the wall
         int safety = 0;
         bool crateShot = false;
         bool streakShot = false;
@@ -272,7 +253,7 @@ public class AutoTest : MonoBehaviour
             if (pictures && !streakShot && game.Streak >= 2)
             {
                 streakShot = true;
-                yield return new WaitForSeconds(0.4f);   // the number fades to ice blue
+                yield return new WaitForSeconds(0.4f);   // number fades to ice blue
                 yield return Shot(tag + "_streak_number");
             }
             game.Fire();
@@ -303,7 +284,7 @@ public class AutoTest : MonoBehaviour
             }
         }
 
-        // results: stars, two questions, buttons
+        // Results: stars, questions, buttons
         float wait = 0f;
         while ((ResultsScreen.Instance == null || !ResultsScreen.Instance.IsOpen) && wait < 6f)
         {
@@ -321,7 +302,7 @@ public class AutoTest : MonoBehaviour
         yield return Shot(tag + "_results_next");
     }
 
-    /// <summary>Rolls the cannon under the ball until it is caught (or lost).</summary>
+    // Roll under ball until caught / lost
     IEnumerator Catch()
     {
         GameManager game = GameManager.Instance;
@@ -357,7 +338,7 @@ public class AutoTest : MonoBehaviour
         }
     }
 
-    /// <summary>Finds a barrel angle whose first brick is right (or wrong, if asked for).</summary>
+    // Barrel angle hitting a right (or wrong) brick first
     IEnumerator Aim(bool correct)
     {
         GameManager game = GameManager.Instance;
@@ -368,7 +349,7 @@ public class AutoTest : MonoBehaviour
         float best = 0f;
         bool found = false;
 
-        // Try from several positions, starting where the cannon is.
+        // Try several positions
         float[] offsets = { 0f, -2f, 2f, -4f, 4f, -6f, 6f };
         foreach (float offset in offsets)
         {

@@ -1,15 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// A short effect made in Blender that plays once and removes itself:
-///
-///     Smoke.prefab   clip "Puff"   smoke at the muzzle when the cannon fires
-///     Dust.prefab    clip "Dust"   dust and debris when a cannonball is lost
-///
-/// The movement of every smoke ball and stone comes from Blender
-/// (BlenderSource/scripts/build_juice.py). An FBX file cannot fade a colour,
-/// so the short hot glow of fresh smoke is added here.
-/// </summary>
+// One-shot Blender effect (Smoke "Puff", Dust "Dust"), self-destroys; hot glow added here
 public class JuiceEffect : MonoBehaviour
 {
     [Header("Blender")]
@@ -29,7 +20,7 @@ public class JuiceEffect : MonoBehaviour
     bool glowDone;
     MaterialPropertyBlock block;
 
-    /// <summary>Creates the effect at a position, turned and scaled.</summary>
+    // Spawn at position, rotated + scaled
     public static JuiceEffect Spawn(GameObject prefab, Vector3 position, Quaternion rotation, float scale)
     {
         if (prefab == null || !Juice.ParticlesOn)   // Settings > Effects: Off

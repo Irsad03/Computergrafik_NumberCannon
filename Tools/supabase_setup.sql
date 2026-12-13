@@ -1,32 +1,7 @@
--- =====================================================================
---  Number Cannon – Supabase setup
---
---  Run this once: Supabase → SQL Editor → New query → paste → Run.
---  Running it again is safe (it only creates what is missing and
---  replaces the functions and policies).
---
---  What it builds:
---    classes ....... one row per class, owned by a teacher (Supabase Auth user),
---                    with the walls the teacher opened (open_walls)
---    player_logs ... one row per child, class AND computer: the child's
---                    teacher_log.json from that computer. A child who plays on
---                    two computers has two rows; the dashboard adds them up.
---                    Names are compared without upper/lower case ("Ali" = "ali").
---
---  Who may do what:
---    the game (publishable key, no login) ... ONLY the functions below:
---        class_info(code)                 -> class name + open walls (or null)
---        class_name(code)                 -> is this class code valid?
---        submit_log(code, student, data, device) -> save the child's data
---      It can never read other children's data.
---    a teacher (logged in) .................. creates classes and reads /
---      deletes only the data of HER OR HIS OWN classes.
--- =====================================================================
+-- Number Cannon Supabase setup: run in SQL Editor, safe to re-run
 
 
--- ---------------------------------------------------------------------
---  Class codes: 6 characters without 0/O and 1/I/L, e.g. "7K2QXP"
--- ---------------------------------------------------------------------
+-- --- Class codes: 6 chars, no 0/O/1/I/L ---
 create or replace function public.new_join_code()
 returns text
 language sql
@@ -38,9 +13,7 @@ as $$
 $$;
 
 
--- ---------------------------------------------------------------------
---  Tables
--- ---------------------------------------------------------------------
+-- --- Tables ---
 create table if not exists public.classes (
   id          uuid primary key default gen_random_uuid(),
   teacher_id  uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -59,15 +32,12 @@ create table if not exists public.player_logs (
 
 create index if not exists classes_teacher_idx on public.classes (teacher_id);
 
--- One row per child AND computer (added in December 2026):
---   device ....... a random id of the computer, sent by the game
---   student_key .. the name in lower case, so "Ali" and "ali" are one child
+-- One row per child + device; student_key = lower-case name
 alter table public.player_logs add column if not exists device text not null default '';
 alter table public.player_logs add column if not exists student_key text
   generated always as (lower(trim(student))) stored;
 
--- Rows from before that differ only in upper/lower case ("Ali" and "ali") get
--- an own device tag, so nothing is lost; the dashboard adds them up.
+-- Old case-only duplicates get own device tag
 update public.player_logs a
    set device = 'old-' || md5(a.student)
   from public.player_logs b
@@ -77,23 +47,17 @@ update public.player_logs a
 alter table public.player_logs drop constraint if exists player_logs_pkey;
 alter table public.player_logs add constraint player_logs_pkey primary key (class_id, student_key, device);
 
--- Which walls the children may play. A wall is a number 0..39:
---   world * 5 + wall   (world 1 wall 1 = 0, world 1 wall 5 = 4, world 2 wall 1 = 5, ...)
--- Worlds 1-5: times tables, division, terms (walls 0..24).
--- Worlds 6-8: plus, minus, mixed up to 100 (walls 25..39, added December 2026).
--- A new class starts with world 1 open.
+-- Open walls 0..39 = world * 5 + wall; new class: world 1
 alter table public.classes
   add column if not exists open_walls smallint[] not null default '{0,1,2,3,4}';
 
--- The allowed walls (replaced, so a database from before also accepts 25..39).
+-- Re-create check for walls 0..39
 alter table public.classes drop constraint if exists classes_open_walls_check;
 alter table public.classes add constraint classes_open_walls_check
   check (open_walls <@ '{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39}'::smallint[]);
 
 
--- ---------------------------------------------------------------------
---  Row Level Security: without a policy nobody gets anything
--- ---------------------------------------------------------------------
+-- --- Row Level Security ---
 alter table public.classes     enable row level security;
 alter table public.player_logs enable row level security;
 
@@ -131,20 +95,16 @@ create policy "teacher deletes own students" on public.player_logs
   using (exists (select 1 from public.classes c
                  where c.id = player_logs.class_id and c.teacher_id = (select auth.uid())));
 
--- Table rights: the game (anon) gets none, teachers only what the policies allow.
--- A teacher may change only the name and the open walls of a class (not the code or the owner).
+-- anon: no table rights; teachers: name + open walls only
 revoke all on public.classes, public.player_logs from anon, authenticated;
 grant select, insert, delete on public.classes to authenticated;
 grant update (name, open_walls) on public.classes to authenticated;
 grant select, delete on public.player_logs to authenticated;
 
 
--- ---------------------------------------------------------------------
---  Functions for the game
--- ---------------------------------------------------------------------
+-- --- Game functions ---
 
--- Name and open walls of a class, or null if the code does not exist:
---   {"name": "4B", "open_walls": [0,1,2,3,4]}
+-- Class name + open walls, or null
 create or replace function public.class_info(p_code text)
 returns json
 language sql
@@ -156,7 +116,7 @@ as $$
   from public.classes c where c.join_code = upper(trim(p_code));
 $$;
 
--- Returns the name of the class, or null if the code does not exist.
+-- Class name, or null
 create or replace function public.class_name(p_code text)
 returns text
 language sql
@@ -167,9 +127,7 @@ as $$
   select c.name from public.classes c where c.join_code = upper(trim(p_code));
 $$;
 
--- Saves (or replaces) the data of one child in one class, from one computer.
--- The old version without p_device is removed; games that do not send a
--- device yet still work (p_device is then '').
+-- Save one child's log per class + device (p_device optional)
 drop function if exists public.submit_log(text, text, jsonb);
 
 create or replace function public.submit_log(p_code text, p_student text, p_data jsonb, p_device text default '')
@@ -196,7 +154,7 @@ begin
     raise exception 'invalid device' using errcode = 'P0001';
   end if;
 
-  -- 1 MB: a child who plays every wall of world 5 many times stays below it
+  -- Max 1 MB
   if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 1000000 then
     raise exception 'invalid data' using errcode = 'P0001';
   end if;
@@ -217,5 +175,5 @@ grant execute on function public.class_name(text)             to anon, authentic
 grant execute on function public.submit_log(text, text, jsonb, text) to anon, authenticated;
 grant execute on function public.new_join_code()               to authenticated;
 
--- Tell the API about the new columns and functions right away.
+-- Reload API schema
 notify pgrst, 'reload schema';

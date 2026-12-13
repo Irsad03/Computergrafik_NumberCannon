@@ -6,19 +6,10 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 
-/// <summary>
-/// Who is playing: the name the child typed and the class code from the
-/// teacher. Saved with PlayerPrefs on this computer.
-///
-/// Every child has an own progress (stars, best scores) and an own teacher
-/// log, so several children can share one computer.
-///
-/// In a class the TEACHER decides which walls are open (dashboard → level
-/// access). The game keeps the last list it got, so it also works offline.
-/// </summary>
+// Player name + class code (PlayerPrefs), per-child progress, teacher-opened walls
 public static class PlayerProfile
 {
-    /// <summary>The demo mode (-autotest) plays as its own player, never as a child.</summary>
+    // Demo mode player, never a child
     const string AutoTestName = "AutoTest";
 
     public static string Name
@@ -26,23 +17,19 @@ public static class PlayerProfile
         get { return AutoTest.IsRunning ? AutoTestName : PlayerPrefs.GetString("nc_playerName", ""); }
     }
 
-    /// <summary>The class code, e.g. "7K2QXP". Empty = playing without a class (always in the demo mode).</summary>
+    // Class code, e.g. "7K2QXP"; empty = no class
     public static string ClassCode
     {
         get { return AutoTest.IsRunning ? "" : PlayerPrefs.GetString("nc_classCode", ""); }
     }
 
-    /// <summary>The class name the server returned for the code, e.g. "4B".</summary>
+    // Class name from server, e.g. "4B"
     public static string ClassName
     {
         get { return AutoTest.IsRunning ? "" : PlayerPrefs.GetString("nc_className", ""); }
     }
 
-    /// <summary>
-    /// True when the server said that the class code does not exist (any
-    /// more): the teacher deleted the class, or the code was typed wrong while
-    /// the computer was offline. The title screen then asks for the code again.
-    /// </summary>
+    // Class code unknown on server: title asks again
     public static bool ClassGone
     {
         get { return InClass && PlayerPrefs.GetInt("nc_classGone", 0) == 1; }
@@ -61,14 +48,14 @@ public static class PlayerProfile
         get { return Name.Length > 0; }
     }
 
-    /// <summary>True when the child plays in a class: then the teacher opens and locks the walls.</summary>
+    // In a class: teacher controls walls
     public static bool InClass
     {
         get { return ClassCode.Length > 0; }
     }
 
-    // ---- walls the teacher opened (0..39 = world * 5 + wall) -------------
-    const string DefaultOpenWalls = "0,1,2,3,4";   // a new class: world 1
+    // --- Teacher-opened walls (0..39 = world * 5 + wall) ---
+    const string DefaultOpenWalls = "0,1,2,3,4";   // new class: world 1
     static string cachedRaw;
     static HashSet<int> cachedWalls;
 
@@ -86,7 +73,7 @@ public static class PlayerProfile
         return cachedWalls.Contains(index);
     }
 
-    /// <summary>Stores the open walls from the server. Returns true when something changed.</summary>
+    // Store open walls, true if changed
     public static bool SetOpenWalls(int[] walls)
     {
         if (walls == null)
@@ -103,16 +90,16 @@ public static class PlayerProfile
         return true;
     }
 
-    /// <summary>Saves who is playing. Switches the teacher log to this child.</summary>
+    // Save player, switch teacher log
     public static void Set(string name, string classCode, string className, int[] openWalls = null)
     {
-        // Write the log of the child who played before, then switch.
+        // Save previous child's log
         TeacherLog.Save();
 
         string code = classCode.Trim().ToUpperInvariant();
         if (code != ClassCode)
         {
-            // another class: forget the walls of the old one until the server answers
+            // New class: reset walls until server answers
             PlayerPrefs.SetString("nc_openWalls", DefaultOpenWalls);
             PlayerPrefs.SetString("nc_className", "");
         }
@@ -125,11 +112,11 @@ public static class PlayerProfile
         PlayerPrefs.Save();
         SetOpenWalls(openWalls);
         TeacherLog.SwitchPlayer();
-        // sound, music and effects are stored per child as well
+        // Settings are per child too
         GameSession.OnPlayerChanged();
     }
 
-    /// <summary>One line for the title screen: "Ali    Class 4B".</summary>
+    // Title line: "Ali    Class 4B"
     public static string Summary
     {
         get
@@ -146,45 +133,26 @@ public static class PlayerProfile
     }
 }
 
-/// <summary>
-/// Sends the teacher log of the child to Supabase, so the teacher sees the
-/// whole class in the dashboard (after logging in).
-///
-/// The game only uses the PUBLISHABLE key and can only call these database
-/// functions (see Tools/supabase_setup.sql):
-///   class_info(code) ............... class name + the walls the teacher opened
-///   submit_log(code, name, data) ... save the log of this child
-/// It can never read anything. Without a class code, or when the computer is
-/// offline, everything works as before; the upload is tried again later.
-///
-/// SETUP: the Supabase project URL and the publishable key are in ONE file,
-/// Resources/Teacher/cloud-config.js. The teacher dashboard (next to it)
-/// loads the same file, so both always use the same project. Never put the
-/// secret / service_role key there.
-/// </summary>
+// Supabase upload of teacher logs (publishable key, RPC only, config in cloud-config.js)
 public static class CloudSync
 {
-    // ------------------------------------------------------------------ the project (cloud-config.js)
+    // --- Project (cloud-config.js) ---
     static string supabaseUrl;
     static string publishableKey;
 
-    /// <summary>The project URL from cloud-config.js, e.g. "https://abcd.supabase.co".</summary>
+    // Project URL
     public static string SupabaseUrl
     {
         get { LoadConfig(); return supabaseUrl; }
     }
 
-    /// <summary>The publishable key from cloud-config.js ("sb_publishable_...").</summary>
+    // Publishable key
     public static string PublishableKey
     {
         get { LoadConfig(); return publishableKey; }
     }
 
-    /// <summary>
-    /// Reads url and key out of cloud-config.js (imported as a text asset by
-    /// Editor/JsTextImporter.cs). The file is JavaScript for the dashboard:
-    ///     window.NC_CLOUD = { url: "...", key: "..." };
-    /// </summary>
+    // Read url + key from cloud-config.js (text asset)
     static void LoadConfig()
     {
         if (supabaseUrl != null)
@@ -200,7 +168,7 @@ public static class CloudSync
             return;
         }
 
-        // only the code, not the comments
+        // Strip comments
         StringBuilder code = new StringBuilder();
         foreach (string line in file.text.Split('\n'))
             if (!line.TrimStart().StartsWith("//"))
@@ -215,11 +183,11 @@ public static class CloudSync
         Match m = Regex.Match(code, "\\b" + name + "\\s*:\\s*\"([^\"]*)\"");
         return m.Success ? m.Groups[1].Value.Trim() : "";
     }
-    // ------------------------------------------------------------------
+    // ---
 
     public enum Result { Ok, UnknownCode, Offline }
 
-    /// <summary>What class_info returns: {"name":"4B","open_walls":[0,1,2,3,4]}</summary>
+    // class_info result
     [Serializable]
     public class ClassInfo
     {
@@ -227,7 +195,7 @@ public static class CloudSync
         public int[] open_walls;
     }
 
-    /// <summary>Short status for the screens, e.g. "Sent online 16:32".</summary>
+    // Status text, e.g. "Sent online 16:32"
     public static string Status { get; private set; } = "";
 
     public static bool IsConfigured
@@ -235,11 +203,7 @@ public static class CloudSync
         get { return SupabaseUrl.Length > 0 && PublishableKey.Length > 0; }
     }
 
-    /// <summary>
-    /// This computer, as a random id ("3f9c..."). Every computer sends its own
-    /// row per child, so a child who plays on two computers does not overwrite
-    /// one log with the other; the dashboard adds the rows up.
-    /// </summary>
+    // Random device id, one row per child + device
     public static string DeviceId
     {
         get
@@ -255,10 +219,7 @@ public static class CloudSync
         }
     }
 
-    // ---- what still has to be sent ---------------------------------------
-    // One entry per child and class ("Lena|7K2QXP"). Several children share
-    // one computer: a child who played offline is still sent later, even when
-    // another child has logged in since.
+    // --- Upload queue: one entry per child + class ---
     const string QueueKey = "nc_cloudQueue";
 
     static List<string> LoadQueue()
@@ -301,9 +262,9 @@ public static class CloudSync
     static bool uploading;
     static readonly HashSet<string> changedWhileSending = new HashSet<string>();
 
-    // ------------------------------------------------------------------ check a class code
+    // --- Class code check ---
 
-    /// <summary>Asks the server for a class: name and open walls. done(result, info).</summary>
+    // Server lookup: name + open walls
     public static void CheckClass(string code, Action<Result, ClassInfo> done)
     {
         if (!IsConfigured)
@@ -333,11 +294,7 @@ public static class CloudSync
         }));
     }
 
-    /// <summary>
-    /// Fetches the class again (name and open walls), e.g. when the title
-    /// screen or the world map opens. done(changed): true when the teacher
-    /// opened or locked walls since the last time.
-    /// </summary>
+    // Refetch class, done(true) if walls changed
     public static void RefreshClass(Action<bool> done = null)
     {
         if (!IsConfigured || !PlayerProfile.InClass)
@@ -357,7 +314,7 @@ public static class CloudSync
             }
             else if (result == Result.UnknownCode)
             {
-                // the teacher deleted the class, or the code was typed wrong offline
+                // Class deleted or code wrong
                 changed = !PlayerProfile.ClassGone;
                 PlayerProfile.MarkClassGone();
             }
@@ -366,12 +323,9 @@ public static class CloudSync
         });
     }
 
-    // ------------------------------------------------------------------ upload
+    // --- Upload ---
 
-    /// <summary>
-    /// Called after every wall (TeacherLog). Waits a moment, so the wall and
-    /// the two reflection answers go out in one request.
-    /// </summary>
+    // After each wall; short delay to bundle reflection answers
     public static void RequestUpload(bool sendNow = true)
     {
         if (AutoTest.IsRunning || !IsConfigured || !PlayerProfile.InClass || !PlayerProfile.HasName)
@@ -379,19 +333,19 @@ public static class CloudSync
         string entry = Entry(PlayerProfile.Name, PlayerProfile.ClassCode);
         Enqueue(entry);
         if (!sendNow)
-            return;   // e.g. while the game closes: sent at the next start
+            return;   // e.g. on quit: sent next start
         if (uploading)
-            changedWhileSending.Add(entry);   // sent once more after the running upload
+            changedWhileSending.Add(entry);   // resend after current upload
         Runner.Instance.UploadSoon(1.5f);
     }
 
-    /// <summary>Called at the start of the game and after a login: sends what could not be sent last time.</summary>
+    // Start / login: send pending logs
     public static void RetryPending()
     {
         if (AutoTest.IsRunning || !IsConfigured)
             return;
 
-        // older versions only remembered "something is pending" for the current child
+        // Legacy pending flag
         if (PlayerPrefs.GetInt("nc_cloudPending", 0) == 1)
         {
             PlayerPrefs.DeleteKey("nc_cloudPending");
@@ -403,7 +357,7 @@ public static class CloudSync
             Runner.Instance.UploadSoon(0.5f);
     }
 
-    /// <summary>Sends every child in the queue, one after the other. Stops at the first network problem.</summary>
+    // Send queue in order, stop on network error
     internal static IEnumerator Upload()
     {
         if (uploading)
@@ -421,7 +375,7 @@ public static class CloudSync
             string data = TeacherLog.JsonFor(name);
             if (data == null)
             {
-                Dequeue(entry);   // no log on this computer any more
+                Dequeue(entry);   // no local log
                 continue;
             }
 
@@ -446,7 +400,7 @@ public static class CloudSync
             }
             else if (status >= 400 && status < 500 && text.Contains("unknown class code"))
             {
-                Dequeue(entry);   // trying again would not help
+                Dequeue(entry);   // retry pointless
                 Debug.LogWarning("CloudSync: the class code " + code + " does not exist.");
                 if (current)
                 {
@@ -456,7 +410,7 @@ public static class CloudSync
             }
             else if (status >= 400 && status < 500 && (text.Contains("invalid data") || text.Contains("invalid name")))
             {
-                Dequeue(entry);   // the server will never take it: do not try for ever
+                Dequeue(entry);   // rejected for good
                 Debug.LogWarning("CloudSync: the server refused the log of " + name + ": " + text);
                 if (current)
                     Status = "Could not send the log - tell your teacher";
@@ -466,7 +420,7 @@ public static class CloudSync
                 Debug.LogWarning("CloudSync: upload failed (" + status + ") " + text);
                 if (current)
                     Status = "Offline - will be sent later";
-                break;   // no connection: the rest is tried again later
+                break;   // offline: retry later
             }
         }
 
@@ -478,9 +432,9 @@ public static class CloudSync
         }
     }
 
-    // ------------------------------------------------------------------ HTTP
+    // --- HTTP ---
 
-    /// <summary>POST to a database function: {url}/rest/v1/rpc/{function}. done(httpStatus, body); 0 = no connection.</summary>
+    // POST {url}/rest/v1/rpc/{function}; status 0 = offline
     static IEnumerator Post(string function, string json, Action<long, string> done)
     {
         string url = SupabaseUrl + "/rest/v1/rpc/" + function;
@@ -492,8 +446,7 @@ public static class CloudSync
             req.SetRequestHeader("Content-Type", "application/json");
             req.SetRequestHeader("apikey", PublishableKey);
 
-            // The old "anon" keys are JWTs and also go into Authorization.
-            // The new sb_publishable_ keys must only be sent as apikey.
+            // Old JWT anon key also as Authorization
             if (PublishableKey.StartsWith("eyJ"))
                 req.SetRequestHeader("Authorization", "Bearer " + PublishableKey);
 
@@ -506,7 +459,7 @@ public static class CloudSync
         }
     }
 
-    /// <summary>"Ali \"the\" Great" → a JSON string literal.</summary>
+    // JSON string literal
     static string Quote(string s)
     {
         StringBuilder sb = new StringBuilder("\"");
@@ -528,9 +481,9 @@ public static class CloudSync
         return sb.Append('"').ToString();
     }
 
-    // ------------------------------------------------------------------ coroutine host
+    // --- Coroutine host ---
 
-    /// <summary>An invisible object that survives scene changes and runs the requests.</summary>
+    // Hidden persistent request runner
     internal class Runner : MonoBehaviour
     {
         static Runner instance;

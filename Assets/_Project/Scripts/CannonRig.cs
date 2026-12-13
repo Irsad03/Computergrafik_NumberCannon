@@ -1,26 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// The moving parts of the Blender cannon model. It knows how to
-///   - tilt the barrel (aiming),
-///   - turn the wheels when the cannon rolls,
-///   - play the "Fire" and "Catch" animations that were made in Blender,
-///   - let the ember rings glow hotter during a streak; from a streak of 2
-///     the math runes light up, the fuse sparks and the barrel glows red,
-///     from 3 flames lick out of the heat vents (all made in Blender, see
-///     BlenderSource/scripts/build_cannon.py),
-///   - show the attachment of the active power-up (Attach_Scatter, _Slow,
-///     _Aim, _Hot) with a little pop,
-///   - kick the cannon body back on a shot (recoil on a spring, the
-///     wheels roll along) and stretch it for a moment.
-///
-/// It is used twice: by the cannon in the game (CannonController) and by the
-/// cannon on the title screen (TitleMenu), so both behave the same way.
-///
-/// The references are filled in automatically by the setup script. They point
-/// at objects inside the imported model: Barrel_Pivot, Muzzle, Wheel_*,
-/// Barrel_Rings.
-/// </summary>
+// Blender cannon parts: barrel, wheels, anims, streak glow, attachments, recoil
 public class CannonRig : MonoBehaviour
 {
     [Header("Parts of the model")]
@@ -68,12 +48,12 @@ public class CannonRig : MonoBehaviour
     [Tooltip("How quickly the stretch settles.")]
     public float squashSpeed = 14f;
 
-    /// <summary>Tilt of the barrel in degrees. 0 = straight up, positive = to the right.</summary>
+    // Barrel tilt in degrees, 0 = up, + = right
     [HideInInspector] public float aimAngle;
 
-    Quaternion pivotRest;        // rotation of the pivot relative to this object, barrel straight up
+    Quaternion pivotRest;        // pivot rest rotation, barrel up
     Quaternion[] wheelRest;
-    float rolled;                // how far the cannon has rolled, in units
+    float rolled;                // rolled distance
     float lastX;
     float heat;
     float heatShown = -1f;
@@ -81,14 +61,14 @@ public class CannonRig : MonoBehaviour
 
     Vector3 bodyRestPosition;
     Vector3 bodyRestScale;
-    Vector3 recoilDirection;     // world space, unit length
-    float recoil;                // world units the body is pushed back
+    Vector3 recoilDirection;     // world space, normalized
+    float recoil;                // push-back distance
     float recoilVelocity;
-    float squash;                // < 0 stretched, settles back to 0
-    float recoilRolledX;         // part of "rolled" that comes from the recoil
+    float squash;                // < 0 stretched, settles to 0
+    float recoilRolledX;         // part of "rolled" from recoil
     bool bodyMoving;
 
-    // ---- streak juice and power-up attachments (found by name in the model) ----
+    // --- Streak juice + power-up attachments (by name) ---
     Renderer runeRenderer;
     int runeSlot = -1;
     Renderer barrelRenderer;
@@ -100,7 +80,7 @@ public class CannonRig : MonoBehaviour
     readonly Transform[] attachments = new Transform[4];
     readonly Vector3[] attachmentScale = new Vector3[4];
     int attachment = -1;
-    float attachmentPop = 1f;     // 0 -> 1 while the new attachment pops in
+    float attachmentPop = 1f;     // 0 -> 1 pop-in
 
     static readonly string[] AttachmentNames = { "Attach_Scatter", "Attach_Slow", "Attach_Aim", "Attach_Hot" };
 
@@ -130,7 +110,7 @@ public class CannonRig : MonoBehaviour
         SetUpStreakJuice();
     }
 
-    /// <summary>Finds the new Blender parts and builds the flames and sparks. Every part is optional.</summary>
+    // Find Blender parts, build flames + sparks (all optional)
     void SetUpStreakJuice()
     {
         Transform runes = FindDeep(transform, "Barrel_Runes");
@@ -172,11 +152,7 @@ public class CannonRig : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Gives the renderer its own material copies (so other cannons stay cold),
-    /// switches emission on for the slot whose material starts with "prefix"
-    /// and returns that slot, or -1 if there is none.
-    /// </summary>
+    // Own material copies, emission on for slot "prefix", -1 if none
     static int OwnGlowSlot(Renderer r, string prefix)
     {
         bool found = false;
@@ -215,10 +191,7 @@ public class CannonRig : MonoBehaviour
         return null;
     }
 
-    /// <summary>
-    /// Shows the attachment of a power-up: 0 Scatter Shot, 1 Slow Rebound,
-    /// 2 Aim Line, 3 Hot Shot (the order of PowerUpType), -1 = none.
-    /// </summary>
+    // Power-up attachment: 0 Scatter, 1 Slow, 2 Aim, 3 Hot, -1 none
     public void SetAttachment(int index)
     {
         if (index < -1 || index >= attachments.Length)
@@ -242,25 +215,25 @@ public class CannonRig : MonoBehaviour
         }
     }
 
-    /// <summary>Direction the barrel points in, in world space.</summary>
+    // Barrel direction (world)
     public Vector3 AimDirection
     {
         get { return transform.rotation * Quaternion.Euler(0f, 0f, -aimAngle) * Vector3.up; }
     }
 
-    /// <summary>The middle of the muzzle opening.</summary>
+    // Muzzle centre
     public Vector3 MuzzlePosition
     {
         get { return muzzle != null ? muzzle.position : transform.position; }
     }
 
-    /// <summary>Where the barrel is hinged.</summary>
+    // Barrel hinge
     public Vector3 PivotPosition
     {
         get { return barrelPivot != null ? barrelPivot.position : transform.position; }
     }
 
-    /// <summary>0 = cold, 1 = as hot as it gets.</summary>
+    // 0 = cold, 1 = max heat
     public void SetHeat(float value)
     {
         heat = Mathf.Clamp01(value);
@@ -270,26 +243,25 @@ public class CannonRig : MonoBehaviour
     {
         PlayClip("Fire");
 
-        // The fuse spits a few sparks: it "lit" the shot.
+        // Fuse sparks
         if (fuseSparks != null && Juice.ParticlesOn)
             fuseSparks.Emit(Mathf.RoundToInt(10 * Juice.Capped(1.5f)));
 
         if (muzzleFlash != null && Juice.ParticlesOn)
         {
-            // The flash sits at the muzzle and points along the barrel.
+            // Flash at muzzle, along barrel
             muzzleFlash.transform.position = MuzzlePosition + Vector3.back * 0.3f;
             muzzleFlash.transform.rotation = Quaternion.LookRotation(AimDirection, Vector3.back);
             muzzleFlash.Play();
         }
 
-        // The puff points along the barrel and grows with the cannon (the title cannon is bigger).
-        // It sits a little behind the ball, so the ball stays visible in front of the smoke.
+        // Puff scales with cannon, behind the ball
         float scale = transform.lossyScale.x;
         JuiceEffect.Spawn(smokePrefab, MuzzlePosition + Vector3.forward * (0.6f * scale),
             Quaternion.FromToRotation(Vector3.up, AimDirection), scale);
     }
 
-    /// <summary>Kicks the body back against the barrel direction; a spring pulls it home.</summary>
+    // Kick back, spring returns
     public void Recoil(float distance)
     {
         Vector3 back = -AimDirection;
@@ -297,7 +269,7 @@ public class CannonRig : MonoBehaviour
         recoil = distance * transform.lossyScale.x * Juice.Capped(1.25f);   // Settings > Effects
         recoilVelocity = 0f;
 
-        squash = -fireStretch;   // stretched for a moment, then it settles
+        squash = -fireStretch;   // short stretch
         bodyMoving = true;
     }
 
@@ -315,8 +287,7 @@ public class CannonRig : MonoBehaviour
         modelAnimation.Play(clipName);
     }
 
-    // LateUpdate runs AFTER the animation, so the aim and the wheels always
-    // win over whatever the animation clip wrote into these transforms.
+    // After animation: aim + wheels win
     void LateUpdate()
     {
         UpdateBody();
@@ -324,7 +295,7 @@ public class CannonRig : MonoBehaviour
         if (barrelPivot != null)
             barrelPivot.rotation = transform.rotation * Quaternion.Euler(0f, 0f, -aimAngle) * pivotRest;
 
-        // Wheels: rolling distance / radius = angle (in radians).
+        // Wheel angle = distance / radius
         float x = transform.position.x;
         rolled += x - lastX;
         lastX = x;
@@ -333,7 +304,7 @@ public class CannonRig : MonoBehaviour
         for (int i = 0; i < wheelRest.Length; i++)
             wheels[i].rotation = transform.rotation * Quaternion.Euler(0f, 0f, degrees) * wheelRest[i];
 
-        // Ember rings, runes and the red-hot barrel.
+        // Rings, runes, red-hot barrel
         if (!Mathf.Approximately(heat, heatShown))
         {
             heatShown = Mathf.MoveTowards(heatShown < 0f ? heat : heatShown, heat, Time.deltaTime * 1.5f);
@@ -353,7 +324,7 @@ public class CannonRig : MonoBehaviour
             ringRenderer.SetPropertyBlock(block);
         }
 
-        // Runes: dark while cold, they light up from a streak of 2 (heat 0.4).
+        // Runes light up at streak 2
         if (runeRenderer != null && runeSlot >= 0)
         {
             float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 1f, heatShown));
@@ -362,7 +333,7 @@ public class CannonRig : MonoBehaviour
             runeRenderer.SetPropertyBlock(block, runeSlot);
         }
 
-        // Barrel: the iron starts to glow red from a streak of 2 and is red hot at 5.
+        // Barrel glows from streak 2, red hot at 5
         if (barrelRenderer != null && barrelIronSlot >= 0)
         {
             float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1f, heatShown));
@@ -372,7 +343,7 @@ public class CannonRig : MonoBehaviour
         }
     }
 
-    /// <summary>Flames from the vents from a streak of 3, fuse sparks from 2. Respects Settings > Effects.</summary>
+    // Flames at streak 3, sparks at 2 (Settings > Effects)
     void UpdateHeatParticles()
     {
         float strength = Juice.ParticlesOn ? Juice.Capped(1.5f) : 0f;
@@ -397,13 +368,13 @@ public class CannonRig : MonoBehaviour
 
         attachmentPop = Mathf.Min(1f, attachmentPop + Time.deltaTime / 0.35f);
 
-        // overshoot and settle (easeOutBack)
+        // easeOutBack
         float t = attachmentPop - 1f;
         float s = 1f + 2.7f * t * t * t + 1.7f * t * t;
         attachments[attachment].localScale = attachmentScale[attachment] * s;
     }
 
-    // ---- particle systems, built in code ------------------------------------
+    // --- Particle systems (code) ---
 
     ParticleSystem CreateFlames(Transform parent, Material material)
     {
@@ -465,7 +436,7 @@ public class CannonRig : MonoBehaviour
         return ps;
     }
 
-    /// <summary>An emitter that sits on "parent" and leaves its particles in the world.</summary>
+    // Emitter on parent, particles in world space
     static ParticleSystem NewEmitter(string name, Transform parent, Material material, int max)
     {
         GameObject go = new GameObject(name);
@@ -490,20 +461,20 @@ public class CannonRig : MonoBehaviour
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
-        renderer.sortingFudge = -10f;   // in front of the smoke
+        renderer.sortingFudge = -10f;   // in front of smoke
 
         return ps;
     }
 
-    /// <summary>Recoil spring and stretch. Scaled time: a freeze frame holds the pose.</summary>
+    // Recoil spring + stretch (scaled time)
     void UpdateBody()
     {
         if (body == null || !bodyMoving)
             return;
 
-        float dt = Mathf.Min(Time.deltaTime, 1f / 30f);   // keeps the spring stable on a slow frame
+        float dt = Mathf.Min(Time.deltaTime, 1f / 30f);   // stable on slow frames
 
-        // damped spring towards 0 (semi-implicit Euler)
+        // Damped spring (semi-implicit Euler)
         recoilVelocity += (-recoilStiffness * recoil - recoilDamping * recoilVelocity) * dt;
         recoil += recoilVelocity * dt;
         squash = Mathf.Lerp(squash, 0f, 1f - Mathf.Exp(-squashSpeed * dt));
@@ -520,7 +491,7 @@ public class CannonRig : MonoBehaviour
         body.localPosition = bodyRestPosition + transform.InverseTransformVector(kick);
         body.localScale = Vector3.Scale(bodyRestScale, new Vector3(1f + squash * 0.5f, 1f - squash, 1f + squash * 0.5f));
 
-        // The wheels roll with the recoil.
+        // Wheels roll with recoil
         rolled += kick.x - recoilRolledX;
         recoilRolledX = kick.x;
     }

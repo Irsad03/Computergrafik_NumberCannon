@@ -4,19 +4,7 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 
-/// <summary>
-/// The "click / tap stream" for the teacher.
-///
-/// While a child plays, the game quietly writes down:
-///   - which brick was aimed at first and how long the child aimed,
-///   - whether the first brick a ball touched was the right one,
-///   - how often a ball bounced off each task,
-///   - the two reflection answers after every wall.
-///
-/// That shows calculating versus guessing. Everything is stored in one JSON
-/// file per child (teacher_log_<name>.json). In a class it is also sent to
-/// Supabase (CloudSync), where the teacher sees it in the dashboard.
-/// </summary>
+// Teacher log per child: aim, first hit, bounces, reflections (JSON + CloudSync)
 public static class TeacherLog
 {
     [Serializable]
@@ -25,12 +13,12 @@ public static class TeacherLog
         public string task;
         public string table;
         public int world;
-        public int firstHits;     // first brick of a shot, and it was right
-        public int firstMisses;   // first brick of a shot, and it was wrong
-        public int bursts;        // every time the task was solved
-        public int bounces;       // every time a ball bounced off it
-        public int aimCount;      // how often it was the first aim target
-        public float aimTime;     // seconds spent aiming at it, summed up
+        public int firstHits;     // first brick of shot, right
+        public int firstMisses;   // first brick of shot, wrong
+        public int bursts;        // solved
+        public int bounces;       // bounced off
+        public int aimCount;      // first aim target
+        public float aimTime;     // total aim seconds
     }
 
     [Serializable]
@@ -61,7 +49,7 @@ public static class TeacherLog
     [Serializable]
     public class Data
     {
-        public string student;    // who played (PlayerProfile.Name)
+        public string student;    // PlayerProfile.Name
         public List<TaskStat> tasks = new List<TaskStat>();
         public List<Reflection> reflections = new List<Reflection>();
         public List<LevelRun> runs = new List<LevelRun>();
@@ -70,7 +58,7 @@ public static class TeacherLog
 
     static Data data;
 
-    // One log per child: teacher_log_<name>.json (without a name: teacher_log.json)
+    // teacher_log_<name>.json, without name teacher_log.json
     static string FilePath
     {
         get { return FilePathFor(PlayerProfile.HasName ? PlayerProfile.Name : ""); }
@@ -82,30 +70,26 @@ public static class TeacherLog
         return Path.Combine(Application.persistentDataPath, file);
     }
 
-    // The upload is limited (see Tools/supabase_setup.sql), so the lists that
-    // grow with every wall keep only the newest entries.
+    // Upload size limited: keep newest entries only
     const int MaxRuns = 500;
     const int MaxReflections = 300;
 
-    /// <summary>True when hits were recorded since the last upload request (e.g. a wall that was left in the middle).</summary>
+    // Unsent hits since last upload
     public static bool HasUnsent { get; private set; }
 
-    /// <summary>Called when another child logs in: the next access loads that child's log.</summary>
+    // Other child logged in: reload on next access
     public static void SwitchPlayer()
     {
         data = null;
     }
 
-    /// <summary>The whole log as JSON (for the upload).</summary>
+    // Whole log as JSON (upload)
     public static string ToJson()
     {
         return JsonUtility.ToJson(Current);
     }
 
-    /// <summary>
-    /// The log of any child on this computer as JSON, or null if there is none.
-    /// Used by the upload queue, which may send a child who is not logged in now.
-    /// </summary>
+    // Log of any local child as JSON, null if none (upload queue)
     public static string JsonFor(string name)
     {
         if (PlayerProfile.HasName && name == PlayerProfile.Name)
@@ -142,7 +126,7 @@ public static class TeacherLog
         }
     }
 
-    // ---------------------------------------------------------------- load / save
+    // --- Load / save ---
 
     static void Load()
     {
@@ -165,7 +149,7 @@ public static class TeacherLog
             data.student = DefaultStudentName();
     }
 
-    /// <summary>Without a player name: the Windows user name (every child has an own account at school).</summary>
+    // No player name: Windows user name
     static string DefaultStudentName()
     {
         try
@@ -175,7 +159,7 @@ public static class TeacherLog
         }
         catch (Exception)
         {
-            // some platforms do not tell the user name
+            // Some platforms hide the user name
         }
 
         return "Student";
@@ -199,7 +183,7 @@ public static class TeacherLog
         Save();
     }
 
-    // ---------------------------------------------------------------- recording
+    // --- Recording ---
 
     static TaskStat StatFor(MathTask task, int world)
     {
@@ -212,7 +196,7 @@ public static class TeacherLog
         return stat;
     }
 
-    /// <summary>Called when the cannon fires: which brick was aimed at, and for how long.</summary>
+    // On fire: aimed brick + aim time
     public static void RecordAim(MathTask aimed, int world, float seconds)
     {
         if (aimed == null)
@@ -224,7 +208,7 @@ public static class TeacherLog
         HasUnsent = true;
     }
 
-    /// <summary>Called for every brick a ball touches.</summary>
+    // Every brick a ball touches
     public static void RecordHit(MathTask task, int world, bool correct, bool firstOfShot)
     {
         TaskStat stat = StatFor(task, world);
@@ -268,9 +252,9 @@ public static class TeacherLog
         CloudSync.RequestUpload();
     }
 
-    // ---------------------------------------------------------------- reading
+    // --- Reading ---
 
-    /// <summary>How often a task went wrong. Used to bring it back more often.</summary>
+    // Miss count of a task (adaptive repeats)
     public static int MissCount(string taskText)
     {
         int misses = 0;

@@ -7,26 +7,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// EDITOR-ONLY HELPER.
-///
-/// Builds Number Cannon from the Blender exports in Assets/_Project/Art:
-/// import settings, materials, prefabs and both scenes (Title + Breakout).
-/// Everything is reproducible: after changing a model or a texture in
-/// Blender, export it again and run
-///
-///     Number Cannon > Rebuild Scenes and Prefabs
-///
-/// WARNING: that overwrites the two scenes and the prefabs. Changes you made
-/// by hand in the scenes are lost - put them into this script instead, or do
-/// not run it again.
-///
-/// Orientation of the Blender models: Blender looks at the front of a model
-/// along +Y with Z up. After the FBX import that front faces AWAY from the
-/// Unity camera, so every model sits inside a child called "Visual" that is
-/// turned by 180 degrees around Y. Result: Blender X = Unity X, Blender Z =
-/// Unity Y (up), Blender -Y (front) = towards the camera.
-/// </summary>
+// Editor only: rebuilds scenes + prefabs from Blender exports (overwrites manual edits)
 public static class NumberCannonSetup
 {
     const string Root = "Assets/_Project";
@@ -34,7 +15,7 @@ public static class NumberCannonSetup
     const string ModelDir = ArtDir + "/Models";
     const string TextureDir = ArtDir + "/Textures";
     const string BackgroundDir = ArtDir + "/Backgrounds";
-    const string JuiceDir = Root + "/Resources/Juice";          // pictures rendered in Blender for the UI
+    const string JuiceDir = Root + "/Resources/Juice";          // Blender UI renders
     const string PrefabDir = Root + "/Prefabs";
     const string MaterialDir = Root + "/Materials";
     const string SettingsDir = Root + "/Settings";
@@ -44,9 +25,9 @@ public static class NumberCannonSetup
 
     static readonly Quaternion Facing = Quaternion.Euler(0f, 180f, 0f);
 
-    static Dictionary<string, Material> M;      // all materials by name
+    static Dictionary<string, Material> M;      // materials by name
     static Material[] brickMaterials;
-    static GameObject smokePrefab;              // Blender juice, used by BuildCannonVisual
+    static GameObject smokePrefab;              // Blender smoke, used by BuildCannonVisual
     static GameObject dustPrefab;
 
     struct Clip
@@ -64,9 +45,7 @@ public static class NumberCannonSetup
         }
     }
 
-    // =====================================================================
-    //  ENTRY POINTS
-    // =====================================================================
+    // --- Entry points ---
 
     [MenuItem("Number Cannon/Rebuild Scenes and Prefabs", false, 1)]
     public static void BuildAll()
@@ -79,10 +58,10 @@ public static class NumberCannonSetup
         ConfigureModels();
         BuildMaterials();
 
-        // Prefabs are built in an empty scene.
+        // Prefabs in an empty scene
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        // Blender juice first: the cannon prefab needs the smoke.
+        // Juice first: cannon needs smoke
         smokePrefab = BuildEffectPrefab("Smoke", "Smoke.fbx", "Puff", 1.6f, 1.3f, new Color(4f, 1.5f, 0.3f), 0.35f);
         dustPrefab = BuildEffectPrefab("Dust", "Dust.fbx", "Dust", 1.9f, 1.35f, Color.black, 0f);
 
@@ -166,9 +145,7 @@ public static class NumberCannonSetup
             EditorApplication.Exit(1);
     }
 
-    // =====================================================================
-    //  PROJECT SETTINGS
-    // =====================================================================
+    // --- Project settings ---
 
     static void EnsureFolders()
     {
@@ -200,9 +177,7 @@ public static class NumberCannonSetup
         PlayerSettings.runInBackground = true;
     }
 
-    // =====================================================================
-    //  IMPORT SETTINGS
-    // =====================================================================
+    // --- Import settings ---
 
     static void ConfigureTextures()
     {
@@ -217,7 +192,7 @@ public static class NumberCannonSetup
             if (ti == null)
                 continue;
 
-            // backgrounds and the Blender UI films: sharp, transparent, no mipmaps
+            // Backgrounds + UI films: sharp, transparent, no mipmaps
             bool background = path.StartsWith(BackgroundDir) || path.StartsWith(JuiceDir);
 
             ti.sRGBTexture = true;
@@ -226,16 +201,16 @@ public static class NumberCannonSetup
             ti.wrapMode = background ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             ti.textureCompression = background ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
             ti.anisoLevel = 4;
-            ti.alphaIsTransparency = background;   // clean edges on the transparent depth layers
+            ti.alphaIsTransparency = background;   // clean transparent edges
             ti.SaveAndReimport();
         }
     }
 
     static void ConfigureModels()
     {
-        // The frame numbers are the same as on the Blender timeline.
+        // Frames = Blender timeline
         ConfigureModel("Ball.fbx",
-            new Clip("Launch", 1, 8, WrapMode.ClampForever),     // stretch when leaving the barrel
+            new Clip("Launch", 1, 8, WrapMode.ClampForever),     // barrel exit stretch
             new Clip("Squash", 15, 42));                         // impact, overshoot, settle
         ConfigureModel("Brick.fbx",
             new Clip("Wrong", 13, 68));                          // wobble + plaque flip
@@ -247,17 +222,17 @@ public static class NumberCannonSetup
         ConfigureModel("MenuButton.fbx");
         ConfigureModel("Torch.fbx");
 
-        // game juice from BlenderSource/scripts/build_juice.py (frame 0 = rest pose)
+        // Juice from build_juice.py (frame 0 = rest)
         ConfigureModel("Crate.fbx",
-            new Clip("Spawn", 10, 24),                            // pops out of the brick
-            new Clip("Hover", 30, 60, WrapMode.Loop),             // bobs, lid rattles
-            new Clip("Open", 70, 100, WrapMode.ClampForever));    // lid flies off, rays, sparks
+            new Clip("Spawn", 10, 24),                            // pops out of brick
+            new Clip("Hover", 30, 60, WrapMode.Loop),             // bob, lid rattle
+            new Clip("Open", 70, 100, WrapMode.ClampForever));    // lid off, rays, sparks
         ConfigureModel("BrickDrop.fbx",
-            new Clip("Drop", 10, 44));                            // falls from far above, pancakes, bounces
+            new Clip("Drop", 10, 44));                            // fall, squash, bounce
         ConfigureModel("Smoke.fbx",
-            new Clip("Puff", 10, 40, WrapMode.ClampForever));     // smoke out of the muzzle
+            new Clip("Puff", 10, 40, WrapMode.ClampForever));     // muzzle smoke
         ConfigureModel("Dust.fbx",
-            new Clip("Dust", 10, 50, WrapMode.ClampForever));     // dust cloud + bouncing stones
+            new Clip("Dust", 10, 50, WrapMode.ClampForever));     // dust + stones
     }
 
     static void ConfigureModel(string file, params Clip[] clips)
@@ -274,8 +249,8 @@ public static class NumberCannonSetup
         mi.useFileScale = true;
         mi.importCameras = false;
         mi.importLights = false;
-        mi.addCollider = false;                  // the prefab roots carry the colliders
-        mi.preserveHierarchy = true;             // keep the Blender object names
+        mi.addCollider = false;                  // colliders on prefab roots
+        mi.preserveHierarchy = true;             // keep Blender names
         mi.importNormals = ModelImporterNormals.Import;
         mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
@@ -325,11 +300,9 @@ public static class NumberCannonSetup
         mi.SaveAndReimport();
     }
 
-    // =====================================================================
-    //  MATERIALS
-    // =====================================================================
+    // --- Materials ---
 
-    /// <summary>Blender colours are linear; Unity material colours are sRGB.</summary>
+    // Blender linear -> Unity sRGB
     static Color Lin(float r, float g, float b)
     {
         return new Color(r, g, b, 1f).gamma;
@@ -401,12 +374,12 @@ public static class NumberCannonSetup
         Material mat = Asset(name, "Universal Render Pipeline/Unlit");
         mat.SetColor("_BaseColor", color);
         mat.SetTexture("_BaseMap", texture);
-        mat.SetFloat("_Cull", 0f);   // visible from both sides
+        mat.SetFloat("_Cull", 0f);   // double-sided
         EditorUtility.SetDirty(mat);
         return mat;
     }
 
-    /// <summary>Unlit picture with a transparent background (a background depth layer).</summary>
+    // Unlit transparent background layer
     static Material LayerMaterial(string name, Texture2D texture)
     {
         Material mat = Unlit(name, Color.white, texture);
@@ -425,7 +398,7 @@ public static class NumberCannonSetup
         return mat;
     }
 
-    /// <summary>Transparent, glowing material (shockwave, sparks, trail).</summary>
+    // Transparent glow (shockwave, sparks, trail)
     static Material Glow(string name, string shader, Color color, bool additive)
     {
         Material mat = Asset(name, shader);
@@ -450,7 +423,7 @@ public static class NumberCannonSetup
     {
         M = new Dictionary<string, Material>();
 
-        // ---- the six brick textures: three by Irsad, three by Esma ----------
+        // --- Brick textures (3 Irsad, 3 Esma) ---
         Texture2D basalt = Tex("Tex_BasaltEmber");
         brickMaterials = new[]
         {
@@ -462,7 +435,7 @@ public static class NumberCannonSetup
             Emissive(Lit("M_Brick_BasaltEmber", Color.white, basalt, 0.3f), new Color(1.5f, 0.45f, 0.10f), basalt),
         };
 
-        // ---- brick parts ---------------------------------------------------
+        // --- Brick parts ---
         Emissive(Lit("M_Plaque", Lin(0.896f, 0.791f, 0.578f), null, 0.45f), Lin(0.896f, 0.791f, 0.578f) * 0.22f);
         Emissive(Lit("M_BrickInner", Lin(0.479f, 0.051f, 0.003f), null, 0.1f), Color.black);
         Material shock = Asset("M_Shockwave", "NumberCannon/Shockwave");
@@ -472,12 +445,12 @@ public static class NumberCannonSetup
         Unlit("M_AimFrame", new Color(1.5f, 0.52f, 0.06f));
         Unlit("M_AimDot", new Color(1.5f, 0.58f, 0.10f));
 
-        // ---- cannonball ------------------------------------------------------
+        // --- Cannonball ---
         Emissive(Lit("M_BallIron", Lin(0.10f, 0.12f, 0.18f), null, 0.72f, 0.30f), Color.black);
         Glow("M_BallTrail", "Universal Render Pipeline/Particles/Unlit", Color.white, false);
         Glow("M_Spark", "Universal Render Pipeline/Particles/Unlit", Color.white, true);
 
-        // ---- cannon and crate (names match the Blender materials) --------------
+        // --- Cannon + crate (Blender names) ---
         Lit("M_CannonIron", Lin(0.07f, 0.085f, 0.125f), null, 0.68f, 0.35f);
         Lit("M_CannonWood", Color.white, Tex("Tex_DockWood"), 0.25f);
         Lit("M_CannonBand", Lin(0.02f, 0.022f, 0.03f), null, 0.5f, 0.3f);
@@ -485,44 +458,42 @@ public static class NumberCannonSetup
         Lit("M_CannonBore", Lin(0.004f, 0.004f, 0.006f), null, 0.1f);
         Emissive(Lit("M_EmberRing", Lin(1f, 0.30f, 0.04f), null, 0.5f), new Color(1.6f, 0.53f, 0.08f));
         Emissive(Lit("M_CrateGlow", Lin(1f, 0.55f, 0.12f), null, 0.5f), new Color(3f, 1.35f, 0.25f));
-        // streak runes (CannonRig drives their glow) and the power-up attachments
+        // Runes (glow by CannonRig) + power-up attachments
         Emissive(Lit("M_CannonRune", Lin(0.10f, 0.045f, 0.02f), null, 0.4f, 0.3f), Color.black);
         Lit("M_CannonRope", Lin(0.42f, 0.30f, 0.17f), null, 0.05f);
         Emissive(Lit("M_FrostIce", Lin(0.55f, 0.85f, 1f), null, 0.85f), new Color(0.35f, 0.9f, 1.6f));
         Emissive(Lit("M_AimLens", Lin(0.35f, 1f, 0.45f), null, 0.9f), new Color(0.5f, 2.2f, 0.7f));
 
-        // ---- juice: smoke, dust, debris (names match build_juice.py) -----------
-        // The smoke can glow for a moment (JuiceEffect), so it has the emission keyword.
+        // --- Juice: smoke, dust, debris (smoke has emission) ---
         Emissive(Lit("M_Smoke", Lin(0.62f, 0.60f, 0.74f), null, 0.05f), Color.black);
         Lit("M_Dust", Lin(0.55f, 0.42f, 0.30f), null, 0.05f);
         Lit("M_Debris", new Color(0.62f, 0.56f, 0.52f), Tex("Tex_Sandstone"), 0.1f);
 
-        // ---- fortress frame around the play field ---------------------------------
+        // --- Fortress frame ---
         Color stoneTint = new Color(0.34f, 0.35f, 0.56f);
         Tiled(Lit("M_Stone_Tower", stoneTint, Tex("Tex_Sandstone"), 0.1f), 1.1f, 10f);
         Tiled(Lit("M_Stone_Wide", stoneTint, Tex("Tex_Sandstone"), 0.1f), 8.8f, 1.7f);
         Lit("M_TorchWood", Lin(0.024f, 0.01f, 0.005f), null, 0.2f);
         Emissive(Lit("M_TorchFlame", Lin(1f, 0.434f, 0.117f), null, 0.5f), new Color(3.2f, 0.9f, 0.1f));
 
-        // ---- backgrounds: the Blender renders, shown exactly as rendered ------------
-        //      split into depth layers (sky, far towers, near wall, title frame, logo)
+        // --- Background depth layers (as rendered) ---
         Unlit("M_Layer_Sky", Color.white, Tex("Layer_Sky"));
         LayerMaterial("M_Layer_Far", Tex("Layer_Far"));
         LayerMaterial("M_Layer_Near", Tex("Layer_Near"));
         LayerMaterial("M_Layer_TitleFrame", Tex("Layer_TitleFrame"));
         LayerMaterial("M_Layer_TitleLogo", Tex("Layer_TitleLogo"));
 
-        // ---- title screen -----------------------------------------------------------
+        // --- Title screen ---
         Lit("M_ButtonStone", new Color(1f, 0.96f, 0.9f), Tex("Tex_Sandstone"), 0.15f);
 
-        // ---- 3D text (in Resources, so the shader is always part of the build) ------
+        // --- 3D text (Resources, shader in build) ---
         Material text = Asset("M_Text3D", "NumberCannon/Text3D", Root + "/Resources/Materials");
         EditorUtility.SetDirty(text);
 
         AssetDatabase.SaveAssets();
     }
 
-    /// <summary>Replaces the materials Unity imported from the FBX by the project materials with the same name.</summary>
+    // Swap FBX materials for project materials by name
     static void Remap(GameObject model, params string[] pairs)
     {
         Dictionary<string, Material> map = new Dictionary<string, Material>();
@@ -542,7 +513,7 @@ public static class NumberCannonSetup
                 {
                     if (name == pair.Key || name.StartsWith(pair.Key))
                     {
-                        // prefer the longest matching name
+                        // Longest matching name wins
                         if (replacement == null || pair.Key.Length > 0)
                             replacement = pair.Value;
                         if (name == pair.Key)
@@ -562,9 +533,7 @@ public static class NumberCannonSetup
         }
     }
 
-    // =====================================================================
-    //  SMALL BUILDING HELPERS
-    // =====================================================================
+    // --- Helpers ---
 
     static GameObject Model(string file, Transform parent, string name = "Model")
     {
@@ -591,7 +560,7 @@ public static class NumberCannonSetup
         return root.transform;
     }
 
-    /// <summary>Writes the imported hierarchy into the log - handy to check orientation and size.</summary>
+    // Log hierarchy (orientation / size check)
     static void Dump(string label, GameObject go)
     {
         System.Text.StringBuilder sb = new System.Text.StringBuilder("DUMP " + label + "\n");
@@ -634,11 +603,7 @@ public static class NumberCannonSetup
         }
     }
 
-    /// <summary>
-    /// A piece of 3D text. It is placed in WORLD space first (position and
-    /// rotation as the camera should see it) and then attached to its parent,
-    /// so the odd axes of imported FBX nodes do not matter.
-    /// </summary>
+    // 3D text placed in world space, then parented (ignores FBX axes)
     static Label3D Label(Transform parent, string name, string text, float height, Color color,
         Vector3 worldPosition, Quaternion worldRotation, float glow = 1f, float maxWidth = 0f)
     {
@@ -658,7 +623,7 @@ public static class NumberCannonSetup
         tm.color = color;
 
         MeshRenderer mr = go.GetComponent<MeshRenderer>();
-        mr.sharedMaterial = font.material;     // replaced by Label3D when the game starts
+        mr.sharedMaterial = font.material;     // replaced by Label3D at runtime
         mr.shadowCastingMode = ShadowCastingMode.Off;
         mr.receiveShadows = false;
 
@@ -681,23 +646,20 @@ public static class NumberCannonSetup
     static readonly Color InfoBlue = new Color(0.10f, 0.25f, 0.62f);
     static readonly Color NumberOrange = new Color(1f, 0.70f, 0.32f);
 
-    // =====================================================================
-    //  PREFABS
-    // =====================================================================
+    // --- Prefabs ---
 
     static GameObject BuildBallVisual(GameObject root, float radius, bool withNumber, out GameObject model)
     {
-        // "Visual" is the contact point of the squash (see BallController.AlignSquash):
-        // at rest it sits on the left side of the ball.
+        // "Visual" = squash contact point, left side at rest
         GameObject visual = Child("Visual", root.transform);
         visual.transform.localPosition = new Vector3(-radius, 0f, 0f);
 
-        // The Blender ball has a diameter of 1.
+        // Blender ball diameter 1
         model = Model("Ball.fbx", visual.transform);
         model.transform.localScale = Vector3.one * (radius * 2f);
         Remap(model, "M_CannonIron", "M_BallIron");
 
-        // The number glows on the ball, slightly in front of it (only the game ball carries one).
+        // Glowing number (game ball only)
         if (withNumber)
         {
             Transform unrotate = Find(model, "Ball_Unrotate");
@@ -752,11 +714,11 @@ public static class NumberCannonSetup
         ball.numberLabel = root.GetComponentInChildren<Label3D>();
         ball.ballRenderer = Find(model, "Ball").GetComponent<Renderer>();
 
-        SetLayer(root, 2);   // "Ignore Raycast": the aim line must not hit the ball
+        SetLayer(root, 2);   // "Ignore Raycast" for aim line
         return SavePrefab(root, "Ball");
     }
 
-    /// <summary>The ball the title cannon shoots at the buttons: only the look, no physics.</summary>
+    // Title ball: look only, no physics
     static GameObject BuildTitleBallPrefab()
     {
         GameObject root = new GameObject("TitleBall");
@@ -764,14 +726,14 @@ public static class NumberCannonSetup
         return SavePrefab(root, "TitleBall");
     }
 
-    /// <summary>Puts the Blender cannon under "parent" and wires up the CannonRig on "rigOwner".</summary>
+    // Blender cannon under parent, CannonRig wired on rigOwner
     static GameObject BuildCannonVisual(GameObject rigOwner)
     {
         GameObject visual = Child("Visual", rigOwner.transform);
         visual.transform.localRotation = Facing;
 
         GameObject model = Model("Cannon.fbx", visual.transform);
-        Remap(model);   // the Blender material names are the same as the project's
+        Remap(model);   // same material names
 
         CannonRig rig = rigOwner.AddComponent<CannonRig>();
         rig.barrelPivot = Find(model, "Barrel_Pivot");
@@ -783,10 +745,10 @@ public static class NumberCannonSetup
         rig.ringRenderer = Find(model, "Barrel_Rings").GetComponent<Renderer>();
         rig.modelAnimation = model.GetComponent<Animation>();
 
-        // muzzle flash: a short burst of sparks (placed by CannonRig when firing)
+        // Muzzle flash sparks
         GameObject flashGo = Child("Muzzle Flash", rigOwner.transform);
         rig.muzzleFlash = BuildSparks(flashGo, 22, 3f, 8f, 0.1f, 0.24f, 24f);
-        rig.smokePrefab = smokePrefab;    // Blender smoke puff, spawned by CannonRig.PlayFire
+        rig.smokePrefab = smokePrefab;    // Blender smoke puff
 
         return model;
     }
@@ -842,7 +804,7 @@ public static class NumberCannonSetup
         GameObject root = new GameObject("Cannon");
         root.transform.position = new Vector3(0f, PlayArea.PaddleY, 0f);
 
-        // The carriage: this is the part that catches the ball, like a paddle.
+        // Carriage catches like a paddle
         BoxCollider carriage = root.AddComponent<BoxCollider>();
         carriage.center = new Vector3(0f, 0.03f, 0f);
         carriage.size = new Vector3(2.2f, 0.72f, 0.8f);
@@ -857,8 +819,7 @@ public static class NumberCannonSetup
         CannonRig rig = root.GetComponent<CannonRig>();
         controller.rig = rig;
 
-        // The barrel catches too. Its collider hangs on the pivot, so it tilts
-        // together with the barrel.
+        // Barrel collider on pivot, tilts along
         Vector3 pivot = rig.barrelPivot.position;
         Vector3 muzzle = rig.muzzle.position;
         float length = Vector3.Distance(pivot, muzzle);
@@ -872,11 +833,11 @@ public static class NumberCannonSetup
 
         Debug.Log("CANNON pivot " + pivot.ToString("0.00") + " muzzle " + muzzle.ToString("0.00") + " (the barrel must point UP: y of muzzle > y of pivot)");
 
-        SetLayer(root, 1);   // "TransparentFX": the aim line must not hit the cannon
+        SetLayer(root, 1);   // "TransparentFX" for aim line
         return SavePrefab(root, "Cannon");
     }
 
-    /// <summary>Front (task) and back (fact) label on a plaque. The back one is upside down until the plaque flips.</summary>
+    // Plaque labels: front task, back fact (upside down)
     static void PlaqueLabels(Transform plaque, out Label3D front, out Label3D back)
     {
         float s = PlayArea.BrickScale;
@@ -911,10 +872,7 @@ public static class NumberCannonSetup
 
         PlaqueLabels(Find(model, "B_Plaque"), out brick.frontLabel, out brick.backLabel);
 
-        // Build-up of a new wall: BrickDrop.fbx only holds an animated empty
-        // (Blender clip "Drop"). BlenderMotion copies its movement onto
-        // "Visual". The driver has the same turn and scale as "Visual", so
-        // Blender units match the brick.
+        // Wall drop: BlenderMotion copies "Drop" empty onto "Visual"
         GameObject dropDriver = Child("Drop Driver", root.transform);
         dropDriver.transform.localRotation = Facing;
         dropDriver.transform.localScale = Vector3.one * PlayArea.BrickScale;
@@ -926,11 +884,9 @@ public static class NumberCannonSetup
         drop.target = visual.transform;
         drop.clipName = "Drop";
         brick.dropIn = drop;
-        brick.landDustPrefab = dustPrefab;                      // dust puff under every landing brick
+        brick.landDustPrefab = dustPrefab;                      // landing dust
 
-        // Outline for "this brick is aimed at": four glowing bars around the
-        // brick, as deep as the brick. (A slab behind the brick only works
-        // with a flat camera; the tilted 3D camera would look past it.)
+        // Aim outline: four glowing bars (works with tilted camera)
         GameObject frame = Child("Aim Frame", root.transform);
         const float bar = 0.07f;
         const float gap = 0.02f;
@@ -968,7 +924,7 @@ public static class NumberCannonSetup
 
         burst.modelAnimation = model.GetComponent<Animation>();
 
-        // The fragments, and which of their material slots is the outside.
+        // Fragments + outer material slots
         List<Renderer> fragments = new List<Renderer>();
         List<int> outer = new List<int>();
         foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
@@ -985,8 +941,7 @@ public static class NumberCannonSetup
 
         PlaqueLabels(Find(model, "A_Plaque"), out burst.frontLabel, out burst.backLabel);
 
-        // The big fact. Its anchor is animated in Blender (it has scale 0 in
-        // the rest pose), so the label is attached with local values.
+        // Fact on Blender-animated anchor, local values
         Transform anchor = Find(model, "Fact_Anchor");
         Label3D fact = Label(null, "Fact", "7 × 8 = 56", 0.5f, new Color(1f, 0.50f, 0.12f),
             Vector3.zero, Quaternion.identity, 1.7f, 3.2f);
@@ -1000,7 +955,7 @@ public static class NumberCannonSetup
         burst.shockwaveRenderer = shock.GetComponent<Renderer>();
         NoShadows(shock.gameObject);
 
-        // Orange flash light in front of the brick.
+        // Orange flash light
         GameObject lightGo = Child("Flash", root.transform);
         lightGo.transform.localPosition = new Vector3(0f, 0f, -1.1f);
         Light flash = lightGo.AddComponent<Light>();
@@ -1021,13 +976,13 @@ public static class NumberCannonSetup
 
         GameObject visual = Child("Visual", root.transform);
         visual.transform.localRotation = Facing;
-        visual.transform.localScale = Vector3.one * 1.9f;   // the Blender crate is 0.5 units: big on purpose
+        visual.transform.localScale = Vector3.one * 1.9f;   // Blender crate 0.5 units, big on purpose
 
         GameObject model = Model("Crate.fbx", visual.transform);
         Remap(model);
         powerUp.modelAnimation = model.GetComponent<Animation>();
 
-        // the glowing emblems are on the body (the lid flies off when the crate opens)
+        // Emblems on body (lid flies off)
         Renderer renderer = Find(model, "Crate_Body").GetComponent<Renderer>();
         if (renderer == null)
             renderer = model.GetComponentInChildren<Renderer>();
@@ -1041,10 +996,7 @@ public static class NumberCannonSetup
         return SavePrefab(root, "PowerUp");
     }
 
-    /// <summary>
-    /// A Blender effect that plays one clip and removes itself (JuiceEffect).
-    /// "glow" makes the whole model glow for "glowTime" seconds at the start.
-    /// </summary>
+    // One-shot Blender effect (JuiceEffect), optional start glow
     static GameObject BuildEffectPrefab(string name, string file, string clip, float lifetime, float scale,
         Color glow, float glowTime)
     {
@@ -1056,7 +1008,7 @@ public static class NumberCannonSetup
         visual.transform.localScale = Vector3.one * scale;
 
         GameObject model = Model(file, visual.transform);
-        Remap(model);   // the Blender material names are the same as the project's
+        Remap(model);   // same material names
 
         effect.modelAnimation = model.GetComponent<Animation>();
         effect.clipName = clip;
@@ -1069,9 +1021,7 @@ public static class NumberCannonSetup
         return SavePrefab(root, name);
     }
 
-    // =====================================================================
-    //  SHARED SCENE PARTS
-    // =====================================================================
+    // --- Shared scene parts ---
 
     static VolumeProfile BuildPostFx()
     {
@@ -1081,8 +1031,7 @@ public static class NumberCannonSetup
         VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
         AssetDatabase.CreateAsset(profile, path);
 
-        // Bloom makes everything brighter than 1 glow: the number on the
-        // ball, the ember rings, the fact text, the torches.
+        // Bloom for values > 1
         Bloom bloom = profile.Add<Bloom>(true);
         bloom.intensity.value = 0.8f;
         bloom.threshold.value = 1.0f;
@@ -1094,7 +1043,7 @@ public static class NumberCannonSetup
         vignette.smoothness.value = 0.45f;
         AssetDatabase.AddObjectToAsset(vignette, profile);
 
-        // Neutral keeps the colours of the Blender backgrounds as rendered.
+        // Neutral tonemapping keeps Blender colours
         Tonemapping tonemapping = profile.Add<Tonemapping>(true);
         tonemapping.mode.value = TonemappingMode.Neutral;
         AssetDatabase.AddObjectToAsset(tonemapping, profile);
@@ -1104,11 +1053,7 @@ public static class NumberCannonSetup
         return profile;
     }
 
-    /// <summary>
-    /// A perspective camera, slightly tilted, as the child of a CameraRig
-    /// (the rig drifts after the cannon or the menu selection and keeps
-    /// looking at the play field; the camera child does the shake).
-    /// </summary>
+    // Tilted perspective camera under CameraRig
     static Camera BuildCamera(bool fitPlayField, float distance, float pitch)
     {
         GameObject rigGO = new GameObject("Camera Rig");
@@ -1147,7 +1092,7 @@ public static class NumberCannonSetup
 
     static void BuildLights(VolumeProfile postFx)
     {
-        // Warm key light from the upper left: the torch side.
+        // Warm key light, upper left
         GameObject keyGO = new GameObject("Key Light");
         Light key = keyGO.AddComponent<Light>();
         key.type = LightType.Directional;
@@ -1157,7 +1102,7 @@ public static class NumberCannonSetup
         key.shadowStrength = 0.7f;
         keyGO.transform.rotation = Quaternion.Euler(38f, -32f, 0f);
 
-        // Cool moonlight from the other side fills the shadows.
+        // Cool moonlight fill
         GameObject fillGO = new GameObject("Fill Light");
         Light fill = fillGO.AddComponent<Light>();
         fill.type = LightType.Directional;
@@ -1175,10 +1120,7 @@ public static class NumberCannonSetup
         volume.sharedProfile = postFx;
     }
 
-    /// <summary>
-    /// The Blender background split into depth layers (BlenderSource/scripts/render_layers.py).
-    /// Each entry: material, distance from the camera, overscan.
-    /// </summary>
+    // Background depth layers (render_layers.py): material, distance, overscan
     static void BuildBackdropLayers(params (string material, float distance, float overscan)[] entries)
     {
         GameObject root = new GameObject("Backdrop Layers");
@@ -1238,7 +1180,7 @@ public static class NumberCannonSetup
         GameObject model = Model("Torch.fbx", visual.transform);
         Remap(model);
 
-        // Scale the Blender torch to a height of about 1.1 units.
+        // Torch height ~1.1 units
         Bounds bounds = new Bounds(torch.transform.position, Vector3.zero);
         foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
             bounds.Encapsulate(r.bounds);
@@ -1256,41 +1198,36 @@ public static class NumberCannonSetup
         light.shadows = LightShadows.None;
     }
 
-    // =====================================================================
-    //  GAME SCENE
-    // =====================================================================
+    // --- Game scene ---
 
     static void BuildGameScene(GameObject ballPrefab, GameObject cannonPrefab, GameObject brickPrefab,
         GameObject powerUpPrefab, VolumeProfile postFx)
     {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        // A little above the field, looking down by 8 degrees: you see the top
-        // of the cannon and the parapet, the inner sides of the towers.
+        // Slightly above, 8° down
         Camera gameCam = BuildCamera(true, 16f, 8f);
         BuildLights(postFx);
 
-        // The skyline in three depth layers far behind the play field.
+        // Skyline, 3 depth layers
         BuildBackdropLayers(
             ("M_Layer_Sky", 75f, 1.15f),
             ("M_Layer_Far", 50f, 1.15f),
             ("M_Layer_Near", 34f, 1.15f));
 
-        // ---------- play field ----------
+        // --- Play field ---
         GameObject play = new GameObject("Play Area");
 
         float hw = PlayArea.HalfWidth;
         float hh = PlayArea.HalfHeight;
         float t = PlayArea.WallThickness;
 
-        // invisible physical limits (there is no bottom wall: the ball must be able to fall out)
+        // Invisible walls, no bottom
         Wall("Wall Left", play.transform, new Vector3(-hw - t * 0.5f, 0f, 0f), new Vector3(t, PlayArea.Height + 3f, 2f));
         Wall("Wall Right", play.transform, new Vector3(hw + t * 0.5f, 0f, 0f), new Vector3(t, PlayArea.Height + 3f, 2f));
         Wall("Wall Top", play.transform, new Vector3(0f, hh + t * 0.5f, 0f), new Vector3(PlayArea.Width + 2f, t, 2f));
 
-        // the visible fortress frame: two towers, a lintel and the parapet the cannon rolls on.
-        // They reach further back (z > 0) than the play field, so the tilted
-        // perspective camera shows their inner sides and the top of the parapet.
+        // Fortress frame, deeper than the field for 3D look
         Block("Tower Left", play.transform, new Vector3(-hw - 1.3f, 0f, 0.4f), new Vector3(2.6f, 13f, 2.6f), "M_Stone_Tower");
         Block("Tower Right", play.transform, new Vector3(hw + 1.3f, 0f, 0.4f), new Vector3(2.6f, 13f, 2.6f), "M_Stone_Tower");
         Block("Lintel", play.transform, new Vector3(0f, hh + 1f, 0.4f), new Vector3(PlayArea.Width + 5.2f, 2f, 2.6f), "M_Stone_Wide");
@@ -1299,7 +1236,7 @@ public static class NumberCannonSetup
         Torch(play.transform, new Vector3(-hw - 0.62f, -2.9f, -1.0f));
         Torch(play.transform, new Vector3(hw + 0.62f, -2.9f, -1.0f));
 
-        // ---------- game logic ----------
+        // --- Game logic ---
         GameObject game = new GameObject("Game");
 
         GameObject managerGO = Child("Game Manager", game.transform);
@@ -1317,7 +1254,7 @@ public static class NumberCannonSetup
         cannon.transform.SetParent(game.transform, false);
         cannon.transform.position = new Vector3(0f, PlayArea.PaddleY, 0f);
 
-        // The camera drifts a little after the cannon (only when the player moves it).
+        // Camera follows the cannon
         CameraRig cameraRig = gameCam.GetComponentInParent<CameraRig>();
         cameraRig.follow = cannon.transform;
         cameraRig.followFactor = new Vector2(0.1f, 0f);
@@ -1346,23 +1283,19 @@ public static class NumberCannonSetup
         Debug.Log("Scene saved: " + EditorSceneManager.SaveScene(scene, GameScene) + " -> " + GameScene);
     }
 
-    // =====================================================================
-    //  TITLE SCENE
-    // =====================================================================
+    // --- Title scene ---
 
     static void BuildTitleScene(GameObject titleBallPrefab, GameObject burstPrefab, VolumeProfile postFx)
     {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        // Slightly tilted perspective camera; TitleMenu moves it a little with the selection.
+        // Tilted camera, moved by TitleMenu
         BuildCamera(false, 15f, 6f);
         BuildLights(postFx);
 
-        // The Blender title picture in five depth layers: sky, far towers, near
-        // wall, the fortress frame (about as deep as the buttons, the cannon
-        // stands on its parapet) and the golden logo, which floats in front.
+        // Title picture, 5 depth layers (logo in front)
         BuildBackdropLayers(
-            ("M_Layer_Sky", 75f, 1.08f),     // the camera only drifts a little here: less overscan keeps the moon in view
+            ("M_Layer_Sky", 75f, 1.08f),     // less overscan keeps the moon in view
             ("M_Layer_Far", 50f, 1.08f),
             ("M_Layer_Near", 34f, 1.08f),
             ("M_Layer_TitleFrame", 15.8f, 1.04f),
@@ -1371,14 +1304,14 @@ public static class NumberCannonSetup
         GameObject audio = new GameObject("Audio");
         audio.AddComponent<AudioManager>();
 
-        // ---------- the cannon, standing on the battlements ----------
+        // --- Cannon on battlements ---
         GameObject cannon = new GameObject("Title Cannon");
         cannon.transform.position = new Vector3(-4.7f, -2.72f, -0.4f);
         cannon.transform.localScale = Vector3.one * 1.5f;
         BuildCannonVisual(cannon);
         CannonRig rig = cannon.GetComponent<CannonRig>();
 
-        // ---------- the three stone buttons ----------
+        // --- Stone buttons ---
         string[] names = { "PLAY", "SETTINGS", "QUIT" };
         float[] heights = { 0.95f, -0.45f, -1.85f };
         Transform[] buttons = new Transform[names.Length];
@@ -1401,25 +1334,23 @@ public static class NumberCannonSetup
             buttons[i] = button.transform;
         }
 
-        // ---------- menu logic ----------
+        // --- Menu logic ---
         GameObject menuGO = new GameObject("Title Menu");
         TitleMenu menu = menuGO.AddComponent<TitleMenu>();
         menu.cannon = rig;
         menu.buttons = buttons;
         menu.ballPrefab = titleBallPrefab;
         menu.dotMaterial = M["M_AimDot"];
-        menu.burstPrefab = burstPrefab;            // a shot button explodes like a solved brick
+        menu.burstPrefab = burstPrefab;            // explodes like a brick
         menu.buttonMaterial = M["M_ButtonStone"];
 
         EditorSceneManager.MarkSceneDirty(scene);
         Debug.Log("Scene saved: " + EditorSceneManager.SaveScene(scene, TitleScene) + " -> " + TitleScene);
     }
 
-    // =====================================================================
-    //  CLEAN UP
-    // =====================================================================
+    // --- Clean up ---
 
-    /// <summary>Removes the assets of the whitelabel template that Number Cannon replaced.</summary>
+    // Remove replaced whitelabel assets
     static void RemoveWhitelabelLeftovers()
     {
         string[] old =
@@ -1429,7 +1360,7 @@ public static class NumberCannonSetup
             PrefabDir + "/Brick_4.prefab", PrefabDir + "/Brick_5.prefab",
             MaterialDir + "/M_Paddle.mat", MaterialDir + "/M_Ball.mat", MaterialDir + "/M_Wall.mat",
             MaterialDir + "/M_Backdrop.mat", MaterialDir + "/M_Burst.mat", MaterialDir + "/M_Trail.mat",
-            MaterialDir + "/M_Backdrop_Game.mat", MaterialDir + "/M_Backdrop_Title.mat",   // replaced by the depth layers
+            MaterialDir + "/M_Backdrop_Game.mat", MaterialDir + "/M_Backdrop_Title.mat",   // replaced by depth layers
             MaterialDir + "/M_Brick_1.mat", MaterialDir + "/M_Brick_2.mat", MaterialDir + "/M_Brick_3.mat",
             MaterialDir + "/M_Brick_4.mat", MaterialDir + "/M_Brick_5.mat",
             SettingsDir + "/PostFX_Profile.asset",

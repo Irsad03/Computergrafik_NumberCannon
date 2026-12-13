@@ -1,17 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// The reward for correct math: the brick breaks into 17 chunks.
-///
-/// The movement comes from Blender (clip "Destroy", scene 03 of the .blend):
-/// a short build-up with glowing cracks, then the fragments fly apart, the
-/// plaque spins away, a shockwave expands and the solved fact pops up big.
-///
-/// Things an FBX file cannot carry are added here with the same timing as in
-/// Blender: the orange flash light, the glow of the cracks and the fading of
-/// the shockwave. Frame numbers in the comments are Blender frames; the clip
-/// starts at frame 8 and runs at 30 frames per second.
-/// </summary>
+// Brick burst (Blender clip "Destroy", 17 chunks) + flash, crack glow, shockwave fade
 public class BrickBurst : MonoBehaviour
 {
     [Header("Parts of the model")]
@@ -36,16 +25,16 @@ public class BrickBurst : MonoBehaviour
     float power = 1f;
     MaterialPropertyBlock block;
 
-    // glow of the cracks (Blender: M_Brick_Inner emission, frames 8 - 50)
+    // Crack glow (Blender frames 8-50)
     static readonly AnimationCurve CrackGlow = new AnimationCurve(
         new Keyframe(F(8), 0f), new Keyframe(F(16), 3.5f), new Keyframe(F(17), 5f),
         new Keyframe(F(32), 1.2f), new Keyframe(F(50), 0f));
 
-    // flash light (Blender: A_Burst_Flash energy, frames 16 - 27)
+    // Flash light (frames 16-27)
     static readonly AnimationCurve FlashLight = new AnimationCurve(
         new Keyframe(F(16), 0f), new Keyframe(F(17), 1f), new Keyframe(F(20), 0.28f), new Keyframe(F(27), 0f));
 
-    // shockwave brightness (Blender: M_Shockwave emission, frames 16 - 25)
+    // Shockwave glow (frames 16-25)
     static readonly AnimationCurve ShockGlow = new AnimationCurve(
         new Keyframe(F(16), 0f), new Keyframe(F(17), 1f), new Keyframe(F(21), 0.35f), new Keyframe(F(25), 0f));
 
@@ -54,21 +43,16 @@ public class BrickBurst : MonoBehaviour
         return (blenderFrame - ClipStartFrame) / Fps;
     }
 
-    /// <summary>Starts the effect. "power" grows with the streak: a bigger boom.</summary>
+    // Start; power grows with streak
     public void Play(MathTask task, Material bodyMaterial, float burstPower)
     {
         Begin(task.text, task.fact, task.fact, bodyMaterial, burstPower, 0f);
     }
 
-    /// <summary>
-    /// The same explosion for something that is not a task brick: the stone
-    /// buttons on the title screen. There is no plaque, the build-up is
-    /// skipped (the button bursts the moment the cannonball arrives) and
-    /// "bigText" pops up where a brick would show its fact.
-    /// </summary>
+    // Same burst for title buttons: no plaque, no build-up
     public void PlayPlain(string bigText, Material bodyMaterial, float burstPower)
     {
-        // start right before the burst frame (Blender frame 17)
+        // Start before burst frame 17
         Begin("", "", bigText, bodyMaterial, burstPower, F(16f));
 
         if (frontLabel != null && frontLabel.transform.parent != null)
@@ -85,7 +69,7 @@ public class BrickBurst : MonoBehaviour
         if (backLabel != null) backLabel.Text = back;
         if (factLabel != null) factLabel.Text = fact;
 
-        // Give the fragments the texture of the brick they come from.
+        // Fragments use brick texture
         if (bodyMaterial != null && fragmentRenderers != null)
         {
             for (int i = 0; i < fragmentRenderers.Length; i++)
@@ -126,7 +110,7 @@ public class BrickBurst : MonoBehaviour
         if (block == null)
             return;
 
-        // glowing cracks on the inside faces of the fragments
+        // Crack glow on inner faces
         Color crack = new Color(1f, 0.20f, 0.02f) * CrackGlow.Evaluate(t);
         if (fragmentRenderers != null)
         {

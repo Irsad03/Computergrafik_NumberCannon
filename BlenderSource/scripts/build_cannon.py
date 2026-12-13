@@ -1,39 +1,4 @@
-"""
-Number Cannon - builds the cannon from scratch.
-(The power-up crate moved to build_juice.py: it now has a lid and animations.)
-
-    blender --background --python BlenderSource/scripts/build_cannon.py -- <project folder>
-
-Writes
-    BlenderSource/NumberCannon_Cannon.blend          (open this one in Blender)
-    BlenderSource/renders/Cannon_Preview.png         (beauty shot)
-    BlenderSource/renders/Cannon_GameView.png        (flat front view, as seen in the game)
-    Assets/_Project/Art/Models/Cannon.fbx            (with the Fire and Catch animation)
-
-Everything is modelled at game scale: 1 Blender unit = 1 Unity unit, the
-carriage is 2.2 wide, the origin is the middle of the carriage.
-
-Hierarchy (the names are used by the Unity scripts, do not rename):
-
-    Cannon_Root
-      Carriage            wooden gun carriage with iron straps   (animated: kick)
-        Wheel_FL/FR/BL/BR four wheels, turn around Y
-      Barrel_Pivot        rotate this around Y to aim
-        Barrel            iron barrel                             (animated: recoil)
-          Barrel_Rings    glowing ember rings (heat up with the streak)
-          Barrel_Runes    math runes (+ - x : =), the heat vent slits and the
-                          ember on the fuse: dark when cold, glow with the streak
-          Fuse            a short fuse on the front, sparks at a streak
-            Fuse_Tip      empty at the end of the fuse (spark emitter)
-          Heat_Vent       empty in front of the vent slits (flame emitter)
-          Attach_Scatter  power-up attachments, hidden until the power-up is
-          Attach_Slow     active (Unity shows one at a time; the order is the
-          Attach_Aim      order of PowerUpType: Scatter Shot, Slow Rebound,
-          Attach_Hot      Aim Line, Hot Shot)
-        Muzzle            empty at the muzzle, the ball sits here
-
-Timeline (30 fps):  Fire = frames 0-24,  Catch = frames 30-48
-"""
+"""Builds the cannon (.blend, previews, Cannon.fbx); object names used by Unity, do not rename"""
 import bpy
 import bmesh
 import os
@@ -55,9 +20,7 @@ scene.frame_start = 0
 scene.frame_end = 48
 
 
-# --------------------------------------------------------------------------
-# materials
-# --------------------------------------------------------------------------
+# --- Materials ---
 def principled(name, base, metallic=0.0, rough=0.5, emission=None, strength=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -79,7 +42,7 @@ M_EMBER = principled("M_EmberRing", (1.0, 0.30, 0.04), rough=0.4,
                      emission=(1.0, 0.25, 0.02), strength=4.0)
 M_GLOW = principled("M_CrateGlow", (1.0, 0.55, 0.12), rough=0.4,
                     emission=(1.0, 0.45, 0.08), strength=3.0)
-# streak juice + power-up attachments (Unity drives the rune glow)
+# Streak juice + attachments (Unity drives rune glow)
 M_RUNE = principled("M_CannonRune", (0.10, 0.045, 0.02), metallic=0.3, rough=0.5,
                     emission=(1.0, 0.42, 0.06), strength=3.0)
 M_ROPE = principled("M_CannonRope", (0.42, 0.30, 0.17), rough=0.9)
@@ -102,9 +65,7 @@ MATS = [M_IRON, M_WOOD, M_BAND, M_BRASS, M_BORE, M_EMBER, M_GLOW, M_RUNE, M_ROPE
 IRON, WOOD, BAND, BRASS, BORE, EMBER, GLOW, RUNE, ROPE, FROST, LENS = range(11)
 
 
-# --------------------------------------------------------------------------
-# small modelling toolbox (everything is added into one bmesh per object)
-# --------------------------------------------------------------------------
+# --- Modelling toolbox (one bmesh per object) ---
 def add_box(bm, size, loc, mat, bevel=0.015, rot=None):
     old_faces = set(bm.faces)
     old_verts = set(bm.verts)
@@ -113,7 +74,7 @@ def add_box(bm, size, loc, mat, bevel=0.015, rot=None):
     if bevel > 0:
         edges = list({e for v in r["verts"] for e in v.link_edges})
         bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=2, profile=0.5, affect='EDGES')
-    # everything that did not exist before belongs to this box
+    # New verts belong to this box
     verts = [v for v in bm.verts if v not in old_verts]
     faces = [f for f in bm.faces if f not in old_faces]
     if rot is not None:
@@ -126,7 +87,7 @@ def add_box(bm, size, loc, mat, bevel=0.015, rot=None):
 
 
 def add_lathe(bm, profile, mat, segments=40, matrix=None, mats=None):
-    """Revolve a list of (radius, height) points around Z. mats: optional material per segment."""
+    """Revolve (radius, height) points around Z, optional material per segment"""
     rings = []
     for (r, h) in profile:
         if r <= 1e-6:
@@ -176,7 +137,7 @@ def add_cylinder(bm, radius, depth, loc, mat, axis='Y', segments=28, bevel=0.0, 
 
 
 def add_ring(bm, radius, tube, half_width, height, mat, segments=40, matrix=None):
-    """A flat reinforcing band around Z at 'height' (rounded rectangle cross-section)."""
+    """Flat band around Z at height (rounded cross-section)"""
     r0 = radius - tube * 0.2
     r1 = radius + tube
     w = half_width
@@ -234,10 +195,8 @@ def empty(name, parent=None, loc=(0, 0, 0), size=0.15):
     return e
 
 
-# --------------------------------------------------------------------------
-# cannon
-# --------------------------------------------------------------------------
-PIVOT_Z = 0.44          # height of the trunnion above the carriage centre
+# --- Cannon ---
+PIVOT_Z = 0.44          # trunnion height above carriage centre
 BARREL_LEN = 1.02       # pivot -> muzzle
 WHEEL_R = 0.30
 WHEEL_X = 0.74
@@ -246,51 +205,51 @@ WHEEL_Y = 0.43
 
 root = empty("Cannon_Root", size=0.4)
 
-# ---- carriage -------------------------------------------------------------
+# --- Carriage ---
 bm = bmesh.new()
-# bed: two stacked beams, a classic stepped truck carriage seen from the side
+# Bed: two stepped beams
 add_box(bm, (2.06, 0.62, 0.20), (0, 0, -0.14), WOOD, bevel=0.025)
 add_box(bm, (1.56, 0.58, 0.14), (0, 0, 0.03), WOOD, bevel=0.02)
-# cheeks (front and back) that carry the trunnion: three steps each
+# Cheeks carrying the trunnion, 3 steps
 for y in (-0.31, 0.31):
     add_box(bm, (1.20, 0.09, 0.20), (0, y, 0.18), WOOD, bevel=0.018)
     add_box(bm, (0.80, 0.09, 0.18), (0, y, 0.35), WOOD, bevel=0.018)
     add_box(bm, (0.44, 0.09, 0.14), (0, y, 0.49), WOOD, bevel=0.018)
-    # iron cap square holding the trunnion + brass boss
+    # Cap square + brass boss
     add_box(bm, (0.30, 0.035, 0.24), (0, y * 1.16, PIVOT_Z), BAND, bevel=0.012)
     add_cylinder(bm, 0.085, 0.05, (0, y * 1.27, PIVOT_Z), BRASS, axis='Y', bevel=0.012)
-# iron straps around the bed
+# Iron straps
 for x in (-0.86, -0.36, 0.36, 0.86):
     add_box(bm, (0.075, 0.66, 0.23), (x, 0, -0.14), BAND, bevel=0.008)
-# rivets on the straps, front and back
+# Rivets, front + back
 for x in (-0.86, -0.36, 0.36, 0.86):
     for z in (-0.20, -0.08):
         for y in (-0.335, 0.335):
             add_cylinder(bm, 0.022, 0.03, (x, y, z), BRASS, axis='Y', segments=10, bevel=0.008)
-# axle beams
+# Axle beams
 for x in (-WHEEL_X, WHEEL_X):
     add_box(bm, (0.16, 0.80, 0.12), (x, 0, WHEEL_Z), BAND, bevel=0.015)
-# tow ring at both ends
+# Tow rings
 for x in (-1.05, 1.05):
     add_cylinder(bm, 0.05, 0.06, (x, 0, -0.12), BAND, axis='X', segments=14, bevel=0.01)
 carriage = finish("Carriage", bm, parent=root, uv_size=(2.0, 1.0))
 
 
-# ---- wheels ---------------------------------------------------------------
+# --- Wheels ---
 def make_wheel(name, x, y):
     bm = bmesh.new()
     rot_y = Matrix.Rotation(radians(-90), 4, 'X')     # lathe axis Z -> Y
-    # iron tyre
+    # Iron tyre
     add_ring(bm, WHEEL_R - 0.045, 0.045, 0.055, 0.0, BAND, segments=36, matrix=rot_y)
-    # wooden felloe (rim)
+    # Wooden felloe
     add_ring(bm, WHEEL_R - 0.115, 0.075, 0.045, 0.0, WOOD, segments=36, matrix=rot_y)
-    # spokes
+    # Spokes
     for i in range(8):
         a = i * pi / 4
         m = Matrix.Rotation(a, 4, 'Y')
         add_box(bm, (0.045, 0.05, WHEEL_R - 0.10), (0, 0, 0), WOOD, bevel=0.008,
                 rot=m @ Matrix.Translation((0, 0, (WHEEL_R - 0.10) / 2 + 0.02)))
-    # hub + brass cap
+    # Hub + brass cap
     add_cylinder(bm, 0.085, 0.13, (0, 0, 0), BAND, axis='Y', segments=20, bevel=0.015)
     add_cylinder(bm, 0.045, 0.17, (0, 0, 0), BRASS, axis='Y', segments=16, bevel=0.012)
     return finish(name, bm, parent=carriage, loc=(x, y, WHEEL_Z), uv_size=(0.6, 0.6))
@@ -303,7 +262,7 @@ wheels = [
     make_wheel("Wheel_BR", WHEEL_X, WHEEL_Y),
 ]
 
-# ---- barrel ---------------------------------------------------------------
+# --- Barrel ---
 pivot = empty("Barrel_Pivot", parent=root, loc=(0, 0, PIVOT_Z), size=0.25)
 
 L = BARREL_LEN
@@ -331,7 +290,7 @@ profile = [
     (0.262, L),                 # bore edge
     (0.250, L - 0.03),
     (0.245, L - 0.34),
-    (0.000, L - 0.34),          # bottom of the bore
+    (0.000, L - 0.34),          # bore bottom
 ]
 seg_mats = [IRON] * (len(profile) - 1)
 seg_mats[-1] = BORE
@@ -340,16 +299,16 @@ seg_mats[-3] = BORE
 
 bm = bmesh.new()
 add_lathe(bm, profile, IRON, segments=48, mats=seg_mats)
-# trunnions (the axle the barrel swings on)
+# Trunnions
 add_cylinder(bm, 0.075, 0.74, (0, 0, 0), IRON, axis='Y', segments=24, bevel=0.015)
-# moulding rings in plain iron (astragals)
+# Iron moulding rings
 for h in (-0.20, 0.085, L - 0.235):
     add_ring(bm, 0.30 if h > 0.5 else 0.335, 0.02, 0.018, h, IRON, segments=48)
-# touch hole + brass vent patch on the front side
+# Touch hole + brass vent patch
 add_cylinder(bm, 0.035, 0.03, (0, -0.335, -0.12), BRASS, axis='Y', segments=14, bevel=0.008)
 barrel = finish("Barrel", bm, parent=pivot)
 
-# glowing ember rings (their emission is driven by the streak in Unity)
+# Ember rings (glow driven by Unity streak)
 bm = bmesh.new()
 add_ring(bm, 0.338, 0.03, 0.035, -0.02, EMBER, segments=48)
 add_ring(bm, 0.300, 0.03, 0.032, 0.30, EMBER, segments=48)
@@ -359,11 +318,9 @@ rings = finish("Barrel_Rings", bm, parent=barrel)
 muzzle = empty("Muzzle", parent=pivot, loc=(0, 0, L), size=0.12)
 
 
-# --------------------------------------------------------------------------
-# streak juice: math runes, heat vents, fuse
-# --------------------------------------------------------------------------
+# --- Streak juice: runes, heat vents, fuse ---
 def barrel_radius(z):
-    """Outer radius of the barrel at height z (piecewise linear through the profile)."""
+    """Outer barrel radius at height z"""
     pts = [(h, r) for (r, h) in profile[:20]]
     pts.sort()
     for (h0, r0), (h1, r1) in zip(pts, pts[1:]):
@@ -374,7 +331,7 @@ def barrel_radius(z):
 
 
 def on_surface(phi, z, out=0.0):
-    """Point on the barrel surface. phi = degrees around the barrel, 0 = the front (towards the camera)."""
+    """Point on barrel surface, phi = degrees around, 0 = front"""
     r = barrel_radius(z) + out
     a = radians(phi)
     return Vector((r * sin(a), -r * cos(a), z)), Matrix.Rotation(a, 4, 'Z')
@@ -398,7 +355,7 @@ def add_box_at(bm, size, matrix, mat, bevel=0.004):
 
 
 def glyph_bars(kind):
-    """The bars of a math rune in the surface plane: (width, height, x, z, angle)."""
+    """Math rune bars: (width, height, x, z, angle)"""
     w, t = 0.078, 0.017
     if kind == "+":
         return [(w, t, 0, 0, 0), (t, w, 0, 0, 0)]
@@ -412,25 +369,25 @@ def glyph_bars(kind):
 
 
 bm = bmesh.new()
-# a column of math runes on the front of the chase
+# Rune column on the chase
 for kind, z in (("x", 0.39), ("+", 0.475), (":", 0.56), ("=", 0.645)):
     centre, turn = on_surface(0, z, -0.004)
     for (w, h, x, dz, ang) in glyph_bars(kind):
         add_box_at(bm, (w, 0.024, h),
                    Matrix.Translation(centre + turn.to_3x3() @ Vector((x, 0, dz)))
                    @ turn @ Matrix.Rotation(radians(ang), 4, 'Y'), RUNE)
-# glowing bars inside the heat vent slits (front left of the first reinforce)
+# Glow bars in the vent slits
 VENT_PHI = -32
 for z in (0.14, 0.185, 0.23):
     centre, turn = on_surface(VENT_PHI, z, 0.012)
     add_box_at(bm, (0.072, 0.022, 0.011), Matrix.Translation(centre) @ turn, RUNE, bevel=0.003)
-# vent frames (dark iron); they live in the rune object with the band material
+# Vent frames (rune object, band material)
 for z in (0.14, 0.185, 0.23):
     centre, turn = on_surface(VENT_PHI, z, 0.0)
     add_box_at(bm, (0.095, 0.03, 0.032), Matrix.Translation(centre) @ turn, BAND, bevel=0.006)
 vent_pos, vent_turn = on_surface(VENT_PHI, 0.185, 0.05)
 
-# fuse: a short rope out of a brass socket (front right), curling upwards
+# Fuse from brass socket, curling up
 FUSE_PHI = 32
 base, turn = on_surface(FUSE_PHI, 0.22, 0.0)
 normal = turn.to_3x3() @ Vector((0, -1, 0))
@@ -447,12 +404,12 @@ bm_fuse = bmesh.new()
 add_cylinder(bm_fuse, 0.034, 0.03, (0, 0, 0), BRASS, axis='Y', segments=16, bevel=0.008)
 bmesh.ops.transform(bm_fuse, matrix=Matrix.Translation(base + normal * 0.005) @ turn, verts=list(bm_fuse.verts))
 for a, b in zip(fuse_pts, fuse_pts[1:]):
-    # a little longer than the gap, so the joints of the rope stay closed
+    # Slight overlap, closed joints
     d = (b - a).normalized() * 0.008
     add_tube(bm_fuse, a - d, b + d, 0.017, ROPE, segments=10)
 fuse_obj_bm = bm_fuse
 
-# ember on the fuse tip
+# Ember on fuse tip
 tip = fuse_pts[-1]
 ember_verts = add_cylinder(runes_bm, 0.024, 0.03, (0, 0, 0), RUNE, axis='Z', segments=12, bevel=0.01)
 bmesh.ops.translate(runes_bm, vec=tip, verts=ember_verts)
@@ -462,10 +419,9 @@ fuse_tip = empty("Fuse_Tip", parent=fuse, loc=tuple(tip + (tip - fuse_pts[-2]).n
 heat_vent = empty("Heat_Vent", parent=barrel, loc=tuple(vent_pos), size=0.05)
 
 
-# --------------------------------------------------------------------------
-# power-up attachments (all hidden in Unity until their power-up is active)
-# --------------------------------------------------------------------------
-# Scatter Shot: a brass collar with two extra barrels fanned out to the sides
+# --- Power-up attachments (hidden in Unity until active) ---
+
+# Scatter Shot: brass collar + two fanned barrels
 bm = bmesh.new()
 add_ring(bm, 0.345, 0.035, 0.05, L - 0.09, BRASS, segments=48)
 add_ring(bm, 0.300, 0.03, 0.03, L - 0.30, BRASS, segments=48)
@@ -476,14 +432,14 @@ for sx in (-1, 1):
     add_tube(bm, b - (b - a).normalized() * 0.03, b + (b - a).normalized() * 0.015, 0.088, BRASS, segments=20)
     add_tube(bm, b + (b - a).normalized() * 0.010, b + (b - a).normalized() * 0.0105, 0.055, BORE, segments=20)
     add_tube(bm, a + (b - a) * 0.22, a + (b - a) * 0.30, 0.083, EMBER, segments=20)
-    # brackets to the collars
+    # Collar brackets
     for z0 in (L - 0.30, L - 0.09):
         k = (z0 - a.z) / (b.z - a.z)
         p = a + (b - a) * k
         add_box(bm, (abs(p.x) - 0.25, 0.06, 0.05), (sx * (abs(p.x) + 0.25) / 2, 0, z0), BAND, bevel=0.01)
 attach_scatter = finish("Attach_Scatter", bm, parent=barrel)
 
-# Slow Rebound: a crown of ice crystals around the muzzle
+# Slow Rebound: ice crystal crown
 bm = bmesh.new()
 add_ring(bm, 0.335, 0.045, 0.045, L - 0.06, FROST, segments=48)
 for i in range(10):
@@ -496,7 +452,7 @@ for i in range(10):
     add_lathe(bm, [(0.0, -0.01)] + spike, FROST, segments=6, matrix=m)
 attach_slow = finish("Attach_Slow", bm, parent=barrel)
 
-# Aim Line: a brass spyglass on the right side with a green glowing lens
+# Aim Line: brass spyglass, green lens
 bm = bmesh.new()
 SX = 0.42
 add_tube(bm, (SX, 0, 0.30), (SX, 0, 0.78), 0.05, BRASS, segments=20)
@@ -509,14 +465,14 @@ for z0 in (0.40, 0.66):
             ((SX + barrel_radius(z0)) / 2, 0, z0), BAND, bevel=0.01)
 attach_aim = finish("Attach_Aim", bm, parent=barrel)
 
-# Hot Shot: a glowing heating coil wound around the chase
+# Hot Shot: glowing heating coil
 bm = bmesh.new()
 turns, z_start, z_end, steps = 3.0, 0.34, 0.70, 72
 coil = []
 for i in range(steps + 1):
     k = i / steps
     z = z_start + (z_end - z_start) * k
-    ang = 2 * pi * turns * k + pi * 0.5   # starts at the side, never covers a rune completely
+    ang = 2 * pi * turns * k + pi * 0.5   # starts at the side, never hides a rune
     r = barrel_radius(z) + 0.022
     coil.append(Vector((r * cos(ang), r * sin(ang), z)))
 for a, b in zip(coil, coil[1:]):
@@ -528,9 +484,7 @@ attach_hot = finish("Attach_Hot", bm, parent=barrel)
 attachments = [attach_scatter, attach_slow, attach_aim, attach_hot]
 
 
-# --------------------------------------------------------------------------
-# animation: Fire (0-24) and Catch (30-48)
-# --------------------------------------------------------------------------
+# --- Animation: Fire (0-24), Catch (30-48) ---
 def key(obj, frame, loc=None, scale=None):
     if loc is not None:
         obj.location = loc
@@ -540,7 +494,7 @@ def key(obj, frame, loc=None, scale=None):
         obj.keyframe_insert("scale", frame=frame)
 
 
-# Fire: the barrel swells, slams back, overshoots forward and settles.
+# Fire: barrel swells, slams back, settles
 key(barrel, 0, loc=(0, 0, 0), scale=(1, 1, 1))
 key(barrel, 1, loc=(0, 0, -0.03), scale=(1.14, 1.14, 0.86))
 key(barrel, 3, loc=(0, 0, -0.22), scale=(0.95, 0.95, 1.07))
@@ -549,7 +503,7 @@ key(barrel, 12, loc=(0, 0, 0.035), scale=(0.99, 0.99, 1.02))
 key(barrel, 17, loc=(0, 0, -0.008), scale=(1, 1, 1))
 key(barrel, 22, loc=(0, 0, 0), scale=(1, 1, 1))
 key(barrel, 24, loc=(0, 0, 0), scale=(1, 1, 1))
-# the carriage is pushed into the ground and springs back
+# Carriage squashes and springs back
 key(carriage, 0, loc=(0, 0, 0), scale=(1, 1, 1))
 key(carriage, 2, loc=(0, 0, -0.045), scale=(1.04, 1, 0.88))
 key(carriage, 6, loc=(0, 0, 0.03), scale=(0.98, 1, 1.05))
@@ -557,7 +511,7 @@ key(carriage, 11, loc=(0, 0, -0.008), scale=(1.005, 1, 0.985))
 key(carriage, 16, loc=(0, 0, 0), scale=(1, 1, 1))
 key(carriage, 24, loc=(0, 0, 0), scale=(1, 1, 1))
 
-# Catch: the ball drops into the muzzle, the whole gun gives a little.
+# Catch: ball drops in, gun gives a little
 key(barrel, 30, loc=(0, 0, 0), scale=(1, 1, 1))
 key(barrel, 32, loc=(0, 0, -0.07), scale=(1.09, 1.09, 0.90))
 key(barrel, 36, loc=(0, 0, 0.02), scale=(0.97, 0.97, 1.04))
@@ -574,9 +528,7 @@ for name, f in (("Fire", 0), ("Fire_End", 24), ("Catch", 30), ("Catch_End", 48))
     scene.timeline_markers.new(name, frame=f)
 scene.frame_set(0)
 
-# --------------------------------------------------------------------------
-# little studio so the file looks good when it is opened
-# --------------------------------------------------------------------------
+# --- Studio setup for the .blend ---
 world = bpy.data.worlds.new("World_Night")
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs[0].default_value = (0.012, 0.014, 0.035, 1)
@@ -635,15 +587,13 @@ scene.render.resolution_x = 1280
 scene.render.resolution_y = 720
 scene.render.image_settings.file_format = 'PNG'
 
-# save the .blend first (pose: aimed a bit to the right so it reads as a cannon)
+# Save .blend (aimed slightly right)
 blend_path = os.path.join(SRC, "NumberCannon_Cannon.blend")
 scene.camera = cam_beauty
 bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 print("SAVED", blend_path)
 
-# --------------------------------------------------------------------------
-# previews
-# --------------------------------------------------------------------------
+# --- Previews ---
 pivot.rotation_euler = (0, radians(32), 0)
 scene.frame_set(0)
 scene.camera = cam_beauty
@@ -653,7 +603,7 @@ scene.render.filepath = os.path.join(SRC, "renders", "Cannon_Preview.png")
 bpy.ops.render.render(write_still=True)
 print("RENDERED", scene.render.filepath)
 
-# one beauty shot per power-up attachment
+# One beauty shot per attachment
 for a in attachments:
     a.hide_render = False
     scene.render.filepath = os.path.join(SRC, "renders", "Cannon_" + a.name + ".png")
@@ -669,9 +619,7 @@ pivot.rotation_euler = (0, 0, 0)
 for a in attachments:
     a.hide_render = False
 
-# --------------------------------------------------------------------------
-# FBX export
-# --------------------------------------------------------------------------
+# --- FBX export ---
 def export(objects, filename, anim):
     for o in scene.objects:
         o.select_set(False)

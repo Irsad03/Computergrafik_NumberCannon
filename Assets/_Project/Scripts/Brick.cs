@@ -1,31 +1,14 @@
 using UnityEngine;
 
-/// <summary>
-/// A fortress stone with a task plaque, for example "7 × 8".
-///
-/// The rule of the whole game lives here and in GameManager.OnBrickHit:
-///
-///   ball number == result of the task   ->  the brick bursts (Burst)
-///   anything else                       ->  the brick only wobbles and the
-///                                           plaque flips to show the real
-///                                           result (WrongHit). No damage,
-///                                           no life lost.
-///
-/// Both reactions are animations made in Blender:
-///   "Wrong"    wobble + plaque flip   (Brick.fbx, scene 04)
-///   "Destroy"  17 fragments, shockwave (BrickBurst.fbx, scene 03) - that one
-///              is a separate prefab which replaces the brick.
-/// When a wall starts, every brick falls into place with the Blender clip
-/// "Drop" (BrickDrop.fbx, build_juice.py), see DropIn.
-/// </summary>
+// Stone with task plaque: right number -> Burst, wrong -> WrongHit (wobble + flip)
 public class Brick : MonoBehaviour
 {
     [Header("Parts of the model")]
     public Animation modelAnimation;
     public Renderer bodyRenderer;
-    public Label3D frontLabel;     // the task:  7 × 8
-    public Label3D backLabel;      // the fact:  7 × 8 = 56  (back of the plaque)
-    public GameObject aimFrame;    // outline that shows which brick is aimed at
+    public Label3D frontLabel;     // task: 7 × 8
+    public Label3D backLabel;      // fact: 7 × 8 = 56 (back side)
+    public GameObject aimFrame;    // aim outline
 
     [Header("Juice")]
     [Tooltip("The burst that replaces the brick when it is solved.")]
@@ -40,13 +23,13 @@ public class Brick : MonoBehaviour
     [Tooltip("Dust (Dust.prefab) that puffs out under the brick when it lands.")]
     public GameObject landDustPrefab;
 
-    /// <summary>The task written on this brick.</summary>
+    // Task on this brick
     public MathTask Task { get; private set; }
 
     Material bodyMaterial;
     bool broken;
 
-    /// <summary>Called by the LevelBuilder right after the brick was created.</summary>
+    // Called by LevelBuilder after spawn
     public void Setup(MathTask task, Material material)
     {
         Task = task;
@@ -64,7 +47,7 @@ public class Brick : MonoBehaviour
         SetAimed(false);
     }
 
-    /// <summary>The brick falls into its place after "delay" seconds (build-up of a new wall).</summary>
+    // Drop into place after delay (Blender clip "Drop")
     public void DropIn(float delay)
     {
         if (dropIn == null)
@@ -85,7 +68,7 @@ public class Brick : MonoBehaviour
             audio.Play(audio.Has("brick_land") ? "brick_land" : "wall_bounce", 0.4f, 0.15f);
         }
 
-        // Every landing shakes the fortress and kicks up dust.
+        // Landing: shake + dust
         Juice.Shake(0.12f, 0.15f);
         Vector3 bottom = transform.position + Vector3.down * (PlayArea.BrickHeight * 0.5f) + Vector3.back * 0.3f;
         JuiceEffect.Spawn(landDustPrefab, bottom, Quaternion.identity, 0.45f);
@@ -96,7 +79,7 @@ public class Brick : MonoBehaviour
         if (broken)
             return;
 
-        // Only a cannonball can do anything to a brick.
+        // Only cannonballs count
         BallController ball = collision.collider.GetComponent<BallController>();
         if (ball == null || GameManager.Instance == null)
             return;
@@ -104,7 +87,7 @@ public class Brick : MonoBehaviour
         GameManager.Instance.OnBrickHit(this, ball);
     }
 
-    /// <summary>Correct answer: replace the brick by the Blender destruction.</summary>
+    // Correct: swap for Blender burst prefab
     public void Burst(float power)
     {
         if (broken)
@@ -112,8 +95,7 @@ public class Brick : MonoBehaviour
 
         broken = true;
 
-        // Stop colliding immediately, otherwise the ball could hit the same
-        // brick twice.
+        // Disable collider at once, no double hit
         Collider col = GetComponent<Collider>();
         if (col != null)
             col.enabled = false;
@@ -129,7 +111,7 @@ public class Brick : MonoBehaviour
         Destroy(gameObject);
     }
 
-    /// <summary>Wrong answer: soft and informative. Wobble, and show the real result.</summary>
+    // Wrong: wobble + show real result
     public void WrongHit()
     {
         if (broken || modelAnimation == null || modelAnimation.GetClip("Wrong") == null)
@@ -139,7 +121,7 @@ public class Brick : MonoBehaviour
         modelAnimation.Play("Wrong");
     }
 
-    /// <summary>Shows or hides the outline while the cannon aims at this brick.</summary>
+    // Aim outline on/off
     public void SetAimed(bool aimed)
     {
         if (aimFrame != null && aimFrame.activeSelf != aimed)

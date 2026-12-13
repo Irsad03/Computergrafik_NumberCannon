@@ -1,9 +1,4 @@
-# Runs a Unity editor method in batch mode and prints the interesting log lines.
-#
-#   powershell -File Tools\unity.ps1 NumberCannonSetup.BuildAll
-#   powershell -File Tools\unity.ps1 NumberCannonSetup.BuildWindows
-#
-# Close the Unity editor first: a project can only be open in one Unity at a time.
+# Run a Unity editor method in batch mode (close Unity first), e.g. unity.ps1 NumberCannonSetup.BuildAll
 param(
     [Parameter(Mandatory = $true)][string]$Method,
     [string]$LogName = "unity_batch"

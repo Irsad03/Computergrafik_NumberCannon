@@ -2,28 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// Plays the sounds, the voice lines and the music of the game.
-///
-/// Sounds are found BY FILE NAME, so nothing has to be wired up in the
-/// Inspector. To replace a sound, save your file (wav, mp3 or ogg) as
-///
-///     Assets/_Project/Resources/Audio/cannon_fire.mp3
-///
-/// The game looks there first. If there is no such file it falls back to the
-/// simple placeholder in Resources/Audio/Placeholder. A sound that exists in
-/// neither folder is simply silent - nothing breaks.
-///
-/// The full list of names is in Docs/AUDIO_ELEVENLABS.md.
-///
-/// Use it from any script:
-///     AudioManager.Instance.Play("brick_burst");
-///     AudioManager.Instance.PlayVoice("voice_level_complete");
-///
-/// Mute mode: the M key (anywhere) or Settings > Sound switches all sound off
-/// and on. It is remembered (GameSession.Muted); while it is on, a small
-/// "SOUND OFF" badge stays in the top right corner.
-/// </summary>
+// Sounds, voice, music by file name (Resources/Audio, then Placeholder)
 public class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance;
@@ -37,16 +16,15 @@ public class AudioManager : MonoBehaviour
     AudioSource musicSource;
     int next;
 
-    Text badge;            // "SOUND OFF  (M)" while muted
-    Text toast;            // big "SOUND ON / OFF" right after pressing M
+    Text badge;            // "SOUND OFF (M)" while muted
+    Text toast;            // big toast after M
     float toastAge = 99f;
 
     void Awake()
     {
         Instance = this;
 
-        // Several sources, so every sound can have its own pitch and they do
-        // not cut each other off.
+        // Several sources: own pitch, no cut-off
         sfxSources = new AudioSource[Mathf.Max(1, voices)];
         for (int i = 0; i < sfxSources.Length; i++)
             sfxSources[i] = NewSource();
@@ -61,16 +39,16 @@ public class AudioManager : MonoBehaviour
         RefreshMusic();
     }
 
-    /// <summary>Settings > Music: the music keeps playing silently, so switching it on again needs no restart.</summary>
+    // Music keeps playing muted, no restart needed
     public void RefreshMusic()
     {
         if (musicSource != null)
             musicSource.mute = !GameSession.MusicOn;
     }
 
-    // ---------------------------------------------------------------- mute mode
+    // --- Mute ---
 
-    /// <summary>Switches the mute mode and shows it on screen.</summary>
+    // Toggle mute + show it
     public void ToggleMute()
     {
         GameSession.Muted = !GameSession.Muted;
@@ -80,7 +58,7 @@ public class AudioManager : MonoBehaviour
         toastAge = 0f;
     }
 
-    /// <summary>Updates the badge (also called by the settings).</summary>
+    // Update badge
     public void RefreshMute()
     {
         GameSession.ApplyAudio();
@@ -103,7 +81,7 @@ public class AudioManager : MonoBehaviour
         if (InputCompat.MutePressed())
             ToggleMute();
 
-        // the toast pops up big, stays a moment and fades
+        // Toast: pop, hold, fade
         if (toast != null)
         {
             toastAge += Time.unscaledDeltaTime;
@@ -126,11 +104,11 @@ public class AudioManager : MonoBehaviour
     {
         AudioSource source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
-        source.spatialBlend = 0f;   // 2D: equally loud everywhere
+        source.spatialBlend = 0f;   // 2D
         return source;
     }
 
-    /// <summary>Looks for a clip: first your own file, then the placeholder.</summary>
+    // Own file first, then placeholder
     AudioClip Find(string id)
     {
         if (cache.TryGetValue(id, out AudioClip clip))
@@ -140,7 +118,7 @@ public class AudioManager : MonoBehaviour
         if (clip == null)
             clip = Resources.Load<AudioClip>("Audio/Placeholder/" + id);
 
-        cache[id] = clip;   // also remembers "not found", so we only look once
+        cache[id] = clip;   // caches "not found" too
         return clip;
     }
 
@@ -149,11 +127,7 @@ public class AudioManager : MonoBehaviour
         return Find(id) != null;
     }
 
-    /// <summary>
-    /// Plays a short sound effect. "pitchRange" makes every hit sound a
-    /// little different, which stops it from feeling mechanical. "pitch" below 1
-    /// makes a clip deeper - layered under the normal one it adds weight.
-    /// </summary>
+    // Short SFX; pitchRange = variation, pitch < 1 = deeper layer
     public void Play(string id, float volume = 1f, float pitchRange = 0.06f, float pitch = 1f)
     {
         AudioClip clip = Find(id);
@@ -167,11 +141,7 @@ public class AudioManager : MonoBehaviour
         source.PlayOneShot(clip, volume);
     }
 
-    /// <summary>
-    /// Plays one of "prefix_1" ... "prefix_count" (chosen at random, never the
-    /// same one twice in a row). If none of them exists, "fallback" is played.
-    /// Used for the brick sounds: every material has its own set.
-    /// </summary>
+    // Random "prefix_1..count", no repeat, else fallback (brick sounds)
     public void PlayVariant(string prefix, int count, string fallback, float volume = 1f, float pitchRange = 0.06f, float pitch = 1f)
     {
         lastVariant.TryGetValue(prefix, out int last);
@@ -196,7 +166,7 @@ public class AudioManager : MonoBehaviour
 
     readonly Dictionary<string, int> lastVariant = new Dictionary<string, int>();
 
-    /// <summary>Plays a spoken line. A new line replaces the one that is still talking.</summary>
+    // Voice line, replaces running one
     public bool PlayVoice(string id, float volume = 1f)
     {
         AudioClip clip = Find(id);
@@ -211,12 +181,12 @@ public class AudioManager : MonoBehaviour
         return true;
     }
 
-    /// <summary>Plays one of "prefix_1" ... "prefix_count", chosen at random.</summary>
+    // Random "prefix_1..count" voice
     public void PlayVoiceRandom(string prefix, int count, float volume = 1f)
     {
         int start = Random.Range(1, count + 1);
 
-        // Try the others too, in case only some of the files exist.
+        // Try the others, some files may be missing
         for (int i = 0; i < count; i++)
         {
             int n = (start + i - 1) % count + 1;
@@ -230,7 +200,7 @@ public class AudioManager : MonoBehaviour
         get { return voiceSource != null && voiceSource.isPlaying; }
     }
 
-    /// <summary>Starts a music loop (if the file exists). Calling it again with the same id does nothing.</summary>
+    // Music loop, same id = no-op
     public void PlayMusic(string id, float volume = 0.35f)
     {
         AudioClip clip = Find(id);

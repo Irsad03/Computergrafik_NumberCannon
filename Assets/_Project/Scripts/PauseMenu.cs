@@ -1,10 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Esc pauses the game and shows the choices: resume, sound on / off, how
-/// strong the effects are, restart the wall, or go back to the world map. While it is open, time stands still
-/// (Time.timeScale = 0), so the ball cannot fall out behind the menu.
-/// </summary>
+// Esc pause menu (timeScale 0): resume, sound, effects, restart, world map
 public class PauseMenu : MonoBehaviour
 {
     GameObject root;
@@ -31,7 +27,7 @@ public class PauseMenu : MonoBehaviour
             menu.Update();
             if (open && menu != null)
             {
-                menu.items[1].label.text = SoundText();   // also right after the M key
+                menu.items[1].label.text = SoundText();   // also after M
                 menu.items[2].label.text = EffectsText();
             }
         }

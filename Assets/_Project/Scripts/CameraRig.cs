@@ -1,23 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Gives the scene its slight 3D look.
-///
-/// The camera is a PERSPECTIVE camera that looks at the play field from a
-/// little above (tilt), so you see the tops of the cannon, the parapet and
-/// the undersides of the lintel. This object is the parent of the camera:
-/// it moves, the camera child keeps its local position for the shake.
-///
-/// Two calm movements show the depth (parallax of the background layers):
-///   follow ... the camera drifts a little after the cannon (game) or the
-///              selected button (title). Only when the player moves
-///              something - no idle animation ("calm during aiming").
-///   kick ..... a short push backwards when the cannon fires.
-///
-/// The camera always keeps looking at the centre of the play field, so the
-/// play field stays where it is and only things in front of or behind it
-/// slide a little.
-/// </summary>
+// Camera parent: slight 3D tilt, drifts after cannon / button, kick on shot (parallax)
 public class CameraRig : MonoBehaviour
 {
     public static CameraRig Instance { get; private set; }
@@ -90,7 +73,7 @@ public class CameraRig : MonoBehaviour
         return wanted;
     }
 
-    /// <summary>A short push backwards (cannon recoil). 0.3 is a good value.</summary>
+    // Short push back, 0.3 = good
     public static void Kick(float amount)
     {
         amount *= Juice.Capped(1.25f);   // Settings > Effects
@@ -108,7 +91,7 @@ public class CameraRig : MonoBehaviour
 
     void Apply()
     {
-        // Move sideways / up in the camera's own plane, then look at the target again.
+        // Offset in camera plane, look at target
         Vector3 position = HomePosition
                            + HomeRotation * new Vector3(currentOffset.x, currentOffset.y, -kick);
         transform.position = position;

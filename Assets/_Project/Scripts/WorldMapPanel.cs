@@ -1,20 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// The world map: one fortress per math world - the five times-table worlds
-/// and, after a small gap, the three plus / minus worlds.
-///
-///   Up / Down ...... choose a world
-///   Left / Right ... choose one of its five walls
-///   Enter .......... play
-///   Esc ............ back to the title
-///
-/// In a class the teacher opens and locks every wall in the dashboard; only
-/// open walls can be chosen. Without a class a world opens when the one
-/// before it has 10 of its 15 stars - children move forward by mastery,
-/// not by minutes.
-/// </summary>
+// World map: world (Up/Down), wall (Left/Right), locked walls skipped
 public class WorldMapPanel : MonoBehaviour
 {
     GameObject root;
@@ -51,8 +38,7 @@ public class WorldMapPanel : MonoBehaviour
 
         int count = GameSession.WorldCount;
 
-        // The rows share the space between title and hint. Where a new path
-        // starts (Plus Palisade) there is a small gap.
+        // Rows between title and hint, gap before Plus Palisade
         const float top = 345f, bottom = -351f, pathGap = 24f;
         int gaps = 0;
         for (int w = 1; w < count; w++)
@@ -66,11 +52,11 @@ public class WorldMapPanel : MonoBehaviour
         starTexts = new Text[count];
         wallStars = new Image[count][];
         menu = new MenuList();
-        menu.selectedColor = UIKit.Cream;   // orange stars must stay visible on the selected row
+        menu.selectedColor = UIKit.Cream;   // keep orange stars visible
 
         for (int w = 0; w < count; w++)
         {
-            int world = w;   // a copy for the lambdas below
+            int world = w;   // lambda copy
             MathWorld info = MathWorld.All[w];
             bool unlocked = GameSession.IsUnlocked(w);
             wall[w] = GameSession.NextOpenLevel(w);
@@ -84,7 +70,7 @@ public class WorldMapPanel : MonoBehaviour
             item.enabled = unlocked;
             item.onAdjust = step =>
             {
-                // step over walls the teacher locked
+                // Skip locked walls
                 for (int tries = 0; tries < GameSession.LevelsPerWorld; tries++)
                 {
                     wall[world] = (wall[world] + step + GameSession.LevelsPerWorld) % GameSession.LevelsPerWorld;
@@ -94,12 +80,12 @@ public class WorldMapPanel : MonoBehaviour
                 RefreshRow(world);
             };
 
-            // left: number, name and what is practised
+            // Left: number, name, topic
             item.label.alignment = TextAnchor.MiddleLeft;
             item.label.rectTransform.anchoredPosition = new Vector2(40f, 14f);
             item.label.text = (w + 1) + "    " + info.name.ToUpper();
 
-            // in a class: how many walls of this world the teacher opened
+            // Class: open walls count
             int openWalls = 0;
             for (int l = 0; l < GameSession.LevelsPerWorld; l++)
                 if (GameSession.IsWallOpen(w, l)) openWalls++;
@@ -114,7 +100,7 @@ public class WorldMapPanel : MonoBehaviour
             subTexts[w] = UIKit.Label(item.rect, "Subtitle", sub, 22, UIKit.Dim, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0.5f), new Vector2(118f, -26f), new Vector2(800f, 30f), false);
 
-            // right: stars of the world, and the chosen wall with its stars
+            // Right: world stars + chosen wall
             UIKit.Icon(item.rect, "Star", UIKit.StarSprite, new Vector2(1f, 0.5f), new Vector2(-560f, 0f), 44f, UIKit.Orange);
             starTexts[w] = UIKit.Label(item.rect, "Stars", GameSession.WorldStars(w) + " / 15", 30, UIKit.Cream, TextAnchor.MiddleLeft,
                 new Vector2(1f, 0.5f), new Vector2(-530f, 0f), new Vector2(160f, 40f), false);
@@ -133,7 +119,7 @@ public class WorldMapPanel : MonoBehaviour
         UIKit.Label(panel, "Hint", "UP / DOWN   WORLD          LEFT / RIGHT   WALL          ENTER   PLAY          ESC   BACK",
             22, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, -455f), new Vector2(1400f, 34f));
 
-        // Start on the world that was played last, if it is open.
+        // Start on last played world if open
         int start = Mathf.Clamp(GameSession.World, 0, count - 1);
         menu.Open(GameSession.IsUnlocked(start) ? start : 0);
     }
@@ -182,7 +168,7 @@ public class WorldMapPanel : MonoBehaviour
 
         menu.Update();
 
-        // The small texts follow the colour of their row.
+        // Small texts follow row colour
         if (menu == null)
             return;
 

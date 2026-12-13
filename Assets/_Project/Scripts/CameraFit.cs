@@ -1,26 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Keeps the whole play field visible - in ORTHOGRAPHIC and in PERSPECTIVE.
-///
-/// Switch modes on the Camera component: tick or untick "Orthographic".
-/// This script notices the change and re-frames the view automatically.
-///
-/// How it works: it takes the four corners of the play field, converts them
-/// into camera space, and then works out the smallest view that still
-/// contains all four. That is why it also keeps working if you move or tilt
-/// the camera.
-///
-///     Orthographic:  size = the biggest |x| or |y| of the corners
-///     Perspective:   field of view = the smallest angle that fits them
-///
-/// Practical tips:
-///  - Move the camera CLOSER (raise z toward 0) for a stronger 3D look.
-///    The field of view widens to compensate, so the field stays framed.
-///  - Move it FURTHER away (more negative z) for a flatter, calmer look.
-///  - Tilt the camera for a dramatic angle; the fit still keeps the field
-///    inside the view.
-/// </summary>
+// Fits the play field into the view (ortho: size, perspective: FOV) via the 4 field corners
 [RequireComponent(typeof(Camera))]
 public class CameraFit : MonoBehaviour
 {
@@ -52,7 +32,7 @@ public class CameraFit : MonoBehaviour
 
     void Update()
     {
-        // Only recalculate when something that affects framing changed.
+        // Recalculate only on change
         if (Screen.width != lastWidth
             || Screen.height != lastHeight
             || cam.orthographic != lastOrthographic
@@ -75,8 +55,7 @@ public class CameraFit : MonoBehaviour
 
         float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
 
-        // The four corners of the play field, including the margin.
-        // The play field lives on the plane z = 0.
+        // Field corners incl. margin (plane z = 0)
         float halfWidth = PlayArea.HalfWidth + margin;
         float halfHeight = PlayArea.HalfHeight + margin;
 
@@ -90,17 +69,14 @@ public class CameraFit : MonoBehaviour
 
         if (cam.orthographic)
         {
-            // Orthographic has no perspective: a point at camera-space (x, y)
-            // lands at the same place no matter how deep it is. So the view
-            // must be big enough for the widest and tallest corner.
+            // Ortho: size fits widest / tallest corner
             float neededSize = 0f;
 
             foreach (Vector3 corner in corners)
             {
                 Vector3 local = transform.InverseTransformPoint(corner);
 
-                // Half the visible width is "size * aspect", so a corner needs
-                // |x| <= size * aspect  ->  size >= |x| / aspect.
+                // |x| <= size * aspect
                 neededSize = Mathf.Max(neededSize,
                     Mathf.Abs(local.y),
                     Mathf.Abs(local.x) / aspect);
@@ -110,18 +86,14 @@ public class CameraFit : MonoBehaviour
             return;
         }
 
-        // Perspective: a corner is visible when
-        //     |y| <= z * tan(fov / 2)
-        //     |x| <= z * tan(fov / 2) * aspect
-        // so we need tan(fov/2) big enough for every corner.
+        // Perspective: tan(fov/2) >= |y|/z and |x|/(z * aspect)
         float neededTan = 0f;
 
         foreach (Vector3 corner in corners)
         {
             Vector3 local = transform.InverseTransformPoint(corner);
 
-            // A corner behind the camera can never be seen. Fall back to the
-            // widest allowed view instead of producing nonsense numbers.
+            // Corner behind camera: use widest view
             if (local.z <= 0.01f)
             {
                 neededTan = Mathf.Tan(maxFieldOfView * 0.5f * Mathf.Deg2Rad);

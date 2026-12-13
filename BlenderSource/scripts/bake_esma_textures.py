@@ -1,13 +1,4 @@
-"""
-Number Cannon - bake Esma's procedural brick materials to image textures.
-
-    blender --background BlenderSource/NC_Brick_Textures_Esma.blend \
-            --python BlenderSource/scripts/bake_esma_textures.py -- Assets/_Project/Art
-
-The three flat planes in the file (Stein, Steinwand, Holzplanken) carry the
-node materials. Each one is baked (Cycles, diffuse colour only, no lighting)
-into a square PNG so Blender and Unity use exactly the same picture.
-"""
+"""Bake Esma's procedural brick materials to PNG (Cycles, diffuse colour only)"""
 import bpy
 import os
 import sys

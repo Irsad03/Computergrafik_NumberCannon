@@ -3,25 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// The screen after a wall: stars, score, and two quick reflection
-/// questions ("Which task was hard?", "Which trick helped you?").
-///
-/// The questions take a few seconds, never happen during play, and their
-/// answers go into the teacher log. After that the child chooses how to go
-/// on: next wall, play again, or back to the world map.
-///
-/// Stars reward mastery, not minutes (GameManager.WinLevel):
-///     every wall starts with 3 stars, one star less every time
-///       - two caught shots in a row solve nothing, or
-///       - two cannonballs are lost in a row;
-///     a single lost ball costs nothing, a cleared wall keeps at least 1 star
-///
-/// An earned star pops in as a little film rendered in Blender
-/// (Resources/Juice/StarPop.png: 24 frames in a 6 x 4 grid, made by
-/// BlenderSource/scripts/build_juice.py): it spins in, overshoots, flashes
-/// light rays and twinkles. Without that picture the stars simply pop.
-/// </summary>
+// After a wall: stars, score, 2 reflection questions (teacher log), next / again / map
 public class ResultsScreen : MonoBehaviour
 {
     public static ResultsScreen Instance;
@@ -34,7 +16,7 @@ public class ResultsScreen : MonoBehaviour
         "I just knew it"
     };
 
-    /// <summary>The tricks for the plus / minus worlds (6 to 8).</summary>
+    // Tricks for plus/minus worlds
     static readonly string[] PlusMinusTricks =
     {
         "Going via the ten  (38 + 7 = 38 + 2 + 5)",
@@ -43,13 +25,13 @@ public class ResultsScreen : MonoBehaviour
         "I just knew it"
     };
 
-    // the Blender star film
+    // Blender star film
     const string StarFilm = "Juice/StarPop";
     const int FilmColumns = 6;
     const int FilmRows = 4;
     const int FilmFrames = FilmColumns * FilmRows;
     const float FilmFps = 30f;
-    const float FilmSize = 2.23f;    // the Blender star fills less of its frame than the UI star sprite
+    const float FilmSize = 2.23f;    // Blender star smaller in frame than UI sprite
 
     GameObject root;
     Transform panel;
@@ -70,7 +52,7 @@ public class ResultsScreen : MonoBehaviour
         get { return open; }
     }
 
-    /// <summary>The menu that is currently on screen (used by the demo mode).</summary>
+    // Current menu (demo mode)
     public MenuList Menu
     {
         get { return menu; }
@@ -97,7 +79,7 @@ public class ResultsScreen : MonoBehaviour
         UIKit.Label(panel, "World", game.World.name + "    Wall " + (game.LevelIndex + 1) + " of " + GameSession.LevelsPerWorld,
             26, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, 322f), new Vector2(1100f, 36f));
 
-        // ---- stars -----------------------------------------------------------
+        // --- Stars ---
         stars = new Image[3];
         starFilms = new RawImage[3];
         Texture2D film = Resources.Load<Texture2D>(StarFilm);
@@ -121,7 +103,7 @@ public class ResultsScreen : MonoBehaviour
             }
         }
 
-        // ---- numbers ----------------------------------------------------------
+        // --- Numbers ---
         int best = GameSession.GetBest(game.WorldIndex, game.LevelIndex);
         string scoreLine = "SCORE  " + game.Score;
         if (cleared)
@@ -138,7 +120,7 @@ public class ResultsScreen : MonoBehaviour
         UIKit.Label(panel, "Detail", detail, 26, UIKit.Dim, TextAnchor.MiddleCenter, centre,
             new Vector2(0f, cleared ? 72f : 165f), new Vector2(1100f, 36f));
 
-        // ---- badges: they name the math strategy --------------------------------
+        // --- Badges: math strategy ---
         string badge = "";
         if (cleared && game.UnlockedNextWorld)
             badge = "NEW WORLD UNLOCKED:  " + MathWorld.All[game.WorldIndex + 1].name.ToUpper();
@@ -173,7 +155,7 @@ public class ResultsScreen : MonoBehaviour
         }
     }
 
-    // ---------------------------------------------------------------- question 1
+    // --- Question 1 ---
 
     void AskHardTask()
     {
@@ -196,7 +178,7 @@ public class ResultsScreen : MonoBehaviour
         menu.Open(0);
     }
 
-    // ---------------------------------------------------------------- question 2
+    // --- Question 2 ---
 
     void AskTrick()
     {
@@ -218,7 +200,7 @@ public class ResultsScreen : MonoBehaviour
         menu.Open(0);
     }
 
-    // ---------------------------------------------------------------- what next?
+    // --- Next ---
 
     void ShowButtons(bool cleared)
     {
@@ -252,7 +234,7 @@ public class ResultsScreen : MonoBehaviour
         menu.Open(0);
     }
 
-    // ---------------------------------------------------------------- stars
+    // --- Star pop ---
 
     IEnumerator PopStars(int earned)
     {
@@ -263,8 +245,7 @@ public class ResultsScreen : MonoBehaviour
             if (AudioManager.Instance != null)
                 AudioManager.Instance.Play("star_pop", 0.7f, 0f);
 
-            // The Blender star takes the place of the grey one. The next star
-            // starts while this one is still settling.
+            // Blender star replaces grey one, next starts early
             if (starFilms != null && starFilms[i] != null)
             {
                 stars[i].color = Color.clear;
@@ -278,7 +259,7 @@ public class ResultsScreen : MonoBehaviour
 
             stars[i].color = UIKit.Orange;
 
-            // a quick "pop": bigger, then back to normal
+            // Quick pop
             float t = 0f;
             while (t < 1f)
             {
@@ -313,7 +294,7 @@ public class ResultsScreen : MonoBehaviour
         }
     }
 
-    /// <summary>The whole panel jumps a little when a star lands.</summary>
+    // Panel jump on star landing
     IEnumerator PunchPanel(float amount)
     {
         float t = 0f;
@@ -330,7 +311,7 @@ public class ResultsScreen : MonoBehaviour
             panel.localScale = Vector3.one;
     }
 
-    /// <summary>Shows one picture of the grid (frame 0 = top left, row by row).</summary>
+    // Show grid frame (0 = top left)
     static void ShowFrame(RawImage image, int frame)
     {
         int column = frame % FilmColumns;

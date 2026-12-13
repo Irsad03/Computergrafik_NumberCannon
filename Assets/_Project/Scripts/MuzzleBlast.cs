@@ -2,22 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>
-/// The big blast of a cannon shot, on top of what CannonRig.PlayFire already
-/// does (fire animation, sparks, Blender smoke puff):
-///
-///   fireball ..... glowing orange balls burst out of the muzzle (bloom)
-///   smoke ........ a heavy cloud of smoke balls that swells, curls, rises
-///                  and shrinks away
-///   ground dust .. smoke rolling sideways along the parapet under the wheels
-///   light ........ a flickering point light that lights up the cannon and
-///                  the stone buttons for a moment
-///   echo puffs ... more Blender puffs right after the first one
-///   trail ........ small smoke balls behind the flying cannonball (Trail)
-///
-/// Everything is built in code, so it needs no extra assets. "power" scales
-/// all of it: 1 = a normal shot, 2 = the dramatic title screen shot.
-/// </summary>
+// Shot blast in code: fireball, smoke, dust, light, ball trail
 [RequireComponent(typeof(CannonRig))]
 public class MuzzleBlast : MonoBehaviour
 {
@@ -67,7 +52,7 @@ public class MuzzleBlast : MonoBehaviour
     float lightPeak;
     bool built;
 
-    /// <summary>The blast of this cannon; added on first use.</summary>
+    // Blast of this cannon, added on first use
     public static MuzzleBlast On(CannonRig rig)
     {
         MuzzleBlast blast = rig.GetComponent<MuzzleBlast>();
@@ -84,7 +69,7 @@ public class MuzzleBlast : MonoBehaviour
         rig = GetComponent<CannonRig>();
     }
 
-    /// <summary>Built on first use, so the materials can still be set after AddComponent.</summary>
+    // Built on first use (materials set after AddComponent)
     void Build()
     {
         if (built)
@@ -107,13 +92,11 @@ public class MuzzleBlast : MonoBehaviour
         flashLight.enabled = false;
     }
 
-    // =====================================================================
-    //  THE BLAST
-    // =====================================================================
+    // --- Blast ---
 
     public void Fire(float power)
     {
-        power *= Juice.Capped(1.3f);   // Settings > Effects (Off = no blast at all)
+        power *= Juice.Capped(1.3f);   // Settings > Effects (Off = none)
         if (power <= 0f)
             return;
         Build();
@@ -122,7 +105,7 @@ public class MuzzleBlast : MonoBehaviour
         Vector3 aim = rig.AimDirection;
         float s = Scale;
 
-        // Fireball: a little in front of the barrel, so it glows over the mouth.
+        // Fireball in front of barrel
         int fireBalls = Mathf.RoundToInt(fireCount * power);
         for (int i = 0; i < fireBalls; i++)
         {
@@ -131,7 +114,7 @@ public class MuzzleBlast : MonoBehaviour
                 dir * Random.Range(3f, 9f) * s, Random.Range(0.25f, 0.55f) * s, Random.Range(0.12f, 0.24f));
         }
 
-        // Smoke cloud, spread in depth (see smokeDepth).
+        // Smoke cloud in depth (smokeDepth)
         int smokeBalls = Mathf.RoundToInt(smokeCount * power);
         for (int i = 0; i < smokeBalls; i++)
         {
@@ -142,7 +125,7 @@ public class MuzzleBlast : MonoBehaviour
                 Random.Range(smokeSize.x, smokeSize.y) * s, Random.Range(smokeLifetime.x, smokeLifetime.y));
         }
 
-        // Ground dust: the blast pushes smoke sideways along the parapet.
+        // Ground dust along parapet
         Vector3 ground = transform.position + Vector3.up * 0.15f * s;
         int dust = Mathf.RoundToInt(dustCount * power);
         for (int i = 0; i < dust; i++)
@@ -153,11 +136,11 @@ public class MuzzleBlast : MonoBehaviour
             Emit(smoke, ground + offset, velocity, Random.Range(0.3f, 0.6f) * s, Random.Range(0.7f, 1.2f));
         }
 
-        // More sparks than a normal shot.
+        // Extra sparks
         if (rig.muzzleFlash != null && power > 1f)
             rig.muzzleFlash.Emit(Mathf.RoundToInt(20f * (power - 1f)));
 
-        // Flash light, slightly in front of the muzzle so it lights the cannon and the buttons.
+        // Flash light lights cannon + buttons
         flashLight.transform.position = muzzle + aim * 0.5f * s + Vector3.back * 1.2f;
         flashLight.range = lightRange * s;
         lightPeak = lightIntensity * power;
@@ -166,7 +149,7 @@ public class MuzzleBlast : MonoBehaviour
         StartCoroutine(EchoPuffs());
     }
 
-    /// <summary>A small smoke ball behind a flying cannonball.</summary>
+    // Smoke ball behind flying ball
     public void Trail(Vector3 position)
     {
         Build();
@@ -201,7 +184,7 @@ public class MuzzleBlast : MonoBehaviour
             return;
         }
 
-        // Scaled time: during a freeze frame the flash stays bright.
+        // Scaled time: stays bright in freeze
         lightAge += Time.deltaTime;
         float k = 1f - Mathf.Clamp01(lightAge / lightTime);
         float flicker = 0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 40f, 0f);
@@ -209,9 +192,7 @@ public class MuzzleBlast : MonoBehaviour
         flashLight.enabled = k > 0f;
     }
 
-    // =====================================================================
-    //  BUILDING BLOCKS
-    // =====================================================================
+    // --- Building blocks ---
 
     static void Emit(ParticleSystem ps, Vector3 position, Vector3 velocity, float size, float lifetime)
     {
@@ -226,7 +207,7 @@ public class MuzzleBlast : MonoBehaviour
         ps.Emit(p, 1);
     }
 
-    /// <summary>A direction around "axis", spread mostly in the picture plane.</summary>
+    // Direction around axis, mostly in picture plane
     static Vector3 Cone(Vector3 axis, float angle)
     {
         Vector3 dir = Quaternion.AngleAxis(Random.Range(-angle, angle), Vector3.forward) * axis;
@@ -234,7 +215,7 @@ public class MuzzleBlast : MonoBehaviour
         return dir.normalized;
     }
 
-    /// <summary>A particle system that only emits by code and draws 3D balls (the look of the Blender smoke).</summary>
+    // Code-only particle system with 3D balls (Blender smoke look)
     ParticleSystem CreateSystem(string name, Material material, Mesh mesh, float gravity, float drag, bool curl, AnimationCurve size)
     {
         GameObject go = new GameObject(name);
@@ -244,10 +225,10 @@ public class MuzzleBlast : MonoBehaviour
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
         ParticleSystem.MainModule main = ps.main;
-        main.loop = true;                   // stays alive; it only emits when Emit is called
+        main.loop = true;                   // emits only via Emit
         main.playOnAwake = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.scalingMode = ParticleSystemScalingMode.Shape;   // sizes are given in world units
+        main.scalingMode = ParticleSystemScalingMode.Shape;   // world-unit sizes
         main.startRotation3D = true;
         main.gravityModifier = gravity;
         main.maxParticles = 600;
@@ -262,7 +243,7 @@ public class MuzzleBlast : MonoBehaviour
         sizeOverLifetime.enabled = true;
         sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, size);
 
-        // Air resistance: fast at the muzzle, then the cloud hangs in the air.
+        // Drag: fast at muzzle, then hangs
         ParticleSystem.LimitVelocityOverLifetimeModule limit = ps.limitVelocityOverLifetime;
         limit.enabled = true;
         limit.limit = 100f;
@@ -293,7 +274,7 @@ public class MuzzleBlast : MonoBehaviour
         return ps;
     }
 
-    /// <summary>The ball mesh of the Blender smoke, or a sphere.</summary>
+    // Blender smoke ball mesh or sphere
     Mesh BallMesh()
     {
         if (rig.smokePrefab != null)
@@ -321,7 +302,7 @@ public class MuzzleBlast : MonoBehaviour
                 return r.sharedMaterial;
         }
 
-        // A grey copy of the cannon's own (lit) material: always part of the build.
+        // Grey copy of cannon material (always in build)
         Renderer cannonRenderer = GetComponentInChildren<MeshRenderer>(true);
         Material source = cannonRenderer != null ? cannonRenderer.sharedMaterial : null;
         Material mat = source != null
@@ -342,13 +323,13 @@ public class MuzzleBlast : MonoBehaviour
     {
         if (fireMaterial != null)
         {
-            // A brighter copy, so the fireball blooms more than the dotted line.
+            // Brighter copy, more bloom
             Material bright = new Material(fireMaterial) { name = "Blast Fire (runtime)" };
             bright.SetColor("_BaseColor", fireColor);
             return bright;
         }
 
-        // Fallback: the smoke material, glowing.
+        // Fallback: glowing smoke material
         Material mat = new Material(smokeMat) { name = "Blast Fire (runtime)" };
         mat.SetColor("_BaseColor", Color.black);
         mat.SetColor("_EmissionColor", fireColor);

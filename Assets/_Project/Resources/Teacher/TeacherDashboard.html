@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Number Cannon – Teacher Dashboard</title>
-<!-- Online class (Supabase): the project URL and the publishable key are in cloud-config.js
-     next to this file. The game reads the same file, so both always use the same project.
-     Without that file the page works with imported files only. -->
+<!-- Supabase URL + key in cloud-config.js (shared with the game); without it: files only -->
 <script src="cloud-config.js"></script>
 <style>
 :root {
@@ -397,12 +395,12 @@ const TEXT = {
 const WORLD_NAMES = ["Sandstone Gate", "Brick Keep", "Division Docks", "Big Gun Bay", "Term Tower",
                      "Plus Palisade", "Minus Mine", "Mixed Citadel"];
 const WORLD_COLORS = ["#e9b872", "#c46a4c", "#a8794d", "#8f8a7d", "#ff5c14", "#4fae6a", "#4f86c6", "#8a6bd1"];
-const WORLDS = 8, WALLS = 5;          // a wall is world * 5 + wall, 0 .. 39
-const PLUS_MINUS = 5;                 // worlds 6 to 8 (index 5 - 7): an own path for + and -
-// task types of the plus / minus worlds, in the order of the walls
+const WORLDS = 8, WALLS = 5;          // wall = world * 5 + wall, 0..39
+const PLUS_MINUS = 5;                 // worlds 6-8 (index 5-7): plus/minus path
+// Plus/minus task types, wall order
 const PM_TABLES = ["+ up to 20", "+ whole tens", "+ no carrying", "+ carrying", "- up to 20", "- whole tens", "- no borrowing", "- borrowing"];
-const ACC_LINE = 0.75;     // first-shot hit rate that counts as "secure"
-const MIN_TABLE = 3;       // first shots needed before a task type is ranked
+const ACC_LINE = 0.75;     // first-shot rate for "secure"
+const MIN_TABLE = 3;       // min first shots to rank a type
 
 const lang = "en";
 const store = loadStore();
@@ -410,7 +408,7 @@ const store = loadStore();
 function t(key, args) {
   let s = TEXT.en[key];
   if (typeof s !== "string") return s;
-  // plurals: "{n:student|students}" -> "student" when n is 1, else "students"
+  // Plurals: "{n:student|students}"
   s = s.replace(/\{(\w+):([^|}]*)\|([^}]*)\}/g, (m, k, one, many) => (args && Number(args[k]) === 1 ? one : many));
   if (args) for (const k in args) s = s.split("{" + k + "}").join(args[k]);
   return s;
@@ -450,7 +448,7 @@ function saveStore() {
    Data
    ===================================================================== */
 let students = [];     // { id, data, source: "file" | "demo" | "cloud" }
-let view = "class";    // "class" or a student id
+let view = "class";    // "class" or student id
 let demoMode = false;
 
 function normalize(d) {
@@ -487,7 +485,7 @@ function addStudent(raw, source, fallbackName) {
   const existing = students.findIndex(s => s.id === id);
   const entry = { id, data, source };
   if (existing >= 0) {
-    // keep the newer export
+    // Keep newer export
     const old = students[existing];
     students[existing] = entry;
   } else {
@@ -564,7 +562,7 @@ function stats(s) {
    Colours
    ===================================================================== */
 function accColor(a) { return a >= 0.8 ? "var(--good)" : a >= 0.6 ? "var(--ok)" : "var(--weak)"; }
-// diverging ramp for the heat map: ember (missed) – neutral – blue (hit)
+// Heat map ramp: ember (missed) - blue (hit)
 const HEAT = ["#ff5c14", "#e2683f", "#b8705f", "#7f6b86", "#5f78b3", "#5f8fe0", "#6ba8ff"];
 function heatColor(a) { return HEAT[Math.max(0, Math.min(HEAT.length - 1, Math.round(a * (HEAT.length - 1))))]; }
 function heatInk(a) { const i = Math.round(a * (HEAT.length - 1)); return (i === 3 || i === 4) ? "#ffffff" : "#18181b"; }
@@ -644,7 +642,7 @@ function heatmap(st) {
   h += `</table></div><div class="scale"><span>${esc(t("heatScaleLow"))}</span><span class="ramp">${HEAT.map(c => `<b style="background:${c}"></b>`).join("")}</span><span>${esc(t("heatScaleHigh"))}</span>
     <span style="margin-left:14px;display:inline-flex;align-items:center;gap:6px"><b style="display:inline-block;width:18px;height:12px;border:1px dashed #a1a1aa;border-radius:3px"></b>${esc(t("heatNotSeen"))}</span></div>`;
 
-  // a × b secure but b × a not: swapping the factors is not used yet
+  // a × b secure, b × a not: commutativity unused
   const pairs = [];
   for (const k in cells) {
     const [a, b] = k.split("x").map(Number);
@@ -803,7 +801,7 @@ function renderStudent(s) {
   if (!heat) h += `<div></div>`;
   h += `</div>`;
 
-  // hardest tasks + reflections
+  // Hardest tasks + reflections
   const hard = Object.values(st.facts).filter(f => f.bounces > 0)
     .sort((a, b) => b.bounces - a.bounces || (a.hits / Math.max(1, a.total)) - (b.hits / Math.max(1, b.total))).slice(0, 6);
   const tricks = {};
@@ -827,7 +825,7 @@ function renderStudent(s) {
         : `<p class="muted">${esc(t("noReflections"))}</p>`}</div>
   </div>`;
 
-  // runs table
+  // Runs table
   if (st.runs.length) {
     h += `<div class="card section"><h2>${esc(t("runs"))}</h2><div style="overflow-x:auto"><table class="data"><thead><tr>
       <th>${esc(t("colLast"))}</th><th>${esc(t("world"))}</th><th class="n">${esc(t("wall"))}</th><th></th><th class="n">${esc(t("colHit"))}</th>
@@ -931,7 +929,7 @@ function demoClass() {
     () => plusMinusPool(false, true),
     () => plusMinusPool(true, true)
   ];
-  // like MathWorld.AddPlusMinus in the game: a + b = s and s - b = a, up to 100
+  // Like MathWorld.AddPlusMinus: a + b = s, s - b = a, up to 100
   function plusMinusPool(plus, minus) {
     const p = [], D = [.12, .06, 0, -.12];
     for (let i = 0; i < 80; i++) {
@@ -969,7 +967,7 @@ function demoClass() {
     const w0 = k.from || 0;
     let w = w0, l = 0, count = 0;
     const start = new Date(now.getTime() - 16 * 864e5);
-    const wEnd = w0 >= PLUS_MINUS ? WORLDS : PLUS_MINUS;   // every path ends at its last world
+    const wEnd = w0 >= PLUS_MINUS ? WORLDS : PLUS_MINUS;   // path ends at its last world
     while (count < k.walls && w < wEnd) {
       const pool = pools[w]();
       const shots = 10 + Math.floor(rnd() * 8);
@@ -1024,7 +1022,7 @@ const CLOUD_URL = (CLOUD.url || "").replace(/\/+$/, "");
 let session = null;          // { access_token, refresh_token, expires_at, email }
 let classes = [];            // [{ id, name, join_code }]
 let classId = null;
-let cloudMsg = "";           // last error / info for the login form
+let cloudMsg = "";           // last message for login form
 let lastLoad = null;
 let busy = false;
 let lastEmail = "";
@@ -1110,15 +1108,14 @@ async function loadClasses() {
   if (!classes.length) pageMode = "newclass";
   await loadClassData();
 }
-// The game sends one row per child AND computer. A child who played on two
-// computers (or once as "Ali", once as "ali") has several rows: add them up.
+// Merge rows per child (devices + name spellings)
 function mergeLogs(list) {
   const out = { student: "", exported: "", tasks: [], reflections: [], runs: [] };
   const tasks = {};
   const fields = ["firstHits", "firstMisses", "bursts", "bounces", "aimCount", "aimTime"];
   for (const d of list) {
     const at = d.exported || "";
-    if (!out.student || at >= out.exported) out.student = d.student;   // the newest spelling of the name
+    if (!out.student || at >= out.exported) out.student = d.student;   // newest name spelling
     if (at > out.exported) out.exported = at;
     for (const k of (d.tasks || [])) {
       const key = k.world + "|" + k.task;
@@ -1132,7 +1129,7 @@ function mergeLogs(list) {
   return out;
 }
 function studentKey(name) { return String(name || "").trim().toLowerCase(); }
-let hasStudentKey = true;   // false while the database still has the old table (supabase_setup.sql not run again)
+let hasStudentKey = true;   // false on old table (re-run supabase_setup.sql)
 async function loadClassData() {
   students = []; demoMode = false;
   if (!classId) { render(); return; }
@@ -1173,7 +1170,7 @@ async function createClass(name) {
   busy = false; render();
 }
 async function cloudRemoveStudent(s) {
-  // every row of this child: all computers and all spellings of the name
+  // All rows of this child
   const base = "player_logs?class_id=eq." + encodeURIComponent(classId);
   if (hasStudentKey) await rest("DELETE", base + "&student_key=eq." + encodeURIComponent(s.key || studentKey(s.data.student)));
   else for (const n of (s.names || [s.data.student])) await rest("DELETE", base + "&student=eq." + encodeURIComponent(n));
@@ -1181,8 +1178,7 @@ async function cloudRemoveStudent(s) {
 }
 async function cloudRefresh(quiet) {
   if (!session || !classId || busy) return;
-  // The automatic refresh draws the page again: not while the teacher is typing
-  // (new class form) or has a field focused, otherwise the input would be lost.
+  // No auto-redraw while a field is focused
   const focused = document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
   if (quiet && (pageMode || focused)) return;
   try { await loadClassData(); } catch (e) { if (!quiet) toast(t("netError", { m: e.message })); if (!session) render(); }
@@ -1338,14 +1334,14 @@ document.addEventListener("click", e => {
   }
 });
 
-// drag & drop files anywhere on the page
+// Drag & drop files anywhere
 let dragDepth = 0;
 document.addEventListener("dragenter", e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) { dragDepth++; document.body.classList.add("dragging"); } });
 document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("dragging"); });
 document.addEventListener("dragover", e => e.preventDefault());
 document.addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging"); if (e.dataTransfer.files.length) importFiles(Array.from(e.dataTransfer.files)); });
 
-// tooltips
+// Tooltips
 const tip = document.getElementById("tip");
 function hideTip() { tip.style.display = "none"; }
 document.addEventListener("mousemove", e => {

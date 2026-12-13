@@ -1,21 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Copies the movement of an animated Blender empty onto another object.
-///
-/// Used for the build-up of a new wall: BrickDrop.fbx only contains an empty
-/// ("Brick_Drop") that falls, squashes and settles (Blender clip "Drop",
-/// BlenderSource/scripts/build_juice.py). This script plays that clip and puts
-/// the same movement on the brick's "Visual", so the real brick - with its
-/// texture and task plaque - falls into place.
-///
-/// It works with the CHANGE of the empty compared to its rest pose (frame 0),
-/// measured in the space of this object. That way it does not matter how the
-/// FBX import turned the axes of the empty.
-///
-/// Rules: "target" must be a direct child of this object, and its axes must
-/// line up with this object's axes (a 180 degree turn like "Visual" is fine).
-/// </summary>
+// Copies a Blender empty's motion (delta to rest pose) onto a direct child, e.g. brick drop
 public class BlenderMotion : MonoBehaviour
 {
     [Header("Blender")]
@@ -31,7 +16,7 @@ public class BlenderMotion : MonoBehaviour
     [Tooltip("The object that gets the movement (direct child of this object).")]
     public Transform target;
 
-    Matrix4x4 driverRestInverse;     // rest pose of the empty, in the space of this object
+    Matrix4x4 driverRestInverse;     // empty rest pose, local space
     Vector3 restPosition;
     Quaternion restRotation;
     Vector3 restScale;
@@ -60,13 +45,13 @@ public class BlenderMotion : MonoBehaviour
             driverAnimation.playAutomatically = false;
     }
 
-    /// <summary>The empty's transform relative to this object.</summary>
+    // Empty transform, local space
     Matrix4x4 DriverMatrix()
     {
         return transform.worldToLocalMatrix * driver.localToWorldMatrix;
     }
 
-    /// <summary>Hides the target, waits "delay" seconds, then plays the clip on it.</summary>
+    // Hide target, wait, play clip
     public void Play(float delay)
     {
         Capture();
@@ -91,7 +76,7 @@ public class BlenderMotion : MonoBehaviour
         driverAnimation.Play(clipName);
     }
 
-    // LateUpdate runs after the animation has moved the empty this frame.
+    // After animation
     void LateUpdate()
     {
         if (!playing)
@@ -104,7 +89,7 @@ public class BlenderMotion : MonoBehaviour
             return;
         }
 
-        // How the empty moved away from its rest pose (position, rotation, scale).
+        // Delta from rest pose
         Matrix4x4 delta = DriverMatrix() * driverRestInverse;
 
         Vector3 forward = delta.GetColumn(2);
@@ -113,7 +98,7 @@ public class BlenderMotion : MonoBehaviour
             ? Quaternion.LookRotation(forward, up)
             : Quaternion.identity;
 
-        // Stretch along each axis of the target (lengths of its axes after the change).
+        // Scale along target axes
         Vector3 axisX = restRotation * Vector3.right;
         Vector3 axisY = restRotation * Vector3.up;
         Vector3 axisZ = restRotation * Vector3.forward;
@@ -136,7 +121,7 @@ public class BlenderMotion : MonoBehaviour
 
     void OnDisable()
     {
-        // Never leave the target hidden or half-squashed.
+        // Never leave target hidden / squashed
         if (!captured)
             return;
 

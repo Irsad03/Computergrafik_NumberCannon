@@ -1,29 +1,4 @@
-"""
-Number Cannon - render the background as separate DEPTH LAYERS.
-
-Run (nothing is saved back into the .blend, it only reads it):
-
-    blender --background BlenderSource/NumberCannon_All_Assets.blend \
-            --python BlenderSource/scripts/render_layers.py -- Assets/_Project/Art/Backgrounds
-
-Every layer is rendered from the same Blender camera as the old single
-background picture. Stacked on top of each other they give exactly that
-picture again. In Unity each layer hangs at its own distance from the
-camera, so when the camera moves a little the layers slide against each
-other (parallax) and the background gets real depth.
-
-What comes out (all 1920 x 1080):
-    Layer_Sky.png         sky and moon (opaque, the very back)
-    Layer_Far.png         the far row of towers and roofs        (transparent)
-    Layer_Near.png        the near row of towers, the town wall
-                          with its lit windows, and the ground   (transparent)
-    Layer_TitleFrame.png  title only: the two big frame towers,
-                          the side walls, the parapet, torches   (transparent)
-    Layer_TitleLogo.png   title only: the golden NUMBER CANNON   (transparent)
-
-All lights stay switched on for every layer, so each layer is lit exactly
-like in the full picture.
-"""
+"""Render the background as depth layers (sky, far, near, title frame, logo) for parallax in Unity"""
 import bpy
 import os
 import sys
@@ -49,7 +24,7 @@ def render_layer(scene_name, filename, keep, transparent):
         if o.type == 'LIGHT' or o.type == 'CAMERA':
             continue
         show = starts(o.name, keep)
-        if o.hide_render == show:          # hide_render must be "not show"
+        if o.hide_render == show:          # hide_render = not show
             changed.append((o, o.hide_render))
             o.hide_render = not show
 
@@ -63,7 +38,7 @@ def render_layer(scene_name, filename, keep, transparent):
     sc.frame_set(1)
     bpy.ops.render.render(write_still=True, scene=sc.name)
 
-    # put everything back (scenes 07 and 08 share their objects)
+    # Restore (07 + 08 share objects)
     for o, value in changed:
         o.hide_render = value
     sc.render.film_transparent = False

@@ -1,20 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// Builds the fortress wall of one level.
-///
-/// Every round creates NEW tasks and a new layout, so children cannot
-/// memorise positions - they have to calculate. The tasks come from the
-/// TaskGenerator (which guarantees that every result is on at least two
-/// bricks), the look comes from the world (sandstone, wood, basalt ...).
-///
-/// The five walls of a world grow from 8 to 18 bricks:
-///
-///     wall 1:  2 rows x 4      wall 4:  3 rows x 5
-///     wall 2:  2 rows x 5      wall 5:  3 rows x 6
-///     wall 3:  3 rows x 4
-/// </summary>
+// Builds one wall: new tasks + layout each round, 8 to 18 bricks
 public class LevelBuilder : MonoBehaviour
 {
     [Header("Bricks")]
@@ -38,7 +25,7 @@ public class LevelBuilder : MonoBehaviour
     [Tooltip("Seconds between two bricks of a row, from left to right.")]
     public float dropColumnDelay = 0.075f;
 
-    /// <summary>Every brick that is still standing.</summary>
+    // Bricks still standing
     public readonly List<Brick> Bricks = new List<Brick>();
 
     public int Remaining
@@ -46,7 +33,7 @@ public class LevelBuilder : MonoBehaviour
         get { return Bricks.Count; }
     }
 
-    /// <summary>Creates the wall for a world and a wall number (0 - 4).</summary>
+    // Build wall for world + level (0-4)
     public void Build(MathWorld world, int level)
     {
         Clear();
@@ -60,8 +47,7 @@ public class LevelBuilder : MonoBehaviour
         float pitchX = PlayArea.BrickWidth + PlayArea.BrickGapX;
         float pitchY = PlayArea.BrickHeight + PlayArea.BrickGapY;
 
-        // Every second row may be shifted by half a brick, like real masonry.
-        // The direction changes from round to round.
+        // Row stagger by half a brick, random per round
         float stagger = 0f;
         if (columnCount < PlayArea.MaxColumns)
             stagger = Random.Range(-1, 2) * pitchX * 0.5f;   // -half, 0 or +half
@@ -78,7 +64,7 @@ public class LevelBuilder : MonoBehaviour
                 if (taskIndex >= tasks.Count)
                     break;
 
-                // Centre the columns around x = 0.
+                // Centre columns at x = 0
                 float x = (column - (columnCount - 1) * 0.5f) * pitchX + rowShift;
                 float y = PlayArea.BrickTopY - row * pitchY;
 
@@ -86,7 +72,7 @@ public class LevelBuilder : MonoBehaviour
                 MathTask task = tasks[taskIndex++];
                 go.name = "Brick " + task.text;
 
-                // Worlds with two textures alternate them row by row.
+                // Alternate textures per row
                 int style = world.brickStyles[row % world.brickStyles.Length];
                 Material material = (brickMaterials != null && style < brickMaterials.Length) ? brickMaterials[style] : null;
 
@@ -94,7 +80,7 @@ public class LevelBuilder : MonoBehaviour
                 brick.Setup(task, material);
                 Bricks.Add(brick);
 
-                // The wall builds itself like masonry: bottom row first, left to right.
+                // Drop order: bottom row first, left to right
                 brick.DropIn((rowCount - 1 - row) * dropRowDelay + column * dropColumnDelay);
             }
         }
@@ -109,13 +95,13 @@ public class LevelBuilder : MonoBehaviour
         Bricks.Clear();
     }
 
-    /// <summary>Called by the GameManager when a brick was solved.</summary>
+    // Called by GameManager on solve
     public void Remove(Brick brick)
     {
         Bricks.Remove(brick);
     }
 
-    /// <summary>How many bricks are left for every result: 56 -> 2, 54 -> 1 ...</summary>
+    // Bricks left per result, e.g. 56 -> 2
     public Dictionary<int, int> ResultCounts()
     {
         Dictionary<int, int> counts = new Dictionary<int, int>();
@@ -132,7 +118,7 @@ public class LevelBuilder : MonoBehaviour
         return counts;
     }
 
-    /// <summary>The brick closest to "from" whose task gives "number". Used by the demo mode.</summary>
+    // Closest brick with this result (demo mode)
     public Brick FindMatching(int number, Vector3 from)
     {
         Brick best = null;

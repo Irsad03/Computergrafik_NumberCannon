@@ -1,26 +1,4 @@
-"""
-Number Cannon - export game assets from NumberCannon_All_Assets.blend.
-
-Run (nothing is saved back into the .blend, it only reads it):
-
-    blender --background BlenderSource/NumberCannon_All_Assets.blend \
-            --python BlenderSource/scripts/export_assets.py -- Assets/_Project/Art [steps...]
-
-Steps (default: all):  textures  ball  brick  burst  button  torch  renders
-
-What comes out
-    Textures/Tex_Sandstone.png, Tex_DockWood.png, Tex_BasaltEmber.png   (packed images, scene 06)
-    Models/Ball.fbx        scene 01 - squash & stretch (Maintain Volume baked into the keys)
-    Models/Brick.fbx       scene 04 - wrong-hit wobble + plaque flip
-    Models/BrickBurst.fbx  scene 03 - 17 fragments, plaque, shockwave, fact-text anchor
-    Models/MenuButton.fbx  scene 08 - stone menu button
-    Models/Torch.fbx       scene 07 - torch
-    Backgrounds/Background.png        scene 07 without the near frame (the frame is real 3D in Unity)
-    Backgrounds/TitleBackground.png   scene 08 without buttons (buttons are real 3D in Unity)
-
-Frame numbers are kept identical to the .blend (scene start is set to 0), so the
-Unity importer can cut clips with the same frame numbers you see in Blender.
-"""
+"""Export textures, models, backgrounds from NumberCannon_All_Assets.blend (read-only); args: <out> [steps]"""
 import bpy
 import os
 import sys
@@ -34,9 +12,7 @@ for sub in ("Textures", "Models", "Backgrounds"):
     os.makedirs(os.path.join(OUT, sub), exist_ok=True)
 
 
-# --------------------------------------------------------------------------
-# helpers
-# --------------------------------------------------------------------------
+# --- Helpers ---
 def channelbags(action):
     for layer in action.layers:
         for strip in layer.strips:
@@ -87,17 +63,17 @@ def box_uv(obj, u_size, v_size):
         ax = max(range(3), key=lambda i: abs(n[i]))
         for li in poly.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
-            if ax == 1:      # front / back  -> X,Z
+            if ax == 1:      # front / back -> X,Z
                 u, v = co.x, co.z
-            elif ax == 0:    # sides         -> Y,Z
+            elif ax == 0:    # sides -> Y,Z
                 u, v = co.y, co.z
-            else:            # top / bottom  -> X,Y
+            else:            # top / bottom -> X,Y
                 u, v = co.x, co.y
             uv[li].uv = (u / u_size + 0.5, v / v_size + 0.5)
 
 
 def box_uv_in(obj, reference, u_size, v_size):
-    """Box mapping in the space of 'reference', so a brick and its fragments get the SAME picture."""
+    """Box mapping in reference space (brick + fragments match)"""
     me = obj.data
     if not me.uv_layers:
         me.uv_layers.new(name="UVMap")
@@ -162,9 +138,7 @@ def export_fbx(scene, objects, filename, frame_end=None, anim=True):
 
 S = bpy.data.scenes
 
-# --------------------------------------------------------------------------
-# 0. background renders (first: later steps move objects that scenes share)
-# --------------------------------------------------------------------------
+# --- 0. Background renders (first: later steps move shared objects) ---
 if "renders" in STEPS:
     def render(scene_name, filename, hide):
         sc = S[scene_name]
@@ -181,22 +155,18 @@ if "renders" in STEPS:
         sc.render.filepath = os.path.join(OUT, "Backgrounds", filename)
         sc.frame_set(1)
         bpy.ops.render.render(write_still=True, scene=sc.name)
-        # scenes 07 and 08 share their objects, so always undo the hiding
+        # Always unhide (07 + 08 share objects)
         for name in hidden:
             sc.objects[name].hide_render = False
         print("RENDERED", sc.render.filepath, "hidden:", hidden)
 
-    # In-game: only the far skyline. The near towers, the parapet and the
-    # torches are rebuilt as real 3D objects around the play field in Unity.
+    # In-game: far skyline only, rest is 3D in Unity
     render("07_Background", "Background.png",
            ["Rahmenturm", "Seitenmauer", "Fackel", "Bruestung"])
-    # Title: everything except the buttons, which are 3D objects in Unity so
-    # the cannon can really shoot at them.
+    # Title without buttons (3D in Unity)
     render("08_Title", "TitleBackground.png", ["Button_"])
 
-# --------------------------------------------------------------------------
-# 1. textures (packed images -> png)
-# --------------------------------------------------------------------------
+# --- 1. Textures (packed -> png) ---
 if "textures" in STEPS:
     names = {
         "Sandstone-Brick-texture.png": "Tex_Sandstone.png",
@@ -209,10 +179,7 @@ if "textures" in STEPS:
         img.save(filepath=path)
         print("TEXTURE", path, list(img.size))
 
-# --------------------------------------------------------------------------
-# 2. ball: squash & stretch only (the flight path is done by Unity physics)
-#    Ball_Squash (animated scale, Maintain Volume) > Ball_Unrotate > Ball
-# --------------------------------------------------------------------------
+# --- 2. Ball: squash & stretch (Ball_Squash > Ball_Unrotate > Ball) ---
 if "ball" in STEPS:
     sc = S["01_Ball_SquashStretch"]
     activate(sc)
@@ -234,9 +201,7 @@ if "ball" in STEPS:
     ball.animation_data_clear()
     for c in list(ball.constraints):
         ball.constraints.remove(c)
-    # The origin of the ball mesh is the point that touches the wall, so the
-    # squash happens against the wall. Keep that: Ball_Squash sits on the
-    # contact point, Ball_Unrotate sits in the middle of the ball.
+    # Origin = wall contact point, keep it
     from mathutils import Vector
     centre = sum((Vector(c) for c in ball.bound_box), Vector()) / 8.0
     unrot.location = centre
@@ -249,25 +214,20 @@ if "ball" in STEPS:
 
     export_fbx(sc, [squash, unrot, ball], "Ball.fbx", frame_end=60)
 
-# --------------------------------------------------------------------------
-# 3. brick: wrong-hit reaction (wobble + plaque flip), scene 04
-# --------------------------------------------------------------------------
+# --- 3. Brick: wrong-hit wobble + plaque flip (scene 04) ---
 if "brick" in STEPS:
     sc = S["04_Brick_B_HitReaction"]
     activate(sc)
     root = sc.objects["B_Brick_Root"]
     brick = sc.objects["B_Brick"]
     plaque = sc.objects["B_Plaque"]
-    # The Blender material maps the texture with generated coordinates. A game
-    # engine needs real UVs: the front face shows the whole 2:1 texture.
+    # Real UVs: front shows whole 2:1 texture
     sc.frame_set(1)
     bpy.context.view_layer.update()
     box_uv_in(brick, root, 2.0, 1.0)
     export_fbx(sc, [root, brick, plaque], "Brick.fbx", frame_end=75)
 
-# --------------------------------------------------------------------------
-# 4. burst: correct-hit destruction, scene 03
-# --------------------------------------------------------------------------
+# --- 4. Burst: correct-hit destruction (scene 03) ---
 if "burst" in STEPS:
     sc = S["03_Brick_A_Destruction"]
     activate(sc)
@@ -286,16 +246,14 @@ if "burst" in STEPS:
     fragments = sorted([o for o in sc.objects if o.name.startswith("A_Fragment_")], key=lambda o: o.name)
     objs += fragments
 
-    # Same UVs as the intact brick, so the picture does not jump when it breaks.
+    # Same UVs as intact brick
     sc.frame_set(1)
     bpy.context.view_layer.update()
     for f in fragments:
         box_uv_in(f, brick_root, 2.0, 1.0)
     export_fbx(sc, objs, "BrickBurst.fbx", frame_end=75)
 
-# --------------------------------------------------------------------------
-# 5. menu button, scene 08
-# --------------------------------------------------------------------------
+# --- 5. Menu button (scene 08) ---
 if "button" in STEPS:
     sc = S["08_Title"]
     vl = activate(sc)
@@ -307,14 +265,11 @@ if "button" in STEPS:
     for slot in src.material_slots:
         if len(btn.data.materials) < len(src.material_slots):
             btn.data.materials.append(slot.material)
-    # One copy of the 2:1 sandstone picture across the whole 4.4 wide button
-    # (2.2 made it repeat twice, which looked like separate stone blocks).
+    # One 2:1 sandstone copy across 4.4 width
     box_uv(btn, 4.4, 2.2)
     export_fbx(sc, [btn], "MenuButton.fbx", anim=False)
 
-# --------------------------------------------------------------------------
-# 6. torch, scene 07
-# --------------------------------------------------------------------------
+# --- 6. Torch (scene 07) ---
 if "torch" in STEPS:
     sc = S["07_Background"]
     activate(sc)

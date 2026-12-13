@@ -3,18 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// A list of menu entries that works with the keyboard AND the mouse.
-///
-///   Up / Down ....... move the selection
-///   Left / Right .... change a value (volume, wall number ...)
-///   Enter / Space ... choose the selected entry
-///   Mouse ........... hover selects, click chooses
-///
-/// Used by the settings, the world map, the pause menu and the results
-/// screen. It is a plain class (not a MonoBehaviour): the screen that owns it
-/// calls Update() once per frame.
-/// </summary>
+// Keyboard + mouse menu list (plain class, owner calls Update)
 public class MenuList
 {
     public class Item
@@ -24,7 +13,7 @@ public class MenuList
         public Text label;
         public bool enabled = true;
         public Action onSubmit;
-        public Action<int> onAdjust;   // -1 = left, +1 = right
+        public Action<int> onAdjust;   // -1 left, +1 right
     }
 
     public readonly List<Item> items = new List<Item>();
@@ -39,7 +28,7 @@ public class MenuList
 
     int ignoreFrame = -1;
 
-    /// <summary>Adds an entry. The position is relative to the middle of the parent.</summary>
+    // Add entry, position relative to parent centre
     public Item Add(Transform parent, string text, Vector2 position, Vector2 size, Action onSubmit, int fontSize = 40)
     {
         Image box = UIKit.Box(parent, "Item " + items.Count, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -60,10 +49,7 @@ public class MenuList
         return item;
     }
 
-    /// <summary>
-    /// Call this when the menu appears. The key press that opened the menu
-    /// must not immediately choose its first entry.
-    /// </summary>
+    // Call on show; ignores the opening key press
     public void Open(int startIndex = 0)
     {
         index = Mathf.Clamp(startIndex, 0, Mathf.Max(0, items.Count - 1));
@@ -90,7 +76,7 @@ public class MenuList
             if (InputCompat.RightPressed()) { current.onAdjust(1); Tick(); }
         }
 
-        // Mouse: hovering selects, clicking chooses.
+        // Hover selects, click chooses
         bool clicked = InputCompat.PointerPressed();
         if (clicked || InputCompat.PointerMovement() > 0.5f)
         {
@@ -120,14 +106,14 @@ public class MenuList
         Refresh();
     }
 
-    /// <summary>Chooses the selected entry, as if Enter was pressed (used by the demo mode).</summary>
+    // Choose selected (demo mode)
     public void SubmitCurrent()
     {
         Submit();
         Refresh();
     }
 
-    /// <summary>Removes all entries from the screen.</summary>
+    // Remove all entries
     public void Clear()
     {
         foreach (Item item in items)
@@ -155,7 +141,7 @@ public class MenuList
 
     void Move(int direction)
     {
-        // Step over entries that are switched off.
+        // Skip disabled entries
         for (int step = 0; step < items.Count; step++)
         {
             index = (index + direction + items.Count) % items.Count;
@@ -172,7 +158,7 @@ public class MenuList
             AudioManager.Instance.Play("menu_move", 0.5f);
     }
 
-    /// <summary>Colours every entry: selected, normal or disabled.</summary>
+    // Colour: selected / normal / disabled
     public void Refresh()
     {
         for (int i = 0; i < items.Count; i++)

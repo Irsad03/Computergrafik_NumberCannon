@@ -1,19 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// The background in DEPTH LAYERS: sky, far towers, near town wall (and on
-/// the title screen the fortress frame and the golden logo). Each layer is a
-/// Blender render with a transparent background on a flat quad.
-///
-/// Every layer hangs at its own distance from the camera and is made exactly
-/// big enough to fill the view from there. Seen from the home position the
-/// layers add up to the original Blender picture. When the camera drifts a
-/// little (CameraRig), near layers slide more than far ones: parallax, the
-/// background gets depth.
-///
-/// The quads are placed once (and again when the window size changes), then
-/// they stay where they are in the world.
-/// </summary>
+// Background depth layers (Blender renders), fill view, parallax
 public class BackdropLayers : MonoBehaviour
 {
     [System.Serializable]
@@ -48,7 +35,7 @@ public class BackdropLayers : MonoBehaviour
         if (cam == null)
             return;
 
-        // Placed again only when the framing really changed (window resized).
+        // Re-place only on resize
         if (Screen.width != placedWidth || Screen.height != placedHeight
             || Mathf.Abs(cam.fieldOfView - placedFov) > 0.5f)
             Place();
@@ -75,11 +62,11 @@ public class BackdropLayers : MonoBehaviour
             if (layer.quad == null)
                 continue;
 
-            // Size of the view at this distance ...
+            // View size at this distance ...
             float viewHeight = 2f * layer.distance * tanHalf;
             float viewWidth = viewHeight * aspect;
 
-            // ... and the picture made just big enough to cover it ("cover" fit).
+            // ... cover fit
             float height = Mathf.Max(viewHeight, viewWidth / pictureAspect) * layer.overscan;
 
             layer.quad.SetPositionAndRotation(origin + forward * layer.distance, rotation);

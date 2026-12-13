@@ -1,17 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// The on-screen display during a wall: score, cannonballs left, streak,
-/// the NEXT number, the active power-up and a short status line.
-///
-/// It does not store any values itself - it simply reads the GameManager
-/// every frame. That way there is only one source of truth.
-///
-/// The HUD is built from code (UIKit) when the scene starts, so there is
-/// nothing to wire up in the Inspector. To change a text, a size or a
-/// position, edit Build() below.
-/// </summary>
+// In-game HUD (built in code, reads GameManager each frame)
 public class HUD : MonoBehaviour
 {
     [Header("Colours")]
@@ -51,7 +41,7 @@ public class HUD : MonoBehaviour
         Vector2 bottomCentre = new Vector2(0.5f, 0f);
         Vector2 bottomRight = new Vector2(1f, 0f);
 
-        // ---- top row -------------------------------------------------------
+        // --- Top row ---
         UIKit.Label(root, "Score Caption", "SCORE", 22, UIKit.Dim, TextAnchor.UpperLeft, topLeft, new Vector2(48f, -14f), new Vector2(300f, 30f));
         scoreText = UIKit.Label(root, "Score", "0", 44, textColor, TextAnchor.UpperLeft, topLeft, new Vector2(48f, -36f), new Vector2(400f, 56f));
 
@@ -63,10 +53,10 @@ public class HUD : MonoBehaviour
         for (int i = 0; i < lifeIcons.Length; i++)
             lifeIcons[i] = UIKit.Icon(root, "Life " + i, UIKit.CircleSprite, topRight, new Vector2(-66f - i * 46f, -64f), 36f, Color.white);
 
-        // ---- message in the upper part of the field -------------------------
+        // --- Banner ---
         bannerText = UIKit.Label(root, "Banner", "", 44, accentColor, TextAnchor.MiddleCenter, topCentre, new Vector2(0f, -130f), new Vector2(1400f, 60f));
 
-        // ---- bottom row (on the parapet) -------------------------------------
+        // --- Bottom row ---
         UIKit.Label(root, "Streak Caption", "STREAK", 22, UIKit.Dim, TextAnchor.LowerLeft, bottomLeft, new Vector2(48f, 66f), new Vector2(200f, 30f));
         streakText = UIKit.Label(root, "Streak", "×1", 44, textColor, TextAnchor.LowerLeft, bottomLeft, new Vector2(48f, 14f), new Vector2(160f, 56f));
 
@@ -91,7 +81,7 @@ public class HUD : MonoBehaviour
         if (game == null)
             return;
 
-        // ---- score, with a little pulse when it changes ----------------------
+        // --- Score + pulse ---
         if (game.Score != shownScore)
         {
             if (shownScore >= 0)
@@ -107,14 +97,14 @@ public class HUD : MonoBehaviour
         worldText.text = game.World.name.ToUpper();
         wallText.text = "WALL " + (game.LevelIndex + 1) + " / " + GameSession.LevelsPerWorld + "     " + game.World.subtitle;
 
-        // ---- cannonballs left ------------------------------------------------
+        // --- Balls left ---
         for (int i = 0; i < lifeIcons.Length; i++)
         {
             lifeIcons[i].enabled = i < game.startingLives;
             lifeIcons[i].color = i < game.Lives ? accentColor : new Color(0.25f, 0.22f, 0.34f, 0.9f);
         }
 
-        // ---- streak ------------------------------------------------------------
+        // --- Streak ---
         int multiplier = Mathf.Clamp(game.Streak, 1, 5);
         streakText.text = "×" + multiplier;
         streakText.color = game.Streak >= 2 ? accentColor : textColor;
@@ -124,7 +114,7 @@ public class HUD : MonoBehaviour
                 ? Color.Lerp(UIKit.Orange, UIKit.Ember, i / 4f)
                 : new Color(0.25f, 0.22f, 0.34f, 0.9f);
 
-        // ---- power-up -----------------------------------------------------------
+        // --- Power-up ---
         powerBox.gameObject.SetActive(game.HasPowerUp);
         if (game.HasPowerUp)
         {
@@ -135,14 +125,14 @@ public class HUD : MonoBehaviour
 
         nextText.text = game.NextNumber.ToString();
 
-        // ---- status line ----------------------------------------------------------
+        // --- Status line ---
         statusText.text = StatusMessage(game);
         statusText.color = game.State == GameState.Ready ? accentColor : textColor;
         hintText.text = game.State == GameState.Ready && game.Shots < 3
             ? "A / D  MOVE        MOUSE  or  ARROW KEYS  AIM        SPACE  or  CLICK  FIRE        ESC  PAUSE"
             : "";
 
-        // ---- banner (fades out) ------------------------------------------------------
+        // --- Banner fade ---
         float left = game.BannerUntil - Time.time;
         if (left > 0f && !string.IsNullOrEmpty(game.Banner))
         {

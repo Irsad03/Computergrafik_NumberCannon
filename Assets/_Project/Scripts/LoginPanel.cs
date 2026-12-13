@@ -4,29 +4,13 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-/// <summary>
-/// "Who is playing?" - the child types a name and the class code from the
-/// teacher. Opens on the title screen when nobody is set yet, and from
-/// Settings → Player to change the child.
-///
-///   typing ............ goes into the selected field
-///   Up / Down / Tab ... next / previous field
-///   Enter ............. next field, or start
-///   Mouse / touch ..... click a field, a button or a key of the
-///                       on-screen keyboard
-///
-/// On a touch screen (tablet) the on-screen keyboard is shown, on other
-/// computers the real keyboard is used.
-///
-/// Without a class code the child can still play; the data then stays on
-/// this computer.
-/// </summary>
+// "Who is playing?": name + class code, on-screen keyboard on touch, class optional
 public class LoginPanel : MonoBehaviour
 {
     const int MaxName = 20;
     const int MaxCode = 8;
 
-    // the on-screen keyboard (German layout, as in Austrian schools)
+    // On-screen keyboard, German layout
     static readonly string[] KeyRows = { "1234567890", "QWERTZUIOP", "ASDFGHJKL-", "YXCVBNM" };
     const char KeyBackspace = '\b';
     const char KeyNext = '\n';
@@ -44,7 +28,7 @@ public class LoginPanel : MonoBehaviour
     TitleMenu owner;
     Action onDone;
 
-    // 0 = name, 1 = class code, 2 = start, 3 = play without class
+    // 0 name, 1 class code, 2 start, 3 no class
     int index;
     readonly string[] values = { "", "" };
     Image[] frames;
@@ -56,10 +40,10 @@ public class LoginPanel : MonoBehaviour
     float flashTime;
 
     bool checking;
-    int openFrame;           // the key press / click that opened the panel must not act in it
+    int openFrame;           // opening input must not act here
     float caretTime;
     bool caretOn;
-    bool dirty;              // something changed: the texts are written again
+    bool dirty;              // texts need redraw
     string statusText = "";
     Color statusColor;
 
@@ -73,7 +57,7 @@ public class LoginPanel : MonoBehaviour
         get { return Touchscreen.current != null; }
     }
 
-    /// <summary>Opens the panel. message: shown in red, and the class code field is selected (e.g. the class was deleted).</summary>
+    // Open; message in red selects class code field
     public void Open(TitleMenu title, Action done = null, string message = null)
     {
         owner = title;
@@ -101,9 +85,9 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
-    // ---------------------------------------------------------------- layout
+    // --- Layout ---
 
-    /// <summary>Builds the panel, with or without the on-screen keyboard.</summary>
+    // Build panel, optional on-screen keyboard
     void Build()
     {
         if (root != null)
@@ -133,7 +117,7 @@ public class LoginPanel : MonoBehaviour
             AddField(panel, 1, "Class code", 275f);
             status = UIKit.Label(panel, "Status", "", 26, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, 212f), new Vector2(1300f, 36f));
 
-            // four rows of keys, then space and next
+            // Four key rows, then space + next
             for (int r = 0; r < KeyRows.Length; r++)
             {
                 string row = KeyRows[r];
@@ -195,21 +179,20 @@ public class LoginPanel : MonoBehaviour
         keys.Add(new Key { rect = box.rectTransform, box = box, value = value });
     }
 
-    // ---------------------------------------------------------------- typing
+    // --- Typing ---
 
-    /// <summary>A character from the real keyboard.</summary>
+    // Real keyboard char
     void OnTextInput(char c)
     {
         if (!IsOpen || checking || char.IsControl(c) || Time.frameCount == openFrame)
             return;
-        // A button is selected (e.g. the mouse is over it): typing goes back
-        // into the fields, like the on-screen keys do.
+        // Button selected: typing goes back to fields
         if (index > 1)
             SetIndex(values[0].Length == 0 ? 0 : 1);
         Type(c, false);
     }
 
-    /// <summary>A key of the on-screen keyboard.</summary>
+    // On-screen key
     void PressKey(char value)
     {
         if (value == KeyNext)
@@ -231,7 +214,7 @@ public class LoginPanel : MonoBehaviour
     {
         if (index == 0)
         {
-            // The on-screen keys are capitals: "Lena", not "LENA".
+            // Capitals -> "Lena", not "LENA"
             if (onScreen && char.IsLetter(c))
             {
                 string v = values[0];
@@ -280,14 +263,14 @@ public class LoginPanel : MonoBehaviour
             if (k.backspaceKey.wasPressedThisFrame)
                 Backspace();
 
-            // Only the arrow keys here: W / S are letters of a name.
+            // Arrows only, W/S are letters
             if (k.upArrowKey.wasPressedThisFrame) Move(-1);
             if (k.downArrowKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame) Move(1);
 
             if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)
                 Submit();
 
-            // Esc closes only when somebody was set before (changing the player).
+            // Esc only when changing player
             if (IsOpen && k.escapeKey.wasPressedThisFrame && PlayerProfile.HasName)
             {
                 Close();
@@ -303,7 +286,7 @@ public class LoginPanel : MonoBehaviour
         if (!IsOpen)
             return;
 
-        // a pressed on-screen key lights up for a moment
+        // Pressed key flash
         if (flashKey != null)
         {
             flashTime -= dt;
@@ -314,7 +297,7 @@ public class LoginPanel : MonoBehaviour
             }
         }
 
-        // The texts are only written when something changed (or the caret blinks).
+        // Redraw only on change / caret blink
         bool caret = (caretTime % 1f) < 0.55f;
         if (dirty || caret != caretOn)
         {
@@ -358,7 +341,7 @@ public class LoginPanel : MonoBehaviour
             }
             else if (i >= 2)
             {
-                SetIndex(i);   // hovering a button selects it
+                SetIndex(i);   // hover selects
             }
             return;
         }
@@ -380,7 +363,7 @@ public class LoginPanel : MonoBehaviour
             AudioManager.Instance.Play("menu_move", 0.5f);
     }
 
-    // ---------------------------------------------------------------- done
+    // --- Submit ---
 
     void Submit()
     {
@@ -409,7 +392,7 @@ public class LoginPanel : MonoBehaviour
             return;
         }
 
-        // Ask the server whether the class exists.
+        // Check class on server
         checking = true;
         ShowStatus("Checking the class code ...", UIKit.Dim);
 
@@ -432,7 +415,7 @@ public class LoginPanel : MonoBehaviour
             }
             else
             {
-                // No internet right now: keep the code, the games are sent later.
+                // Offline: keep code, send later
                 Finish(name, code, "");
             }
         });

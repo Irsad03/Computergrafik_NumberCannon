@@ -3,35 +3,16 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// The situations the game can be in.
-/// </summary>
+// Game states
 public enum GameState
 {
-    Ready,          // the ball sits in the cannon: read the tasks, aim, fire
-    Playing,        // the ball is flying: catch it with the cannon
-    LevelComplete,  // the wall is cleared: stars and reflection questions
-    GameOver        // no cannonballs left
+    Ready,          // ball in cannon: aim + fire
+    Playing,        // ball flying: catch it
+    LevelComplete,  // wall cleared: stars + reflection
+    GameOver        // no balls left
 }
 
-/// <summary>
-/// The "brain" of Number Cannon. It keeps score, lives and the streak and
-/// runs the core loop:
-///
-///     LOAD   the next cannonball shows its number, e.g. 56
-///     AIM    find a brick whose task makes that number (7 × 8)
-///     FIRE   right brick -> it bursts.  Wrong brick -> the ball bounces off,
-///            the brick shows its real result. No life is lost.
-///     CATCH  catch the rebound with the cannon to reload. Missing the ball
-///            is the only way to lose a life.
-///
-/// On top of that it hands out the rewards, which are all tied to the math:
-/// streak multiplier, power-ups after three correct first shots in a row,
-/// stars at the end of the wall.
-///
-/// Other scripts talk to it through the shared Instance, for example:
-///     GameManager.Instance.OnBrickHit(brick, ball);
-/// </summary>
+// Core loop: load, aim, fire, catch; score, lives, streak, rewards
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
@@ -68,7 +49,7 @@ public class GameManager : MonoBehaviour
     [Tooltip("Extra blast for a Hot Shot.")]
     public float hotShotBlast = 0.4f;
 
-    // ---- state other scripts may read (only this script changes it) ------
+    // --- State (read-only for others) ---
     public GameState State { get; private set; }
     public bool Paused { get; private set; }
 
@@ -81,38 +62,38 @@ public class GameManager : MonoBehaviour
     public int Streak { get; private set; }
     public int BestStreak { get; private set; }
 
-    /// <summary>The number on the loaded cannonball, and the one after it.</summary>
+    // Number on loaded ball + next one
     public int CurrentNumber { get; private set; }
     public int NextNumber { get; private set; }
 
-    // ---- statistics of this wall -----------------------------------------
+    // --- Wall statistics ---
     public int Shots { get; private set; }
     public int ShotsWithContact { get; private set; }
     public int FirstShotHits { get; private set; }
     public int WrongHits { get; private set; }
     public int TotalBricks { get; private set; }
 
-    /// <summary>Flights that solved at least one brick, no matter how often the ball bounced before.</summary>
+    // Flights that solved 1+ bricks
     public int ShotsOnTarget { get; private set; }
-    /// <summary>Flights that touched bricks but did not solve a single one.</summary>
+    // Flights that touched bricks but solved none
     public int ShotsMissed { get; private set; }
 
-    // ---- result of this wall (valid after LevelComplete) ------------------
+    // --- Wall result (after LevelComplete) ---
     public int Stars { get; private set; }
     public bool NewBest { get; private set; }
     public bool UnlockedNextWorld { get; private set; }
 
-    // ---- power-up ----------------------------------------------------------
+    // --- Power-up ---
     public bool HasPowerUp { get; private set; }
     public PowerUpType ActivePowerUp { get; private set; }
     public int PowerUpShots { get; private set; }
 
-    // ---- short message for the HUD ----------------------------------------
+    // --- HUD banner ---
     public string Banner { get; private set; }
     public Color BannerColor { get; private set; }
     public float BannerUntil { get; private set; }
 
-    /// <summary>Switched off by the demo mode, so a click does not fire.</summary>
+    // Off in demo mode
     [HideInInspector] public bool inputEnabled = true;
 
     readonly List<BallController> extraBalls = new List<BallController>();
@@ -124,30 +105,29 @@ public class GameManager : MonoBehaviour
     float totalAimTime;
     float inputBlockedUntil;
     bool firstContactDone;
-    bool shotTouched;       // this flight touched a brick
-    bool shotSolved;        // this flight solved a brick
+    bool shotTouched;       // flight touched a brick
+    bool shotSolved;        // flight solved a brick
     ShotCinematics cinematics;
     MuzzleBlast blast;
     bool powerUpArmed;
     int livesLost;
     int powerUpCounter;
 
-    // ---- stars (see WinLevel) ----------------------------------------------
-    int missesInARow;       // caught flights in a row that solved nothing
-    int lossesInARow;       // cannonballs lost in a row (no catch in between)
+    // --- Stars (see WinLevel) ---
+    int missesInARow;       // caught flights in a row without solve
+    int lossesInARow;       // lost balls in a row
 
-    /// <summary>Stars lost in this wall so far (two misses in a row, two lost balls in a row).</summary>
+    // Stars lost on this wall
     public int StarPenalty { get; private set; }
 
     enum ShotEnd { Caught, Lost, Cleared }
 
     void Awake()
     {
-        // Remember this object so the rest of the game can find it.
         Instance = this;
         Time.timeScale = 1f;
 
-        // Cannonballs (layer 2) never bump into each other.
+        // Balls (layer 2) ignore each other
         Physics.IgnoreLayerCollision(2, 2, true);
 
         WorldIndex = Mathf.Clamp(GameSession.World, 0, MathWorld.All.Length - 1);
@@ -166,7 +146,7 @@ public class GameManager : MonoBehaviour
         if (cannon.rig != null)
         {
             blast = MuzzleBlast.On(cannon.rig);
-            blast.smokeDepth = new Vector2(0.4f, 1.2f);   // behind the ball, so it can still be caught
+            blast.smokeDepth = new Vector2(0.4f, 1.2f);   // behind the ball, still catchable
             if (aimLine != null)
                 blast.fireMaterial = aimLine.dotMaterial;
         }
@@ -190,9 +170,7 @@ public class GameManager : MonoBehaviour
 
         EnterReady();
 
-        // In a class the teacher may open or lock walls during the lesson:
-        // ask again every 20 s here too, so "Next wall" and "Play again" use
-        // the current list (the title screen does the same).
+        // Class mode: refresh open walls every 20 s
         if (PlayerProfile.InClass)
             StartCoroutine(RefreshClassLoop());
     }
@@ -228,19 +206,15 @@ public class GameManager : MonoBehaviour
 
         Time.timeScale = 1f;
 
-        // Leaving a wall in the middle (pause menu, restart): the hits recorded
-        // so far are only written at the end of a wall, so save them now.
+        // Left mid-wall: save hits now
         TeacherLog.Save();
 
-        // ... and send them to the teacher too. When the game is closing, they
-        // are only queued and go out at the next start.
+        // Upload too, only queued on quit
         if (TeacherLog.HasUnsent)
             CloudSync.RequestUpload(!quitting);
     }
 
-    // =====================================================================
-    //  LOAD + AIM
-    // =====================================================================
+    // --- Load + aim ---
 
     void EnterReady()
     {
@@ -257,16 +231,14 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        // The cannon glows hotter with the streak (rings, runes, barrel, flames)
-        // and wears the attachment of the active power-up.
+        // Cannon heat + power-up attachment
         if (cannon != null && cannon.rig != null)
         {
             cannon.rig.SetHeat(Streak / 5f);
             cannon.rig.SetAttachment(HasPowerUp ? (int)ActivePowerUp : -1);
         }
 
-        // Readable number: ice blue while the cannon glows (streak 2+) or the ball is a Hot Shot.
-        // The cannonball glows with the streak too.
+        // Ice-blue number at streak 2+ or Hot Shot, ball glows with streak
         if (ball != null)
         {
             ball.SetIceNumber(Streak >= 2 || ball.isHot);
@@ -290,22 +262,19 @@ public class GameManager : MonoBehaviour
 
         aimTime += Time.deltaTime;
 
-        // Aim help: the Aim Line power-up always shows the full trajectory.
+        // Aim Line power-up: full trajectory
         int help = (HasPowerUp && ActivePowerUp == PowerUpType.AimLine) ? 0 : GameSession.EffectiveAimHelp;
         if (aimLine != null)
             aimLine.Show(cannon.BallRestPosition, cannon.AimDirection, help);
 
-        // All input goes through InputCompat. See InputCompat.cs.
         bool fire = InputCompat.SpacePressed() || InputCompat.PointerPressed();
         if (inputEnabled && fire && Time.unscaledTime >= inputBlockedUntil)
             Fire();
     }
 
-    // =====================================================================
-    //  FIRE
-    // =====================================================================
+    // --- Fire ---
 
-    /// <summary>Fires the loaded cannonball in the direction of the barrel.</summary>
+    // Fire loaded ball along barrel
     public void Fire()
     {
         if (State != GameState.Ready || Paused)
@@ -316,7 +285,7 @@ public class GameManager : MonoBehaviour
         shotTouched = false;
         shotSolved = false;
 
-        // Teacher log: which brick was aimed at first, and for how long.
+        // Teacher log: first aim target + time
         if (aimLine != null && aimLine.Target != null)
             TeacherLog.RecordAim(aimLine.Target.Task, WorldIndex, aimTime);
 
@@ -328,7 +297,7 @@ public class GameManager : MonoBehaviour
         State = GameState.Playing;
         ball.Launch(direction);
 
-        // Recoil, muzzle flash and smoke come AFTER the decision.
+        // Juice after the decision
         PlayShotJuice();
 
         if (HasPowerUp && ActivePowerUp == PowerUpType.ScatterShot)
@@ -338,33 +307,30 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// The blast of a shot. It grows with the streak and with a Hot Shot, so
-    /// a good run of correct answers is something the player can feel.
-    /// </summary>
+    // Shot blast, grows with streak / Hot Shot
     void PlayShotJuice()
     {
         int streak = Mathf.Clamp(Streak, 0, 5);
         float power = blastPower + blastPerStreak * streak + (ball.isHot ? hotShotBlast : 0f);
 
-        cannon.PlayFire();                 // Blender fire animation, sparks, recoil
+        cannon.PlayFire();                 // Blender fire anim, sparks, recoil
         if (blast != null)
-            blast.Fire(power);             // fireball, smoke cloud, ground dust, flash light
+            blast.Fire(power);             // fireball, smoke, dust, flash
 
-        Juice.Freeze(0.06f);               // hit stop: the shot "lands"
+        Juice.Freeze(0.06f);               // hit stop
         Juice.Shake(0.55f + 0.05f * streak, 0.5f);
         Juice.Flash(new Color(1f, 0.6f, 0.2f, 0.25f), 0.16f);
-        CameraRig.Kick(1.8f);              // the camera is pushed back hard by the shot
-        cinematics.Punch(0.7f + 0.06f * streak);   // colour fringes, lens warp, exposure flash
+        CameraRig.Kick(1.8f);              // camera kick
+        cinematics.Punch(0.7f + 0.06f * streak);   // colour fringes, lens warp, flash
 
         if (AudioManager.Instance != null)
         {
-            // Three layers: the shot, a deep boom under it and the ball rushing off.
+            // Shot + deep boom + whoosh
             AudioManager.Instance.Play("cannon_fire", 0.9f);
             AudioManager.Instance.Play("cannon_fire", 0.5f, 0f, 0.6f);
             AudioManager.Instance.Play("ball_whoosh", 0.45f, 0.08f);
 
-            // A hot cannon (streak 3+) or a Hot Shot fires with a roar of flames.
+            // Streak 3+ or Hot Shot: flame roar
             if (streak >= 3 || ball.isHot)
                 AudioManager.Instance.Play("hot_fire", 0.55f, 0.05f);
         }
@@ -385,24 +351,20 @@ public class GameManager : MonoBehaviour
         extraBalls.Add(extra);
     }
 
-    // =====================================================================
-    //  HIT
-    // =====================================================================
+    // --- Hit ---
 
-    /// <summary>Called by a brick when a cannonball touches it.</summary>
+    // Called by a brick on ball contact
     public void OnBrickHit(Brick brick, BallController hitBall)
     {
-        // Extra balls of the Scatter Shot may still be flying after the main
-        // ball was caught (state Ready). They still solve bricks then.
+        // Scatter extras still solve after the catch
         bool extraAfterCatch = hitBall.isExtra && State == GameState.Ready;
         if (State != GameState.Playing && !extraAfterCatch)
             return;
 
-        // THE rule of the game: the task must make the number on the ball.
+        // Core rule: task result == ball number
         bool correct = brick.Task.result == hitBall.Number;
 
-        // For the stars: did this flight solve a brick at all? Bounces off
-        // wrong bricks on the way do not matter.
+        // Stars: did this flight solve anything
         if (State == GameState.Playing)
         {
             shotTouched = true;
@@ -410,7 +372,7 @@ public class GameManager : MonoBehaviour
                 shotSolved = true;
         }
 
-        // "First shot": the first brick the main ball touches after firing.
+        // First brick the main ball touches
         bool first = !hitBall.isExtra && !firstContactDone;
         if (!hitBall.isExtra)
             firstContactDone = true;
@@ -429,18 +391,18 @@ public class GameManager : MonoBehaviour
                 RememberShot(true);
             }
 
-            // Score = bricks x first-shot streak. Speed is never scored.
+            // Score = bricks x streak, no speed bonus
             int multiplier = Mathf.Clamp(Streak, 1, 5);
             Score += pointsPerBrick * multiplier;
 
-            // Streaks make the boom bigger.
+            // Bigger boom with streak
             float power = 1f + 0.16f * Mathf.Clamp(Streak, 0, 5) + (hitBall.isHot ? 0.5f : 0f);
 
             Vector3 position = brick.transform.position;
             level.Remove(brick);
             brick.Burst(power);
 
-            // Juice: the bigger the streak, the harder the hit lands.
+            // Harder hit stop with streak
             Juice.Freeze(0.05f + 0.015f * Mathf.Clamp(Streak, 0, 5));
             Juice.Shake(0.2f * power, 0.32f);
             Juice.Flash(new Color(1f, 0.6f, 0.15f, 0.18f + 0.04f * Mathf.Clamp(Streak, 0, 5)), 0.2f);
@@ -449,9 +411,7 @@ public class GameManager : MonoBehaviour
             {
                 hitBall.KeepFlyingStraight();
 
-                // Hot Shot: the ball reloads in flight. The number announced as
-                // NEXT goes onto the ball at once, so it can solve the next brick
-                // on its way - otherwise flying through would be of little use.
+                // Hot Shot: reload NEXT number in flight
                 if (!hitBall.isExtra && level.Remaining > 0)
                 {
                     TakeNextNumber();
@@ -460,22 +420,20 @@ public class GameManager : MonoBehaviour
             }
             else if (level.Remaining > 0)
             {
-                // The burst may have taken the last brick of a number that is
-                // waiting in the cannon or announced as NEXT.
+                // Last brick of a waiting number may be gone
                 ValidateNumbers();
             }
 
             if (AudioManager.Instance != null)
             {
-                // Every world has its own material sound; it gets a little
-                // brighter with the streak.
+                // World sound, brighter with streak
                 float pitch = 1f + 0.025f * Mathf.Clamp(Streak, 0, 5);
                 AudioManager.Instance.PlayVariant("brick_burst_" + World.sound, 1, "brick_burst", 0.85f, 0.05f, pitch);
 
                 if (first && Streak >= 2)
                     AudioManager.Instance.Play("streak_up", 0.5f, 0f, 1f + 0.06f * Mathf.Clamp(Streak - 2, 0, 4));
 
-                // Streak 3: the cannon catches fire.
+                // Streak 3: cannon on fire
                 if (first && Streak == 3)
                     AudioManager.Instance.Play("streak_ignite", 0.7f, 0f);
 
@@ -485,7 +443,7 @@ public class GameManager : MonoBehaviour
                     AudioManager.Instance.PlayVoiceRandom("voice_correct", 3);
             }
 
-            // A power-up drops after three correct first shots in a row.
+            // Power-up every 3 correct first shots
             if (first && Streak > 0 && Streak % powerUpEvery == 0 && level.Remaining > 0)
                 SpawnPowerUp(position);
 
@@ -494,7 +452,7 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            // Wrong: soft and informative, never a punishment.
+            // Wrong: no punishment
             brick.WrongHit();
 
             if (AudioManager.Instance != null)
@@ -518,18 +476,14 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // =====================================================================
-    //  CATCH  /  MISS
-    // =====================================================================
+    // --- Catch / miss ---
 
-    /// <summary>Called by a ball that touched the cannon.</summary>
+    // Called by a ball touching the cannon
     public void OnBallCaught(BallController caught)
     {
         if (caught.isExtra)
         {
-            // Scatter Shot: whichever ball is caught first counts as THE catch.
-            // It takes over the role of the main ball, the old main ball flies
-            // on as an extra ball.
+            // Scatter Shot: first caught ball becomes main ball
             if (State != GameState.Playing)
             {
                 RemoveExtra(caught);
@@ -549,13 +503,13 @@ public class GameManager : MonoBehaviour
         EndShot(ShotEnd.Caught);
         UsePowerUpShot();
 
-        // Reload: the number that was announced as NEXT becomes the ball.
+        // Reload with NEXT number
         TakeNextNumber();
 
         EnterReady();
     }
 
-    /// <summary>Called by a ball that fell behind the parapet.</summary>
+    // Called by a ball behind the parapet
     public void OnBallLost(BallController lost)
     {
         if (lost.isExtra)
@@ -565,12 +519,11 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        // Ignore if the ball falls while the game is not actually running.
+        // Ignore when not playing
         if (State != GameState.Playing)
             return;
 
-        // Scatter Shot: while another ball is still flying, nothing is lost
-        // yet. That ball becomes the main ball and can still be caught.
+        // Scatter Shot: other ball still flying, nothing lost yet
         BallController flying = FlyingExtra();
         if (flying != null)
         {
@@ -600,14 +553,13 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            // Same number again, a little slower - unless the lost ball had
-            // already solved the last brick with that number.
+            // Same number, slower, if still on a brick
             ValidateNumbers();
             EnterReady();
         }
     }
 
-    /// <summary>Dust cloud and a few stones on the parapet (Blender clip "Dust").</summary>
+    // Dust + stones on parapet (Blender clip "Dust")
     void SpawnDust(Vector3 position)
     {
         JuiceEffect.Spawn(dustPrefab, new Vector3(position.x, PlayArea.FloorY, -0.25f), Quaternion.identity, 1f);
@@ -620,7 +572,7 @@ public class GameManager : MonoBehaviour
             Destroy(extra.gameObject);
     }
 
-    /// <summary>An extra ball that is still in the air, or null.</summary>
+    // Extra ball in the air, or null
     BallController FlyingExtra()
     {
         foreach (BallController extra in extraBalls)
@@ -630,7 +582,7 @@ public class GameManager : MonoBehaviour
         return null;
     }
 
-    /// <summary>The extra ball becomes the main ball, the main ball becomes an extra one.</summary>
+    // Swap main and extra ball
     void PromoteToMain(BallController extra)
     {
         BallController old = ball;
@@ -646,14 +598,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// The flight is over. Counts it for the statistics (if it touched a brick)
-    /// and for the stars:
-    ///   - two CAUGHT flights in a row that solved nothing ... one star less
-    ///   - two cannonballs LOST in a row ..................... one star less
-    /// A single lost ball costs no star, and a lost ball does not count as a
-    /// miss (it neither adds to the misses in a row nor resets them).
-    /// </summary>
+    // Flight over: stats + stars (2 misses or 2 losses in a row = -1 star)
     void EndShot(ShotEnd end)
     {
         if (shotTouched)
@@ -690,7 +635,7 @@ public class GameManager : MonoBehaviour
                 break;
 
             case ShotEnd.Cleared:
-                break;   // the flight that solved the last brick
+                break;   // flight that solved the last brick
         }
 
         shotTouched = false;
@@ -708,11 +653,9 @@ public class GameManager : MonoBehaviour
             Destroy(crate.gameObject);
     }
 
-    // =====================================================================
-    //  NUMBERS
-    // =====================================================================
+    // --- Numbers ---
 
-    /// <summary>Reload: the number announced as NEXT goes onto the ball, and a new NEXT is chosen.</summary>
+    // Reload: NEXT onto ball, pick new NEXT
     void TakeNextNumber()
     {
         Dictionary<int, int> counts = ReachableCounts();
@@ -720,11 +663,7 @@ public class GameManager : MonoBehaviour
         NextNumber = PickNumber(CurrentNumber, counts);
     }
 
-    /// <summary>
-    /// Makes sure the loaded number and the NEXT number still belong to a
-    /// brick the cannon can hit. A ball waiting in the cannon gets the new
-    /// number at once.
-    /// </summary>
+    // Keep loaded + NEXT number hittable
     void ValidateNumbers()
     {
         Dictionary<int, int> counts = ReachableCounts();
@@ -742,21 +681,13 @@ public class GameManager : MonoBehaviour
             NextNumber = PickNumber(CurrentNumber, counts);
     }
 
-    /// <summary>
-    /// How many bricks are left for every result - counting only bricks the
-    /// cannon can hit as the FIRST brick of a shot (straight or off a side
-    /// wall). A brick walled in by others is left out until it is free.
-    ///
-    /// It tries every cannon position and barrel angle with the same
-    /// SphereCast the aim line uses.
-    /// </summary>
+    // Bricks left per result, only those hittable as first brick (SphereCast like aim line)
     Dictionary<int, int> ReachableCounts()
     {
         if (aimLine == null || cannon == null)
             return level.ResultCounts();
 
-        // Bricks that were just built or destroyed must be known to the
-        // physics engine before casting.
+        // Sync physics before casting
         Physics.SyncTransforms();
 
         HashSet<Brick> reachable = new HashSet<Brick>();
@@ -783,15 +714,11 @@ public class GameManager : MonoBehaviour
             counts[brick.Task.result] = n + 1;
         }
 
-        // Never leave the child without a number.
+        // Never without a number
         return counts.Count > 0 ? counts : level.ResultCounts();
     }
 
-    /// <summary>
-    /// Chooses the number for a cannonball. Only numbers that still fit a
-    /// brick are possible, and numbers that fit two or more bricks are much
-    /// more likely - so the child can usually choose its shot.
-    /// </summary>
+    // Pick ball number, prefer results on 2+ bricks
     int PickNumber(int exclude, Dictionary<int, int> counts)
     {
         if (counts.Count == 0)
@@ -821,19 +748,16 @@ public class GameManager : MonoBehaviour
 
     static float NumberWeight(KeyValuePair<int, int> pair, int exclude, int different)
     {
-        // Do not announce the same number twice in a row, unless it is the
-        // only one left.
+        // No repeat unless only one left
         if (pair.Key == exclude && different > 1)
             return 0f;
 
         return pair.Value >= 2 ? 4f : 1f;
     }
 
-    // =====================================================================
-    //  ADAPTING TO THE CHILD
-    // =====================================================================
+    // --- Adapting to the child ---
 
-    /// <summary>Children who lost a ball on this wall get a slower rebound.</summary>
+    // Slower rebound after a lost ball
     float SpeedFactor()
     {
         float factor = 1f - 0.1f * Mathf.Min(livesLost, 2);
@@ -844,11 +768,7 @@ public class GameManager : MonoBehaviour
         return factor;
     }
 
-    /// <summary>
-    /// The aim help fades as the child gets better: after 5 of the last 6
-    /// first shots were right it is reduced by one step, after 2 or fewer it
-    /// comes back.
-    /// </summary>
+    // Aim help fades: 5 of last 6 right = -1 step, 2 or fewer = back
     void RememberShot(bool hit)
     {
         recentShots.Enqueue(hit);
@@ -876,16 +796,14 @@ public class GameManager : MonoBehaviour
         recentShots.Clear();
     }
 
-    // =====================================================================
-    //  POWER-UPS
-    // =====================================================================
+    // --- Power-ups ---
 
     void SpawnPowerUp(Vector3 position)
     {
         if (powerUpPrefab == null)
             return;
 
-        // Go through the four types in turn, starting somewhere random.
+        // Cycle the four types, random start
         if (powerUpCounter == 0)
             powerUpCounter = Random.Range(0, 4) + 4;
 
@@ -898,7 +816,7 @@ public class GameManager : MonoBehaviour
             AudioManager.Instance.Play("powerup_drop", 0.7f);
     }
 
-    /// <summary>Called by a crate that reached the cannon.</summary>
+    // Called by a crate reaching the cannon
     public void CollectPowerUp(PowerUp crate)
     {
         if (State != GameState.Ready && State != GameState.Playing)
@@ -908,7 +826,7 @@ public class GameManager : MonoBehaviour
         ActivePowerUp = crate.type;
         PowerUpShots = crate.type == PowerUpType.ScatterShot || crate.type == PowerUpType.HotShot ? 2 : 3;
 
-        // Caught while a ball is still flying: that flight does not count.
+        // Caught mid-flight: that flight does not count
         powerUpArmed = State == GameState.Ready;
 
         ShowBanner(PowerUp.Title(crate.type) + "!", PowerUp.Tint(crate.type));
@@ -941,16 +859,14 @@ public class GameManager : MonoBehaviour
             HasPowerUp = false;
     }
 
-    // =====================================================================
-    //  END OF THE WALL
-    // =====================================================================
+    // --- End of wall ---
 
     public float FirstShotAccuracy
     {
         get { return ShotsWithContact > 0 ? (float)FirstShotHits / ShotsWithContact : 0f; }
     }
 
-    /// <summary>Share of the flights that solved a brick (used for the stars).</summary>
+    // Share of flights that solved a brick (stars)
     public float ShotAccuracy
     {
         get
@@ -966,19 +882,13 @@ public class GameManager : MonoBehaviour
         if (aimLine != null)
             aimLine.Hide();
 
-        // Fresh list of open walls for the results screen ("Next wall").
+        // Refresh open walls for "Next wall"
         CloudSync.RefreshClass();
 
-        // The flight that solved the last brick counts too.
+        // Count final flight
         EndShot(ShotEnd.Cleared);
 
-        // Stars: mastery, not minutes. Every wall starts with 3 stars; one is
-        // taken away every time
-        //   - two caught shots in a row solved nothing (the task was not found
-        //     by the second shot), or
-        //   - two cannonballs were lost in a row.
-        // A single lost ball costs nothing. A cleared wall keeps at least 1 star.
-        // Bouncing off a wrong brick before solving one counts as solved.
+        // Stars: 3 minus penalties, min 1
         Stars = Mathf.Clamp(3 - StarPenalty, 1, 3);
 
         bool nextWasLocked = WorldIndex + 1 < GameSession.WorldCount && !GameSession.IsUnlocked(WorldIndex + 1);
@@ -990,12 +900,12 @@ public class GameManager : MonoBehaviour
 
         RecordRun(true);
 
-        // Juice: the whole fortress shakes, the screen flashes white.
+        // Juice: shake + white flash
         Juice.Freeze(0.18f);
         Juice.Shake(0.7f, 0.8f);
         Juice.Flash(new Color(1f, 0.95f, 0.8f, 0.6f), 0.6f);
 
-        // Let the last burst play before anything else happens.
+        // Let last burst play
         yield return new WaitForSeconds(0.35f);
         ClearExtras();
         ball.ResetToCannon();
@@ -1052,10 +962,7 @@ public class GameManager : MonoBehaviour
         });
     }
 
-    /// <summary>
-    /// Up to three tasks for the question "Which task was hard?":
-    /// the ones balls bounced off most, filled up with others from the wall.
-    /// </summary>
+    // Up to 3 tasks for "Which task was hard?"
     public List<string> HardTaskCandidates()
     {
         List<string> list = new List<string>(bounces.Keys);
@@ -1077,9 +984,7 @@ public class GameManager : MonoBehaviour
         return list;
     }
 
-    // =====================================================================
-    //  SMALL HELPERS
-    // =====================================================================
+    // --- Helpers ---
 
     public void ShowBanner(string text, Color color)
     {
@@ -1095,12 +1000,12 @@ public class GameManager : MonoBehaviour
         inputBlockedUntil = Time.unscaledTime + 0.2f;
     }
 
-    /// <summary>Loads the scene again from scratch - the simplest restart.</summary>
+    // Restart = reload scene
     public void RestartGame()
     {
         Time.timeScale = 1f;
 
-        // The teacher locked this wall meanwhile: back to the world map.
+        // Wall locked by teacher: back to map
         if (!GameSession.IsWallOpen(WorldIndex, LevelIndex))
         {
             ToWorldMap();
@@ -1110,12 +1015,12 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
-    /// <summary>Goes on to the next wall, or to the next world after wall 5.</summary>
+    // Next wall, or next world after wall 5
     public void NextLevel()
     {
         Time.timeScale = 1f;
 
-        // the next wall that may be played (in a class: that the teacher opened)
+        // Next playable wall (class: teacher-opened)
         if (GameSession.NextOpenWall(WorldIndex, LevelIndex, out int nextWorld, out int nextLevel))
         {
             GameSession.World = nextWorld;

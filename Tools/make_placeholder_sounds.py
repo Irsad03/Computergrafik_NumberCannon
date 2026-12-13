@@ -1,13 +1,4 @@
-"""
-Number Cannon - simple placeholder sound effects.
-
-    python Tools/make_placeholder_sounds.py
-
-Writes small synthesised .wav files into
-Assets/_Project/Resources/Audio/Placeholder/. They are only stand-ins: as
-soon as a file with the same name exists in Assets/_Project/Resources/Audio/
-(for example cannon_fire.mp3 from ElevenLabs) the game uses that one instead.
-"""
+"""Placeholder .wav sounds -> Resources/Audio/Placeholder (real files in Resources/Audio win)"""
 import math
 import os
 import random
@@ -21,7 +12,7 @@ random.seed(7)
 
 
 def env(t, attack, decay):
-    """fast attack, exponential decay"""
+    """Fast attack, exponential decay"""
     if t < attack:
         return t / attack
     return math.exp(-(t - attack) / decay)
@@ -83,18 +74,18 @@ def arpeggio(freqs, step, length, decay, kind="tri"):
     return mix(*tracks)
 
 
-# deep boom when firing
+# Deep boom
 save("cannon_fire", mix(
     render(0.7, lambda t: tone(110 * math.exp(-t * 4.5) + 38, t) * env(t, 0.003, 0.22)),
     [s * 0.7 for s in noise(0.35, 0.06, 0.25)]))
 
-# bright burst for a correct brick
+# Bright burst (correct)
 save("brick_burst", mix(
     [s * 0.8 for s in noise(0.4, 0.07, 0.6)],
     render(0.45, lambda t: tone(90 * math.exp(-t * 6) + 50, t) * env(t, 0.002, 0.12) * 0.9),
     [s * 0.6 for s in arpeggio([784, 988, 1175, 1568], 0.045, 0.5, 0.16)]))
 
-# soft, low thud for a wrong brick - informative, not a punishment
+# Soft thud (wrong, no punishment)
 save("brick_wrong", mix(
     lowpass(blip(196, 0.3, 0.09, "tri", -0.6), 0.2),
     [s * 0.25 for s in noise(0.08, 0.02, 0.15)]), 0.6)
