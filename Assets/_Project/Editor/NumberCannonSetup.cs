@@ -127,15 +127,32 @@ public static class NumberCannonSetup
     [MenuItem("Number Cannon/Build Windows Player", false, 20)]
     public static void BuildWindows()
     {
+        BuildPlayer("Windows", "NumberCannon.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    [MenuItem("Number Cannon/Build Mac Player", false, 21)]
+    public static void BuildMac()
+    {
+        BuildPlayer("Mac", "NumberCannon.app", BuildTarget.StandaloneOSX);
+    }
+
+    [MenuItem("Number Cannon/Build Linux Player", false, 22)]
+    public static void BuildLinux()
+    {
+        BuildPlayer("Linux", "NumberCannon.x86_64", BuildTarget.StandaloneLinux64);
+    }
+
+    static void BuildPlayer(string folder, string fileName, BuildTarget target)
+    {
         string projectRoot = Path.GetDirectoryName(Application.dataPath);
-        string outDir = Path.Combine(projectRoot, "Build/Windows");
+        string outDir = Path.Combine(projectRoot, "Build/" + folder);
         Directory.CreateDirectory(outDir);
 
         BuildPlayerOptions options = new BuildPlayerOptions
         {
             scenes = new[] { TitleScene, GameScene },
-            locationPathName = outDir + "/NumberCannon.exe",
-            target = BuildTarget.StandaloneWindows64,
+            locationPathName = outDir + "/" + fileName,
+            target = target,
             options = BuildOptions.None
         };
 
