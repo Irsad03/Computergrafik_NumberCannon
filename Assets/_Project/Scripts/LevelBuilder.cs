@@ -55,7 +55,7 @@ public class LevelBuilder : MonoBehaviour
         int rowCount = rows[level];
         int columnCount = Mathf.Min(columns[level], PlayArea.MaxColumns);
 
-        List<MathTask> tasks = TaskGenerator.BuildWall(world, rowCount * columnCount);
+        List<MathTask> tasks = TaskGenerator.BuildWall(world, rowCount * columnCount, level);
 
         float pitchX = PlayArea.BrickWidth + PlayArea.BrickGapX;
         float pitchY = PlayArea.BrickHeight + PlayArea.BrickGapY;

@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The world map: five fortresses, one per math world.
+/// The world map: one fortress per math world - the five times-table worlds
+/// and, after a small gap, the three plus / minus worlds.
 ///
 ///   Up / Down ...... choose a world
 ///   Left / Right ... choose one of its five walls
@@ -44,11 +45,21 @@ public class WorldMapPanel : MonoBehaviour
         UIKit.Veil(root.transform, new Color(0.02f, 0.01f, 0.06f, 0.78f));
 
         Vector2 centre = new Vector2(0.5f, 0.5f);
-        Transform panel = UIKit.Box(root.transform, "Panel", centre, centre, Vector2.zero, new Vector2(1500f, 900f), UIKit.Night).transform;
+        Transform panel = UIKit.Box(root.transform, "Panel", centre, centre, Vector2.zero, new Vector2(1500f, 1000f), UIKit.Night).transform;
 
-        UIKit.Label(panel, "Title", "CHOOSE YOUR FORTRESS", 58, UIKit.Orange, TextAnchor.MiddleCenter, centre, new Vector2(0f, 380f), new Vector2(1400f, 70f));
+        UIKit.Label(panel, "Title", "CHOOSE YOUR FORTRESS", 58, UIKit.Orange, TextAnchor.MiddleCenter, centre, new Vector2(0f, 440f), new Vector2(1400f, 70f));
 
         int count = GameSession.WorldCount;
+
+        // The rows share the space between title and hint. Where a new path
+        // starts (Plus Palisade) there is a small gap.
+        const float top = 345f, bottom = -351f, pathGap = 24f;
+        int gaps = 0;
+        for (int w = 1; w < count; w++)
+            if (MathWorld.All[w].openFromStart) gaps++;
+        float rowStep = count > 1 ? Mathf.Min(118f, (top - bottom - gaps * pathGap) / (count - 1)) : 0f;
+        float rowHeight = Mathf.Min(104f, rowStep - 8f);
+        float rowY = top;
         wall = new int[count];
         wallTexts = new Text[count];
         subTexts = new Text[count];
@@ -64,7 +75,10 @@ public class WorldMapPanel : MonoBehaviour
             bool unlocked = GameSession.IsUnlocked(w);
             wall[w] = GameSession.NextOpenLevel(w);
 
-            MenuList.Item item = menu.Add(panel, "", new Vector2(0f, 250f - w * 118f), new Vector2(1380f, 104f),
+            if (w > 0)
+                rowY -= rowStep + (info.openFromStart ? pathGap : 0f);
+
+            MenuList.Item item = menu.Add(panel, "", new Vector2(0f, rowY), new Vector2(1380f, rowHeight),
                 () => owner.StartLevel(world, wall[world]), 36);
 
             item.enabled = unlocked;
@@ -117,7 +131,7 @@ public class WorldMapPanel : MonoBehaviour
         }
 
         UIKit.Label(panel, "Hint", "UP / DOWN   WORLD          LEFT / RIGHT   WALL          ENTER   PLAY          ESC   BACK",
-            22, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, -400f), new Vector2(1400f, 34f));
+            22, UIKit.Dim, TextAnchor.MiddleCenter, centre, new Vector2(0f, -455f), new Vector2(1400f, 34f));
 
         // Start on the world that was played last, if it is open.
         int start = Mathf.Clamp(GameSession.World, 0, count - 1);

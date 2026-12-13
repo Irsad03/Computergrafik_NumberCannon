@@ -21,7 +21,7 @@ Rewards are tied to the math, never to speed:
 - **Streak** — correct first shots in a row multiply the score (×1 … ×5) and heat up the cannon's ember rings.
 - **Power-ups** — after three correct first shots in a row a crate drops: Scatter Shot, Slow Rebound, Aim Line, Hot Shot. The Hot Shot flies through the bricks it solves and reloads in flight: after each solved brick the NEXT number goes onto the ball at once.
 - **Stars** — every cleared wall starts with 3 stars. One star is taken away every time two caught shots in a row solve nothing (the task was not found by the second shot), and every time two cannonballs are lost in a row. A single lost ball costs nothing, bouncing off a wrong brick before solving one is allowed, and a cleared wall keeps at least 1 star (`GameManager.EndShot` / `WinLevel`).
-- **Worlds** — five worlds with five walls each. In a class the teacher opens and locks the walls in the dashboard; without a class 10 of 15 stars open the next world.
+- **Worlds** — eight worlds with five walls each: five for times tables, division and terms, and three for plus and minus up to 100 (Plus Palisade, Minus Mine, Mixed Citadel; their walls go from "up to 20" over whole tens and "no carrying" to carrying, no result below 1). In a class the teacher opens and locks the walls in the dashboard; without a class 10 of 15 stars open the next world, and the first world of each path (Sandstone Gate, Plus Palisade) is open from the start.
 - **Adapting** — the aim help fades (full trajectory → short line → none) as first shots get better; after a lost ball the rebound is slower.
 - **Teacher** — the game logs the first aim target, the aiming time and the bounces per task, plus two reflection answers after every wall. The teacher sees it in the teacher dashboard (`Resources/Teacher/TeacherDashboard.html`, login with the teacher account): class overview, points, calculating vs. guessing, multiplication grid, progress, reflections and the level access. There is no teacher report in the game itself.
 
@@ -78,7 +78,7 @@ Game
 
 ### Math
 - **`MathTask.cs`** — one task (`7 × 8`, result 56) and the `TaskGenerator`, which makes sure every result is on at least two bricks.
-- **`MathWorld.cs`** — the five worlds and which tasks and brick textures belong to them.
+- **`MathWorld.cs`** — the eight worlds and which tasks and brick textures belong to them.
 - **`LevelBuilder.cs`** — builds a new wall every round.
 - **`TeacherLog.cs`** — the click stream for the teacher, one JSON file per child, sent to the online class by `CloudSync`.
 - **`CloudSync.cs`** — `PlayerProfile` (name + class code of the child) and the upload of the teacher log to Supabase after every wall.
@@ -146,6 +146,8 @@ Everything visible comes from Blender. Source files and export scripts are in `B
 
 World → texture: Sandstone Gate = Sandstone, Brick Keep = Esma's brick wall, Division Docks = Dock wood + Esma's wood planks,
 Big Gun Bay = Esma's field stone, Term Tower = Basalt with ember veins.
+The plus / minus worlds reuse them: Plus Palisade = Esma's wood planks, Minus Mine = field stone + basalt,
+Mixed Citadel = sandstone + Esma's brick wall (no new textures yet).
 
 ### Re-exporting after a change in Blender
 
