@@ -5,8 +5,6 @@ Team GraphiX: Esma Canbaz, Irsad Celik, Ali Kilci. Computer Graphics course, FH 
 Number Cannon is Breakout, seriously enhanced for mental math. Instead of a paddle you control a cannon, every cannonball
 carries a number, and the bricks show tasks. **Load the answer. Find the task.**
 
-This page replaces `PROJECT_MAP.md` and `CODE_TOUR.md` of the whitelabel template (those two still describe the original template).
-
 ---
 
 ## 1. The game in one minute
@@ -254,7 +252,7 @@ From a terminal (Unity must be closed): `powershell -File Tools\unity.ps1 Number
 
 ## 7. Use of AI
 
-The Unity scripts, the setup script, the Blender export scripts, the cannon and crate model, the juice effects (`build_juice.py`) and the placeholder sounds were created with
+The Unity scripts, the setup script, the Blender export scripts, the cannon and crate model and the juice effects (`build_juice.py`) were created with
 Claude (AI) from the team's concept and Blender assets. Sound effects, voice lines and both music tracks are generated with ElevenLabs from the prompts in
 `AUDIO_ELEVENLABS.md`. Adjust this section so it matches what your team actually did before you hand the project in.
 

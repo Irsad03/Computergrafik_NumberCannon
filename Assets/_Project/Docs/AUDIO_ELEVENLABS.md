@@ -11,14 +11,11 @@ Assets/_Project/Resources/Audio/
 Save each ElevenLabs download there under exactly the name from the tables below, for example
 `Assets/_Project/Resources/Audio/cannon_fire.mp3`. `.mp3`, `.wav` and `.ogg` all work.
 
-- The game looks in `Resources/Audio/` first.
-- If a file is not there, it uses the simple synthesised stand-in from `Resources/Audio/Placeholder/` (sound effects only).
-- If a file is in neither folder, that sound is simply silent. Nothing breaks, so you can add the files one by one.
+- The game looks in `Resources/Audio/`.
+- If a file is not there, that sound is simply silent. Nothing breaks, so you can add the files one by one.
 
 After copying files, click into the Unity window once (it imports them) and press Play. For the `.exe`, build again:
 **Number Cannon → Build Windows Player**.
-
-Do not put your files into the `Placeholder` folder and do not delete it.
 
 ---
 

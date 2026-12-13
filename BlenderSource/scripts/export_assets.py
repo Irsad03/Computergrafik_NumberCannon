@@ -163,8 +163,6 @@ if "renders" in STEPS:
     # In-game: far skyline only, rest is 3D in Unity
     render("07_Background", "Background.png",
            ["Rahmenturm", "Seitenmauer", "Fackel", "Bruestung"])
-    # Title without buttons (3D in Unity)
-    render("08_Title", "TitleBackground.png", ["Button_"])
 
 # --- 1. Textures (packed -> png) ---
 if "textures" in STEPS:

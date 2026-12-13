@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Sounds, voice, music by file name (Resources/Audio, then Placeholder)
+// Sounds, voice, music by file name (Resources/Audio)
 public class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance;
@@ -108,15 +108,13 @@ public class AudioManager : MonoBehaviour
         return source;
     }
 
-    // Own file first, then placeholder
+    // Clip by name from Resources/Audio
     AudioClip Find(string id)
     {
         if (cache.TryGetValue(id, out AudioClip clip))
             return clip;
 
         clip = Resources.Load<AudioClip>("Audio/" + id);
-        if (clip == null)
-            clip = Resources.Load<AudioClip>("Audio/Placeholder/" + id);
 
         cache[id] = clip;   // caches "not found" too
         return clip;

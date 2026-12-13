@@ -31,13 +31,12 @@ In `Assets/_Project/Docs/`:
 - **`NUMBER_CANNON.md`** — start here: the game, scenes, every script, the Blender assets and who made what
 - **`AUDIO_ELEVENLABS.md`** — prompts for sounds, voice and music, and where the files go
 - `BLENDER_TO_UNITY.md`, `UNITY_BASICS.md`, `TROUBLESHOOTING.md` — general help from the template
-- `PROJECT_MAP.md`, `CODE_TOUR.md`, `CUSTOMIZE.md`, `GAMEPLAY_IDEAS.md` — describe the original whitelabel template
 
 ## Folders
 
 - `Assets/_Project/` — the game (scenes, scripts, prefabs, materials, art, sounds)
 - `BlenderSource/` — the `.blend` files and the export scripts
-- `Tools/` — batch helpers (Unity command line, placeholder sounds)
+- `Tools/` — batch helpers (Unity command line)
 
 ## Rebuild
 

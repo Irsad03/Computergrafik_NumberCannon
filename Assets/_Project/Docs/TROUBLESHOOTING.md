@@ -187,4 +187,4 @@ Before asking for help, gather these three things — they solve most problems i
 2. Which object and which component you changed last.
 3. Whether the problem happens in Play mode only, or also in the editor.
 
-Then check `PROJECT_MAP.md` for what that object is supposed to do.
+Then check `NUMBER_CANNON.md` for what that object is supposed to do.

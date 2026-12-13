@@ -17,6 +17,3 @@ Open `Assets/_Project/Scenes/Title.unity` and press **Play**.
 - **`BLENDER_TO_UNITY.md`** — export and import settings (still valid).
 - **`UNITY_BASICS.md`** — getting around the Unity editor.
 - **`TROUBLESHOOTING.md`** — fixes for common problems.
-
-The following pages describe the **original whitelabel template** and are kept for reference only:
-`PROJECT_MAP.md`, `CODE_TOUR.md`, `CUSTOMIZE.md`, `GAMEPLAY_IDEAS.md`.
