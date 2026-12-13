@@ -318,9 +318,7 @@ body.dragging .drop-hint { display: grid; }
 (function () {
 "use strict";
 
-/* =====================================================================
-   Texts (English / German)
-   ===================================================================== */
+// --- Texts (English / German) ---
 const TEXT = {
   en: {
     brandSmall: "Teacher dashboard", import: "Import student data", demo: "Demo class", saveClass: "Save class file", print: "Print",
@@ -430,9 +428,7 @@ function parseDate(s) {
   return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
 }
 
-/* =====================================================================
-   Local storage (imported students, names, language) – optional
-   ===================================================================== */
+// --- Local storage (optional): imported students, names, language ---
 function loadStore() {
   try { return JSON.parse(localStorage.getItem("numbercannon-teacher") || "{}") || {}; }
   catch (e) { return {}; }
@@ -444,9 +440,7 @@ function saveStore() {
   } catch (e) { /* private mode or file:// without storage – the page still works */ }
 }
 
-/* =====================================================================
-   Data
-   ===================================================================== */
+// --- Data ---
 let students = [];     // { id, data, source: "file" | "demo" | "cloud" }
 let view = "class";    // "class" or student id
 let demoMode = false;
@@ -558,9 +552,7 @@ function stats(s) {
   };
 }
 
-/* =====================================================================
-   Colours
-   ===================================================================== */
+// --- Colours ---
 function accColor(a) { return a >= 0.8 ? "var(--good)" : a >= 0.6 ? "var(--ok)" : "var(--weak)"; }
 // Heat map ramp: ember (missed) - blue (hit)
 const HEAT = ["#ff5c14", "#e2683f", "#b8705f", "#7f6b86", "#5f78b3", "#5f8fe0", "#6ba8ff"];
@@ -575,9 +567,7 @@ function avatarFor(s, size) {
   return `<span class="avatar" style="${big}background:${AVATAR[h % AVATAR.length]}">${esc(init)}</span>`;
 }
 
-/* =====================================================================
-   Rendering helpers
-   ===================================================================== */
+// --- Rendering helpers ---
 function kpi(label, value, unit, foot) {
   return `<div class="card kpi"><div class="label">${esc(label)}</div><div class="num">${value}${unit ? `<small>${esc(unit)}</small>` : ""}</div>${foot ? `<div class="foot">${foot}</div>` : ""}</div>`;
 }
@@ -654,9 +644,7 @@ function heatmap(st) {
   return { html: h, pairs };
 }
 
-/* =====================================================================
-   Views
-   ===================================================================== */
+// --- Views ---
 function renderSide() {
   const side = document.getElementById("side");
   const top = session ? `<h3>${esc(t("classLabel"))}</h3>` + renderClassBox() : "";
@@ -869,9 +857,7 @@ function render() {
   if (f && !f.value) f.focus();
 }
 
-/* =====================================================================
-   Import / export
-   ===================================================================== */
+// --- Import / export ---
 function parseFileText(text, fileName) {
   const out = [];
   const obj = JSON.parse(text.replace(/^﻿/, ""));
@@ -911,9 +897,7 @@ function toast(msg) {
   document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
 }
 
-/* =====================================================================
-   Demo class (invented, clearly marked)
-   ===================================================================== */
+// --- Demo class (invented, clearly marked) ---
 function demoClass() {
   let seed = 20261209;
   const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
@@ -1012,10 +996,7 @@ function loadDemo() {
 }
 
 
-/* =====================================================================
-   Online class (Supabase): teacher login, classes, the children's data.
-   Talks to Supabase with plain fetch() - no library needed.
-   ===================================================================== */
+// --- Online class (Supabase via fetch): teacher login, classes, children's data ---
 const CLOUD = window.NC_CLOUD || {};
 const cloudOn = !!(CLOUD.url && CLOUD.key);
 const CLOUD_URL = (CLOUD.url || "").replace(/\/+$/, "");
@@ -1274,9 +1255,7 @@ function renderClassBox() {
     <button class="btn mini ghost" data-act="newclass">${esc(t("newClass"))}</button></div>`;
 }
 
-/* =====================================================================
-   Events
-   ===================================================================== */
+// --- Events ---
 const fileInput = document.getElementById("file");
 document.getElementById("btnImport").addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", () => { importFiles(Array.from(fileInput.files)); fileInput.value = ""; });
@@ -1357,9 +1336,7 @@ document.addEventListener("mousemove", e => {
 });
 document.addEventListener("scroll", hideTip, true);
 
-/* =====================================================================
-   Start
-   ===================================================================== */
+// --- Start ---
 function startLocal() {
   students = [];
   for (const x of (store.students || [])) { try { if (looksLikeLog(x.data)) addStudent(x.data, "file"); } catch (e) {} }
