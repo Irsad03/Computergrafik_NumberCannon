@@ -119,19 +119,6 @@ main { padding: 26px 32px 60px; max-width: 1320px; width: 100%; }
 .kpi .num small { font-size: 16px; color: var(--dim); margin-left: 4px; }
 .kpi .foot { font-size: 12.5px; color: var(--dim); margin-top: 4px; }
 
-/* status chip: colour + symbol + word, never colour alone */
-.chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px 3px 4px; border-radius: 999px;
-  font-size: 12.5px; font-weight: 700; white-space: nowrap;
-  background: #fff; border: 1px solid var(--line);
-}
-.chip i { font-style: normal; width: 12px; height: 12px; margin-left: 4px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; }
-.chip.fluent i { background: var(--good); }
-.chip.calc i { background: var(--blue); }
-.chip.guess i { background: var(--ok); }
-.chip.support i { background: var(--weak); }
-.chip.none i { background: var(--faint); }
 
 /* ---------- bar list ---------- */
 .bars { display: grid; gap: 9px; }
@@ -301,7 +288,7 @@ body.dragging .drop-hint { display: grid; }
   main { padding: 0; max-width: none; }
   .card { background: #fff; break-inside: avoid; }
   .heat td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .track .fill, .chip i, .avatar, .wall { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .track .fill, .avatar, .wall { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
 </head>
@@ -347,13 +334,7 @@ const TEXT = {
     kHitFoot: "{h} of {t} first {t:shot|shots}", kAimFoot: "from loading to firing", kWallsFoot: "{s} {s:star|stars} collected",
     weakTables: "Where does the class need practice?", weakTablesEx: "First-shot hits per task type, weakest first. Only task types with at least {m} first shots are shown.",
     weakTablesExOne: "First-shot hits per task type, weakest first.",
-    qFluent: "Fluent", qCalc: "Calculating", qGuess: "Guessing?", qSupport: "Needs support", qNone: "Not enough data",
-    qFluentEx: "Hits quickly and reliably – the facts are automated.",
-    qCalcEx: "Hits reliably but takes time – works the facts out instead of recalling them.",
-    qGuessEx: "Fires fast and misses often – probably guessing instead of calculating.",
-    qSupportEx: "Takes long and still misses often – needs help with the basics.",
-    qNoneEx: "Fewer than {m} first shots so far.",
-    studentList: "All students", colStudent: "Student", colProfile: "Profile", colHit: "First-shot hits", colAim: "Aim time", colWalls: "Walls", colStars: "Stars", colWeak: "Weakest", colLast: "Last played",
+    studentList: "All students", colStudent: "Student", colHit: "First-shot hits", colAim: "Aim time", colWalls: "Walls", colStars: "Stars", colWeak: "Weakest", colLast: "Last played",
     hit: "hit", hits: "hits", firstShots: "first {n:shot|shots}", seconds: "s", none: "–",
     studentSub: "Last played {d} data from {src}",
     srcFile: "imported file", srcDemo: "demo data",
@@ -407,7 +388,7 @@ const TEXT = {
     removeCloudConfirm: "Delete all data of {n} in this class? This cannot be undone.",
     netError: "No connection to the server: {m}", sessionGone: "Please log in again.",
     access: "Level access", accessEx: "You decide which walls the class may play – click a wall to open or lock it. The games pick it up within 20 seconds. Stars no longer unlock anything in a class.",
-    openAll: "Open everything", lockAll: "Only world 1, wall 1", worldAll: "all", worldNone: "none",
+    openAll: "Open everything", worldAll: "all", worldNone: "none",
     wallOpen: "open", wallLocked: "locked", savedOk: "Saved", minOne: "At least one wall must stay open.",
     clearedBy: "{n}/{m} cleared", wallTip: "{w} wall {l}: {state}"
   }
@@ -421,8 +402,6 @@ const PLUS_MINUS = 5;                 // worlds 6 to 8 (index 5 - 7): an own pat
 // task types of the plus / minus worlds, in the order of the walls
 const PM_TABLES = ["+ up to 20", "+ whole tens", "+ no carrying", "+ carrying", "- up to 20", "- whole tens", "- no borrowing", "- borrowing"];
 const ACC_LINE = 0.75;     // first-shot hit rate that counts as "secure"
-const AIM_LINE = 2.5;      // seconds of aiming that count as "takes time"
-const MIN_SHOTS = 10;      // first shots needed before a profile is shown
 const MIN_TABLE = 3;       // first shots needed before a task type is ranked
 
 const lang = "en";
@@ -538,23 +517,6 @@ function trickLabel(trick) {
 }
 function hardLabel(h) { return h === "None of them" ? t("noneOfThem") : h; }
 
-function profileOf(acc, aim, shots) {
-  if (shots < MIN_SHOTS) return "none";
-  if (Math.round(acc * 100) >= ACC_LINE * 100) return aim <= AIM_LINE ? "fluent" : "calc";
-  return aim <= AIM_LINE ? "guess" : "support";
-}
-const PROFILE = {
-  fluent: { key: "qFluent", color: "var(--good)" },
-  calc: { key: "qCalc", color: "var(--blue)" },
-  guess: { key: "qGuess", color: "var(--ok)" },
-  support: { key: "qSupport", color: "var(--weak)" },
-  none: { key: "qNone", color: "var(--faint)" }
-};
-function chip(p) {
-  const cls = { fluent: "fluent", calc: "calc", guess: "guess", support: "support", none: "none" }[p];
-  return `<span class="chip ${cls}"><i aria-hidden="true"></i>${esc(t(PROFILE[p].key))}</span>`;
-}
-
 function stats(s) {
   const d = s.data;
   let hits = 0, misses = 0, aimT = 0, aimN = 0, bounces = 0;
@@ -594,8 +556,7 @@ function stats(s) {
 
   return {
     hits, misses, total, acc, aim, bounces, runs, best, walls, stars, points, last,
-    tables: tableList, ranked, weakest, facts,
-    profile: profileOf(acc, aim, total)
+    tables: tableList, ranked, weakest, facts
   };
 }
 
@@ -734,7 +695,6 @@ function sortTh(key, label, cls) {
   return `<th class="sort ${cls}" data-sort="${key}">${esc(t(label))}${on ? `<span class="arr">${sortDir > 0 ? "▲" : "▼"}</span>` : ""}</th>`;
 }
 function sortForTable(list) {
-  const order = { support: 0, guess: 1, calc: 2, fluent: 3, none: 4 };
   const val = s => {
     const st = s._st;
     switch (sortKey) {
@@ -744,7 +704,6 @@ function sortForTable(list) {
       case "walls": return st.walls;
       case "stars": return st.stars;
       case "last": return st.last || "";
-      case "profile": return order[st.profile];
       default: return displayName(s).toLowerCase();
     }
   };
@@ -796,13 +755,12 @@ function renderClass() {
 
   h += `<div class="card section"><h2>${esc(t("studentList"))}</h2>
     <div style="overflow-x:auto"><table class="data"><thead><tr>
-      ${sortTh("name", "colStudent", "")}${sortTh("profile", "colProfile", "")}${sortTh("points", "colPoints", "n")}${sortTh("acc", "colHit", "n")}${sortTh("aim", "colAim", "n")}
+      ${sortTh("name", "colStudent", "")}${sortTh("points", "colPoints", "n")}${sortTh("acc", "colHit", "n")}${sortTh("aim", "colAim", "n")}
       ${sortTh("walls", "colWalls", "n")}${sortTh("stars", "colStars", "n")}<th>${esc(t("colWeak"))}</th>${sortTh("last", "colLast", "")}</tr></thead><tbody>`;
   for (const s of sortForTable(list)) {
     const st = s._st;
     h += `<tr class="click" data-go="${esc(s.id)}">
       <td><div class="who">${avatarFor(s)}${esc(displayName(s))}</div></td>
-      <td>${chip(st.profile)}</td>
       <td class="n">${st.points}</td>
       <td class="n">${st.total ? pct(st.acc) + " %" : "–"} <span class="muted" style="font-family:var(--font-body);font-size:12px">${st.total ? st.hits + "/" + st.total : ""}</span></td>
       <td class="n">${st.total ? fmt1(st.aim) + " s" : "–"}</td>
@@ -1241,8 +1199,7 @@ function renderAccess() {
   const open = new Set(c.open_walls || []);
   const total = students.length;
   let h = `<div class="card section" id="access"><h2>${esc(t("access"))}</h2><p class="explain">${esc(t("accessEx"))}</p>
-    <div class="access-tools no-print"><button class="btn mini" data-act="walls-all">${esc(t("openAll"))}</button>
-      <button class="btn mini ghost" data-act="walls-first">${esc(t("lockAll"))}</button><span class="grow"></span>
+    <div class="access-tools no-print"><button class="btn mini" data-act="walls-all">${esc(t("openAll"))}</button><span class="grow"></span>
       ${accessSaved ? `<span class="saved">${esc(t("savedOk"))}</span>` : ""}</div><div class="access">`;
   for (let w = 0; w < WORLDS; w++) {
     h += `<div class="access-row"><div class="wn"><span class="swatch" style="background:${WORLD_COLORS[w]}"></span> ${esc(WORLD_NAMES[w])}<small>${esc(t("worldNames")[w])}</small></div>`;
@@ -1281,7 +1238,6 @@ function wallsAction(a, el) {
   const cur = new Set(c.open_walls || []);
   if (a === "wall") { const i = +el.getAttribute("data-i"); cur.has(i) ? cur.delete(i) : cur.add(i); return saveWalls([...cur]); }
   if (a === "walls-all") return saveWalls([...Array(WORLDS * WALLS).keys()]);
-  if (a === "walls-first") return saveWalls([0]);
   const w = +el.getAttribute("data-w");
   for (let l = 0; l < WALLS; l++) a === "world-all" ? cur.add(w * WALLS + l) : cur.delete(w * WALLS + l);
   return saveWalls([...cur]);
@@ -1359,7 +1315,7 @@ document.addEventListener("click", e => {
     const em = document.getElementById("em"), pw = document.getElementById("pw");
     if (em.reportValidity() && pw.reportValidity()) cloudLogin(em.value.trim(), pw.value, true);
   }
-  else if (["wall", "walls-all", "walls-first", "world-all", "world-none"].includes(a)) wallsAction(a, act);
+  else if (["wall", "walls-all", "world-all", "world-none"].includes(a)) wallsAction(a, act);
   else if (a === "login") { pageMode = "login"; cloudMsg = ""; render(); }
   else if (a === "newclass") { pageMode = "newclass"; render(); }
   else if (a === "cancelclass") { pageMode = ""; render(); }
